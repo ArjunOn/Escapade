@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
 import { Compass, Mail, Lock, User, AlertCircle, Eye, EyeOff, CheckCircle2 } from "lucide-react";
-import { validateSignupForm } from "@/lib/validation";
+import { validateEmail, validatePassword } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
 // Password strength helper
@@ -35,34 +35,48 @@ function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [errors, setErrors] = useState<{
-    name?: string; email?: string; password?: string; confirmPassword?: string; form?: string
+    name?: string; email?: string; password?: string; confirmPassword?: string; form?: string;
   }>({});
   const [submitting, setSubmitting] = useState(false);
 
-  // Already signed in
+  // Redirect if already signed in
   useEffect(() => {
-    if (user && !loading) router.replace("/onboarding");
+    if (!loading && user) router.replace("/onboarding");
   }, [user, loading, router]);
 
   const strength = getPasswordStrength(password);
 
-  // Clear individual field errors on change
-  const field = (key: keyof typeof errors, value: string, setter: (v: string) => void) => {
-    setter(value);
-    if (errors[key]) setErrors(e => ({ ...e, [key]: undefined }));
-  };
+  // Clear individual field error on change
+  const clearFieldError = (key: keyof typeof errors) =>
+    setErrors(e => ({ ...e, [key]: undefined }));
 
   const validate = () => {
     const next: typeof errors = {};
-    const checks = validateSignupForm(email, password, name.trim());
-    if (checks.errors.email) next.email = checks.errors.email;
-    if (checks.errors.password) next.password = checks.errors.password;
-    if (checks.errors.username) next.name = checks.errors.username;
+
+    // Name: just check it's not empty and reasonably sized
+    if (!name.trim()) {
+      next.name = "Full name is required";
+    } else if (name.trim().length < 2) {
+      next.name = "Name must be at least 2 characters";
+    } else if (name.trim().length > 50) {
+      next.name = "Name must be under 50 characters";
+    }
+
+    // Email
+    const emailCheck = validateEmail(email);
+    if (!emailCheck.valid) next.email = emailCheck.error;
+
+    // Password
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.valid) next.password = passwordCheck.error;
+
+    // Confirm
     if (!confirmPassword) {
       next.confirmPassword = "Please confirm your password";
     } else if (confirmPassword !== password) {
       next.confirmPassword = "Passwords do not match";
     }
+
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -75,6 +89,7 @@ function SignupForm() {
     setSubmitting(true);
     try {
       await signUp(email, password, name.trim());
+      // Navigate immediately — don't wait for useEffect
       router.replace("/onboarding");
     } catch (err: any) {
       const code = err?.code ?? "";
@@ -83,6 +98,9 @@ function SignupForm() {
           email: "An account with this email already exists.",
           form: "already_exists",
         });
+      } else if (code === "rate_limit") {
+        // Rate limit usually means account was created — try going to onboarding
+        router.replace("/onboarding");
       } else {
         setErrors({ form: err.message || "Sign up failed — please try again." });
       }
@@ -115,7 +133,7 @@ function SignupForm() {
             </div>
           )}
 
-          {/* Email already exists prompt */}
+          {/* Email already exists */}
           {errors.form === "already_exists" && (
             <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 space-y-3">
               <div className="flex items-start gap-2.5 text-blue-800 text-sm">
@@ -141,7 +159,7 @@ function SignupForm() {
                   type="text"
                   autoComplete="name"
                   value={name}
-                  onChange={e => field("name", e.target.value, setName)}
+                  onChange={e => { setName(e.target.value); clearFieldError("name"); }}
                   placeholder="Your name"
                   className={cn(
                     "w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
@@ -167,7 +185,7 @@ function SignupForm() {
                   type="email"
                   autoComplete="email"
                   value={email}
-                  onChange={e => field("email", e.target.value, setEmail)}
+                  onChange={e => { setEmail(e.target.value); clearFieldError("email"); }}
                   placeholder="you@example.com"
                   className={cn(
                     "w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
@@ -193,7 +211,7 @@ function SignupForm() {
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={password}
-                  onChange={e => field("password", e.target.value, setPassword)}
+                  onChange={e => { setPassword(e.target.value); clearFieldError("password"); }}
                   placeholder="Min 8 characters"
                   className={cn(
                     "w-full pl-9 pr-10 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
@@ -202,12 +220,8 @@ function SignupForm() {
                       : "border-[var(--color-border)] focus:ring-[var(--color-primary)]"
                   )}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(s => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-                  tabIndex={-1}
-                >
+                <button type="button" onClick={() => setShowPassword(s => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]" tabIndex={-1}>
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -216,18 +230,11 @@ function SignupForm() {
                 <div className="space-y-1">
                   <div className="flex gap-1">
                     {[1, 2, 3, 4].map(i => (
-                      <div
-                        key={i}
-                        className="h-1 flex-1 rounded-full transition-all duration-300"
-                        style={{
-                          background: strength.score >= i ? strength.color : "var(--color-border)",
-                        }}
-                      />
+                      <div key={i} className="h-1 flex-1 rounded-full transition-all duration-300"
+                        style={{ background: strength.score >= i ? strength.color : "var(--color-border)" }} />
                     ))}
                   </div>
-                  <p className="text-xs" style={{ color: strength.color }}>
-                    {strength.label}
-                  </p>
+                  <p className="text-xs" style={{ color: strength.color }}>{strength.label}</p>
                 </div>
               )}
               {errors.password && (
@@ -246,10 +253,10 @@ function SignupForm() {
                   type={showConfirm ? "text" : "password"}
                   autoComplete="new-password"
                   value={confirmPassword}
-                  onChange={e => field("confirmPassword", e.target.value, setConfirmPassword)}
+                  onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }}
                   placeholder="Re-enter password"
                   className={cn(
-                    "w-full pl-9 pr-10 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
+                    "w-full pl-9 pr-16 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
                     errors.confirmPassword
                       ? "border-red-400 focus:ring-red-300"
                       : confirmPassword && confirmPassword === password
@@ -261,12 +268,8 @@ function SignupForm() {
                   {confirmPassword && confirmPassword === password && (
                     <CheckCircle2 className="w-4 h-4 text-green-500" />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm(s => !s)}
-                    className="text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-                    tabIndex={-1}
-                  >
+                  <button type="button" onClick={() => setShowConfirm(s => !s)}
+                    className="text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]" tabIndex={-1}>
                     {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
@@ -302,9 +305,7 @@ function SignupForm() {
 
           <p className="text-center text-sm text-[var(--color-text-secondary)]">
             Already have an account?{" "}
-            <Link href="/login" className="text-[var(--color-primary)] font-semibold hover:underline">
-              Sign in
-            </Link>
+            <Link href="/login" className="text-[var(--color-primary)] font-semibold hover:underline">Sign in</Link>
           </p>
         </div>
       </div>

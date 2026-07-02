@@ -38,7 +38,7 @@ const DETROIT_LOCATION = "Detroit, MI";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { updateUserProfile, userProfile } = useAppStore();
 
   // If user already completed onboarding, send them home
@@ -46,10 +46,10 @@ export default function OnboardingPage() {
     if (userProfile?.onboardingCompleted) router.replace("/");
   }, [userProfile, router]);
 
-  // If no user at all, send to signup
+  // If no user at all (and auth has finished loading), send to signup
   useEffect(() => {
-    if (!user) router.replace("/signup");
-  }, [user, router]);
+    if (!loading && !user) router.replace("/signup");
+  }, [user, loading, router]);
 
   const [step, setStep] = useState(1);
   const [vibes, setVibes] = useState<string[]>([]);
