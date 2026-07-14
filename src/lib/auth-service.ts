@@ -12,7 +12,7 @@ export class AuthError extends Error {
 export class AuthService {
   private supabase = createClient()
 
-  async signUp({ email, password, username }: SignUpData) {
+  async signUp({ email, password, username }: SignUpData): Promise<{ user: AuthUser; hasSession: boolean }> {
     const { data, error } = await this.supabase.auth.signUp({
       email,
       password,
@@ -24,10 +24,10 @@ export class AuthService {
 
       // Rate-limit: account may have been created — try signing in
       if (msg.includes('email rate limit') || msg.includes('rate limit')) {
-        if (data?.user) return data.user as AuthUser
+        if (data?.user) return { user: data.user as AuthUser, hasSession: false }
         try {
           const r = await this.supabase.auth.signInWithPassword({ email, password })
-          if (r.data?.user) return r.data.user as AuthUser
+          if (r.data?.user) return { user: r.data.user as AuthUser, hasSession: !!r.data.session }
         } catch { /* swallow */ }
         throw new AuthError(
           'Account created — please sign in.',
@@ -35,7 +35,7 @@ export class AuthService {
         )
       }
 
-      // Email already registered
+      // Email already registered (explicit error)
       if (
         msg.includes('already registered') ||
         msg.includes('already exists') ||
@@ -51,7 +51,17 @@ export class AuthService {
     }
 
     if (!data.user) throw new AuthError('Sign up failed — please try again.', 'signup_error')
-    return data.user as AuthUser
+
+    // Supabase silently returns an existing user with no identities instead of erroring.
+    // This happens when email confirmation is OFF and the email is already registered.
+    if ((data.user.identities?.length ?? 1) === 0) {
+      throw new AuthError(
+        'An account with this email already exists. Please sign in instead.',
+        'email_exists',
+      )
+    }
+
+    return { user: data.user as AuthUser, hasSession: !!data.session }
   }
 
   async signIn({ email, password }: SignInData) {
@@ -116,9 +126,9 @@ export class AuthService {
     }
   }
 
-  onAuthStateChange(callback: (user: AuthUser | null) => void) {
-    return this.supabase.auth.onAuthStateChange((_event, session) => {
-      callback(session?.user as AuthUser | null ?? null)
+  onAuthStateChange(callback: (user: AuthUser | null, event: string) => void) {
+    return this.supabase.auth.onAuthStateChange((event, session) => {
+      callback(session?.user as AuthUser | null ?? null, event)
     })
   }
 }

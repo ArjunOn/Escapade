@@ -38,11 +38,12 @@ function SignupForm() {
     name?: string; email?: string; password?: string; confirmPassword?: string; form?: string;
   }>({});
   const [submitting, setSubmitting] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
 
-  // Redirect if already signed in
+  // Redirect if already signed in (but not if we're showing the verify-email screen)
   useEffect(() => {
-    if (!loading && user) router.replace("/onboarding");
-  }, [user, loading, router]);
+    if (!loading && user && !emailSent) router.replace("/onboarding");
+  }, [user, loading, router, emailSent]);
 
   const strength = getPasswordStrength(password);
 
@@ -88,9 +89,14 @@ function SignupForm() {
 
     setSubmitting(true);
     try {
-      await signUp(email, password, name.trim());
-      // Navigate immediately — don't wait for useEffect
-      router.replace("/onboarding");
+      const result = await signUp(email, password, name.trim());
+      if (result.hasSession) {
+        // Fully authenticated — go to onboarding
+        router.replace("/onboarding");
+      } else {
+        // Email confirmation required — stay on page and show verify-email message
+        setEmailSent(true);
+      }
     } catch (err: any) {
       const code = err?.code ?? "";
       if (code === "email_exists") {
@@ -99,7 +105,6 @@ function SignupForm() {
           form: "already_exists",
         });
       } else if (code === "rate_limit") {
-        // Rate limit usually means account was created — try going to onboarding
         router.replace("/onboarding");
       } else {
         setErrors({ form: err.message || "Sign up failed — please try again." });
@@ -110,6 +115,43 @@ function SignupForm() {
   };
 
   const isLoading = loading || submitting;
+
+  // Verify-email screen (shown when Supabase email confirmation is ON)
+  if (emailSent) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] px-4 py-8">
+        <div className="w-full max-w-sm space-y-6 text-center">
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--color-primary)] flex items-center justify-center shadow-lg">
+              <Compass className="w-7 h-7 text-white" />
+            </div>
+          </div>
+          <div className="card p-8 space-y-4">
+            <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto" />
+            <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">Check your inbox</h2>
+            <p className="text-sm text-[var(--color-text-secondary)]">
+              We sent a confirmation link to{" "}
+              <span className="font-medium text-[var(--color-text-primary)]">{email}</span>.
+              Click it to activate your account, then sign in.
+            </p>
+            <Link
+              href={`/login?email=${encodeURIComponent(email)}`}
+              className="block w-full py-2.5 rounded-xl bg-[var(--color-primary)] text-white text-sm font-semibold hover:bg-[var(--color-primary-dark)] transition-colors"
+            >
+              Go to sign in
+            </Link>
+            <button
+              type="button"
+              onClick={() => setEmailSent(false)}
+              className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors"
+            >
+              Use a different email
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] px-4 py-8">

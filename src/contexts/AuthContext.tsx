@@ -6,7 +6,7 @@ import { authService } from '@/lib/auth-service'
 import { useAppStore } from '@/lib/store'
 
 interface AuthContextType extends AuthState {
-  signUp: (email: string, password: string, username: string) => Promise<void>
+  signUp: (email: string, password: string, username: string) => Promise<{ hasSession: boolean }>
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -40,8 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearStore()
     })
 
-    const { data: { subscription } } = authService.onAuthStateChange((user) => {
+    const { data: { subscription } } = authService.onAuthStateChange((user, event) => {
       if (!mounted) return
+      // When Supabase email confirmation is ON, it fires SIGNED_UP with no session.
+      // Skipping this prevents clearStore() from wiping user state mid-signup.
+      if (event === 'SIGNED_UP' && !user) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
         setAuthUser(user.email, (user.user_metadata as any)?.username || (user.user_metadata as any)?.full_name)
@@ -56,12 +59,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const signUp = async (email: string, password: string, username: string) => {
+  const signUp = async (email: string, password: string, username: string): Promise<{ hasSession: boolean }> => {
     setState(s => ({ ...s, loading: true, error: null }))
     try {
-      const user = await authService.signUp({ email, password, username })
-      setState({ user, loading: false, error: null })
-      if (user?.email) setAuthUser(user.email, username)
+      const result = await authService.signUp({ email, password, username })
+      if (result.hasSession) {
+        // Session exists — user is fully authenticated, set them as current user
+        setState({ user: result.user, loading: false, error: null })
+        if (result.user?.email) setAuthUser(result.user.email, username)
+      } else {
+        // No session — email confirmation required; don't set user so we show verify-email UI
+        setState(s => ({ ...s, loading: false }))
+      }
+      return { hasSession: result.hasSession }
     } catch (error: any) {
       setState(s => ({ ...s, loading: false, error: error.message }))
       throw error
