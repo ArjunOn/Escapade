@@ -60,31 +60,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const signUp = async (email: string, password: string, username: string): Promise<{ hasSession: boolean }> => {
-    setState(s => ({ ...s, loading: true, error: null }))
+    // Do NOT set loading:true here — that unmounts children via RouteGuard (spinner),
+    // causing the signup form to lose all state when loading returns to false.
+    setState(s => ({ ...s, error: null }))
     try {
       const result = await authService.signUp({ email, password, username })
       if (result.hasSession) {
         // Session exists — user is fully authenticated, set them as current user
-        setState({ user: result.user, loading: false, error: null })
+        setState(s => ({ ...s, user: result.user, error: null }))
         if (result.user?.email) setAuthUser(result.user.email, username)
-      } else {
-        // No session — email confirmation required; don't set user so we show verify-email UI
-        setState(s => ({ ...s, loading: false }))
       }
+      // No session (email confirmation required) — leave state unchanged; show verify-email UI
       return { hasSession: result.hasSession }
     } catch (error: any) {
-      setState(s => ({ ...s, loading: false, error: error.message }))
+      setState(s => ({ ...s, error: error.message }))
       throw error
     }
   }
 
   const signIn = async (email: string, password: string) => {
-    setState(s => ({ ...s, loading: true, error: null }))
+    // Do NOT set loading:true — same reason as signUp above.
+    setState(s => ({ ...s, error: null }))
     try {
       const user = await authService.signIn({ email, password })
-      setState({ user, loading: false, error: null })
+      setState(s => ({ ...s, user, error: null }))
     } catch (error: any) {
-      setState(s => ({ ...s, loading: false, error: error.message }))
+      setState(s => ({ ...s, error: error.message }))
       throw error
     }
   }

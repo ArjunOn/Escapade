@@ -13,11 +13,23 @@ export class AuthService {
   private supabase = createClient()
 
   async signUp({ email, password, username }: SignUpData): Promise<{ user: AuthUser; hasSession: boolean }> {
-    const { data, error } = await this.supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { username, full_name: username } },
-    })
+    let data: Awaited<ReturnType<typeof this.supabase.auth.signUp>>['data']
+    let error: Awaited<ReturnType<typeof this.supabase.auth.signUp>>['error']
+    try {
+      const res = await this.supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { username, full_name: username } },
+      })
+      data = res.data
+      error = res.error
+    } catch (fetchErr: any) {
+      // Network-level failure (503, offline, etc.) — SDK throws instead of returning {error}
+      throw new AuthError(
+        'Unable to reach the server. Please check your connection and try again.',
+        'network_error',
+      )
+    }
 
     if (error) {
       const msg = error.message?.toLowerCase() || ''
@@ -65,7 +77,18 @@ export class AuthService {
   }
 
   async signIn({ email, password }: SignInData) {
-    const { data, error } = await this.supabase.auth.signInWithPassword({ email, password })
+    let data: Awaited<ReturnType<typeof this.supabase.auth.signInWithPassword>>['data']
+    let error: Awaited<ReturnType<typeof this.supabase.auth.signInWithPassword>>['error']
+    try {
+      const res = await this.supabase.auth.signInWithPassword({ email, password })
+      data = res.data
+      error = res.error
+    } catch (fetchErr: any) {
+      throw new AuthError(
+        'Unable to reach the server. Please check your connection and try again.',
+        'network_error',
+      )
+    }
 
     if (error) {
       const msg = error.message?.toLowerCase() || ''
