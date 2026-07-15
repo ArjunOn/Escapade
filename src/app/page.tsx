@@ -78,42 +78,46 @@ function EventCard({ event, onSave, saved }: { event: any; onSave?: () => void; 
   const color = getCategoryColor(event.category || event.sourceName);
   return (
     <div
-      className="event-card card card-interactive p-4 flex gap-3"
+      className="event-card card card-interactive p-3.5 flex gap-3.5"
       style={{ "--event-color": color } as React.CSSProperties}
       onClick={() => event.url && window.open(event.url, "_blank")}
     >
-      {event.imageUrl && (
+      {event.imageUrl ? (
         <img
           src={event.imageUrl}
           alt={event.title}
-          className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
+          className="w-14 h-14 rounded-xl object-cover flex-shrink-0"
         />
-      )}
-      {!event.imageUrl && (
+      ) : (
         <div
-          className="w-16 h-16 rounded-xl flex-shrink-0 flex items-center justify-center text-2xl"
-          style={{ background: color + "18" }}
+          className="w-14 h-14 rounded-xl flex-shrink-0 flex items-center justify-center"
+          style={{ background: color + "15" }}
         >
           <Compass className="w-6 h-6" style={{ color }} />
         </div>
       )}
       <div className="flex-1 min-w-0">
-        <h4 className="text-sm font-medium text-[var(--color-text-primary)] truncate">{event.title}</h4>
-        <div className="flex items-center gap-1 mt-0.5 text-xs text-[var(--color-text-secondary)]">
+        <h4 className="text-sm font-semibold text-[var(--color-text-primary)] truncate leading-snug">
+          {event.title}
+        </h4>
+        <div className="flex items-center gap-1 mt-1 text-[11px] text-[var(--color-text-secondary)]">
           <Clock className="w-3 h-3 flex-shrink-0" />
           <span>{formatEventDate(event.startDateTime)}</span>
         </div>
         {event.locationName && (
-          <div className="flex items-center gap-1 mt-0.5 text-xs text-[var(--color-text-secondary)]">
+          <div className="flex items-center gap-1 mt-0.5 text-[11px] text-[var(--color-text-secondary)]">
             <MapPin className="w-3 h-3 flex-shrink-0" />
             <span className="truncate">{event.locationName}</span>
           </div>
         )}
         <div className="flex items-center justify-between mt-2">
-          <span className={cn("event-chip", getCategoryChipClass(event.category))}>
+          <span className={cn("event-chip text-[10px]", getCategoryChipClass(event.category))}>
             {event.category || event.sourceName}
           </span>
-          <span className={cn("text-xs font-semibold", event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-secondary)]")}>
+          <span className={cn(
+            "text-xs font-bold",
+            event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-secondary)]"
+          )}>
             {event.isFree ? "Free" : `$${event.cost}`}
           </span>
         </div>
@@ -122,8 +126,10 @@ function EventCard({ event, onSave, saved }: { event: any; onSave?: () => void; 
         <button
           onClick={e => { e.stopPropagation(); onSave(); }}
           className={cn(
-            "self-start p-1.5 rounded-full transition-colors",
-            saved ? "text-yellow-500 bg-yellow-50" : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)]"
+            "self-start p-1.5 rounded-full transition-all",
+            saved
+              ? "text-yellow-500 bg-yellow-50 scale-110"
+              : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] hover:text-yellow-400"
           )}
         >
           <Star className="w-4 h-4" fill={saved ? "currentColor" : "none"} />
@@ -138,15 +144,18 @@ function StatCard({ icon: Icon, label, value, sub, color = "#1a73e8" }: {
   icon: React.ElementType; label: string; value: string; sub?: string; color?: string;
 }) {
   return (
-    <div className="card p-4">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: color + "18" }}>
-          <Icon className="w-4 h-4" style={{ color }} />
+    <div className="card p-4 hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
+      <div className="flex items-start justify-between mb-3">
+        <div
+          className="w-9 h-9 rounded-xl flex items-center justify-center"
+          style={{ background: color + "15" }}
+        >
+          <Icon className="w-4.5 h-4.5" style={{ color }} />
         </div>
-        <span className="text-xs font-medium text-[var(--color-text-secondary)]">{label}</span>
       </div>
-      <p className="text-2xl font-medium text-[var(--color-text-primary)]">{value}</p>
-      {sub && <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{sub}</p>}
+      <p className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">{value}</p>
+      <p className="text-xs font-semibold text-[var(--color-text-secondary)] mt-0.5">{label}</p>
+      {sub && <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -431,84 +440,136 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
   onLogin: () => void; isLoginOpen: boolean; onLoginClose: () => void;
 }) {
   const features = [
-    { icon: Compass, color: "#1a73e8", title: "Discover Real Events", desc: "Live events from Eventbrite & Ticketmaster near you — music, food, sports, arts, and more." },
-    { icon: DollarSign, color: "#34a853", title: "Budget-Aware Planning", desc: "Set a weekly budget and see which events you can actually afford right now." },
-    { icon: Sparkles, color: "#e91e63", title: "AI Weekend Planner", desc: "Tell AI your free time and budget. Get a full weekend schedule using real local events." },
-    { icon: Star,      color: "#f57c00", title: "Goals & Check-Ins",   desc: "Set short and long-term goals, check in to events, and watch your progress build." },
+    { icon: Compass,   color: "#1a73e8", title: "Discover Real Events",     desc: "Live events from Eventbrite & Ticketmaster near you — music, food, sports, arts, and more." },
+    { icon: DollarSign,color: "#34a853", title: "Budget-Aware Planning",    desc: "Set a weekly budget and instantly see which events fit — no mental math required." },
+    { icon: Sparkles,  color: "#e91e63", title: "AI Weekend Planner",       desc: "Tell AI your free time and budget. Get a full weekend itinerary using real local events." },
+    { icon: Star,      color: "#f57c00", title: "Goals & Progress Tracking", desc: "Set short and long-term experience goals, check in at events, and track your progress." },
+  ];
+
+  const mockEvents = [
+    { title: "Detroit Jazz Fest", cat: "Music",      cost: "Free", color: "#e91e63", time: "Sat · 6:00 PM" },
+    { title: "Eastern Market Tour", cat: "Food",     cost: "$12",  color: "#e64a19", time: "Sun · 10:00 AM" },
+    { title: "Belle Isle 5K",    cat: "Sports",      cost: "$25",  color: "#f57c00", time: "Sun · 8:00 AM"  },
   ];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-16 py-8">
-      {/* Hero */}
-      <div className="text-center space-y-5">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-semibold">
-          <Zap className="w-3.5 h-3.5" /> Free · No credit card · Works in any city
+    <div className="max-w-5xl mx-auto space-y-20 py-10 px-2">
+
+      {/* ── Hero ──────────────────────────────────────────────────────────── */}
+      <div className="text-center space-y-6 animate-fade-up">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-bold tracking-wide">
+          <Zap className="w-3.5 h-3.5" />
+          Free · No credit card · Works in any city
         </div>
-        <h1 className="text-4xl md:text-5xl font-semibold text-[var(--color-text-primary)] leading-tight tracking-tight">
-          Stop scrolling.<br />
-          <span style={{ color: "#1a73e8" }}>Start exploring.</span>
-        </h1>
-        <p className="text-base md:text-lg text-[var(--color-text-secondary)] max-w-xl mx-auto leading-relaxed">
+
+        <div className="space-y-3">
+          <h1 className="text-5xl md:text-6xl font-bold text-[var(--color-text-primary)] leading-[1.1] tracking-tight">
+            Stop scrolling.
+          </h1>
+          <h1 className="text-5xl md:text-6xl font-bold leading-[1.1] tracking-tight gradient-text">
+            Start exploring.
+          </h1>
+        </div>
+
+        <p className="text-lg text-[var(--color-text-secondary)] max-w-lg mx-auto leading-relaxed">
           Escapade finds real events near you, helps you plan your weekend, and keeps you on budget — all in one place.
         </p>
+
         <div className="flex gap-3 justify-center pt-2 flex-wrap">
-          <Link href="/signup" className="btn-primary rounded-full px-7 py-3 text-sm font-semibold shadow-md hover:shadow-lg transition-shadow">
+          <Link
+            href="/signup"
+            className="btn-primary rounded-full px-8 py-3.5 text-sm font-bold shadow-lg"
+          >
             Get started — it&apos;s free
           </Link>
-          <button onClick={onLogin} className="rounded-full px-7 py-3 text-sm font-medium border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)] transition-colors">
+          <button
+            onClick={onLogin}
+            className="rounded-full px-8 py-3.5 text-sm font-semibold border-2 border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)] hover:border-[var(--color-text-muted)] transition-all"
+          >
             Sign in
           </button>
         </div>
+
         <p className="text-xs text-[var(--color-text-muted)]">
           Joined by weekend planners in 10+ cities · Powered by Eventbrite &amp; Ticketmaster
         </p>
       </div>
 
-      {/* App preview mockup */}
-      <div className="relative mx-auto max-w-2xl">
-        <div className="card overflow-hidden shadow-xl border-[var(--color-border)]">
-          {/* Fake topbar */}
-          <div className="flex items-center gap-2 px-4 py-2.5 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-            <div className="w-6 h-6 rounded-md bg-[var(--color-primary)] flex items-center justify-center">
-              <Compass className="w-3 h-3 text-white" />
+      {/* ── App preview mockup ─────────────────────────────────────────────── */}
+      <div className="relative mx-auto max-w-2xl animate-fade-up animate-stagger-2">
+        {/* Glow behind */}
+        <div
+          className="absolute -inset-6 -z-10 rounded-[32px] blur-3xl opacity-25"
+          style={{ background: "linear-gradient(135deg, #1a73e8 0%, #7c3aed 50%, #e91e63 100%)" }}
+        />
+
+        <div className="card overflow-hidden shadow-xl">
+          {/* Topbar */}
+          <div className="flex items-center gap-2 px-4 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+            <div className="w-6 h-6 rounded-lg bg-[var(--color-primary)] flex items-center justify-center">
+              <Compass className="w-3.5 h-3.5 text-white" />
             </div>
-            <span className="text-xs font-semibold text-[var(--color-text-primary)]">Escapade</span>
+            <span className="text-xs font-bold text-[var(--color-text-primary)]">Escapade</span>
             <div className="flex-1" />
-            <div className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--color-bg-alt)] text-[var(--color-text-muted)]">Detroit, MI</div>
+            <div className="text-[10px] px-2.5 py-1 rounded-full bg-[var(--color-bg-alt)] text-[var(--color-text-muted)] font-medium">
+              Detroit, MI
+            </div>
           </div>
-          {/* Fake dashboard content */}
-          <div className="p-4 bg-[var(--color-bg)] space-y-3">
-            <p className="text-xs font-medium text-[var(--color-text-secondary)]">Good evening, Alex 🌙</p>
+
+          {/* Dashboard content */}
+          <div className="p-5 bg-[var(--color-bg)] space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-[var(--color-text-primary)]">Good evening, Alex 🌙</p>
+              <span className="text-[10px] text-[var(--color-text-muted)]">Friday, Jul 14</span>
+            </div>
+
             <div className="grid grid-cols-4 gap-2">
               {[
-                { label: "Budget left", value: "$47", color: "#1a73e8" },
-                { label: "Planned", value: "3 events", color: "#e91e63" },
-                { label: "Spent", value: "$53", color: "#f57c00" },
-                { label: "Nearby", value: "12 events", color: "#34a853" },
+                { label: "Budget left",  value: "$47",      color: "#1a73e8" },
+                { label: "Planned",      value: "3 events", color: "#e91e63" },
+                { label: "Spent",        value: "$53",      color: "#f57c00" },
+                { label: "Nearby",       value: "12",       color: "#34a853" },
               ].map(s => (
-                <div key={s.label} className="card p-2 text-center">
-                  <p className="text-sm font-semibold" style={{ color: s.color }}>{s.value}</p>
-                  <p className="text-[9px] text-[var(--color-text-muted)]">{s.label}</p>
+                <div key={s.label} className="card p-2.5 text-center">
+                  <p className="text-base font-bold" style={{ color: s.color }}>{s.value}</p>
+                  <p className="text-[9px] text-[var(--color-text-muted)] mt-0.5 leading-tight">{s.label}</p>
                 </div>
               ))}
             </div>
-            <div className="space-y-1.5">
-              {[
-                { title: "Detroit Jazz Fest", cat: "Music", cost: "Free", color: "#e91e63", time: "Sat · 6:00 PM" },
-                { title: "Eastern Market Tour", cat: "Food & Drink", cost: "$12", color: "#e64a19", time: "Sun · 10:00 AM" },
-                { title: "Belle Isle 5K", cat: "Sports", cost: "$25", color: "#f57c00", time: "Sun · 8:00 AM" },
-              ].map(ev => (
-                <div key={ev.title} className="event-card card p-2.5 flex items-center gap-2.5"
-                  style={{ "--event-color": ev.color } as React.CSSProperties}>
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: ev.color + "18" }}>
-                    <Star className="w-3.5 h-3.5" style={{ color: ev.color }} />
+
+            {/* Budget bar */}
+            <div className="card p-3 space-y-1.5">
+              <div className="flex justify-between text-[10px]">
+                <span className="font-medium text-[var(--color-text-secondary)]">Weekly Budget</span>
+                <span className="text-[var(--color-text-muted)]">$53 / $100</span>
+              </div>
+              <div className="h-1.5 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
+                <div className="h-full w-[53%] rounded-full bg-[var(--color-primary)]" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Events near you</p>
+              {mockEvents.map(ev => (
+                <div
+                  key={ev.title}
+                  className="event-card card p-2.5 flex items-center gap-3"
+                  style={{ "--event-color": ev.color } as React.CSSProperties}
+                >
+                  <div
+                    className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                    style={{ background: ev.color + "18" }}
+                  >
+                    <Star className="w-4 h-4" style={{ color: ev.color }} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-[var(--color-text-primary)] truncate">{ev.title}</p>
-                    <p className="text-[10px] text-[var(--color-text-muted)]">{ev.time}</p>
+                    <p className="text-xs font-semibold text-[var(--color-text-primary)] truncate">{ev.title}</p>
+                    <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{ev.time}</p>
                   </div>
-                  <span className="text-[10px] font-semibold" style={{ color: ev.cost === "Free" ? "#34a853" : ev.color }}>
+                  <span
+                    className="text-[11px] font-bold flex-shrink-0"
+                    style={{ color: ev.cost === "Free" ? "#34a853" : ev.color }}
+                  >
                     {ev.cost}
                   </span>
                 </div>
@@ -516,32 +577,73 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
             </div>
           </div>
         </div>
-        {/* Glow effect */}
-        <div className="absolute -inset-4 -z-10 rounded-3xl opacity-20 blur-2xl"
-          style={{ background: "linear-gradient(135deg, #1a73e8, #e91e63)" }} />
       </div>
 
-      {/* Features grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
-        {features.map(f => (
-          <div key={f.title} className="card p-5 space-y-3 hover:shadow-md transition-shadow">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: f.color + "18" }}>
-              <f.icon className="w-5 h-5" style={{ color: f.color }} />
+      {/* ── Features grid ─────────────────────────────────────────────────── */}
+      <div className="space-y-6">
+        <div className="text-center">
+          <h2 className="text-3xl font-bold text-[var(--color-text-primary)] tracking-tight">
+            Everything you need for a great weekend
+          </h2>
+          <p className="text-[var(--color-text-secondary)] mt-2 text-base">
+            Built for people who want to get out more, spend smarter, and plan less.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {features.map((f, i) => (
+            <div
+              key={f.title}
+              className={`card p-6 space-y-4 card-interactive animate-fade-up`}
+              style={{ animationDelay: `${i * 0.07}s` }}
+            >
+              <div
+                className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                style={{ background: f.color + "15" }}
+              >
+                <f.icon className="w-6 h-6" style={{ color: f.color }} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[var(--color-text-primary)]">{f.title}</h3>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1.5 leading-relaxed">{f.desc}</p>
+              </div>
             </div>
-            <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">{f.title}</h3>
-            <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">{f.desc}</p>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
-      {/* Bottom CTA */}
-      <div className="text-center space-y-4 py-4">
-        <h2 className="text-2xl font-semibold text-[var(--color-text-primary)]">Ready to own your weekends?</h2>
-        <Link href="/signup"
-          className="inline-flex items-center gap-2 btn-primary rounded-full px-8 py-3 text-sm font-semibold shadow-md">
+      {/* ── Social proof strip ─────────────────────────────────────────────── */}
+      <div className="card p-8 text-center space-y-4 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-surface)]">
+        <div className="flex justify-center gap-8 flex-wrap">
+          {[
+            { value: "10+",   label: "Cities" },
+            { value: "Free",  label: "Always free" },
+            { value: "AI",    label: "Powered planner" },
+            { value: "Real",  label: "Live events" },
+          ].map(s => (
+            <div key={s.label} className="text-center">
+              <p className="text-3xl font-bold text-[var(--color-primary)]">{s.value}</p>
+              <p className="text-xs text-[var(--color-text-secondary)] mt-1 font-medium">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Bottom CTA ─────────────────────────────────────────────────────── */}
+      <div className="text-center space-y-5 py-4">
+        <h2 className="text-3xl font-bold text-[var(--color-text-primary)] tracking-tight">
+          Ready to own your weekends?
+        </h2>
+        <p className="text-[var(--color-text-secondary)]">
+          Join weekend planners already using Escapade — set up takes 2 minutes.
+        </p>
+        <Link
+          href="/signup"
+          className="inline-flex items-center gap-2 btn-primary rounded-full px-10 py-4 text-sm font-bold shadow-lg"
+        >
           Start planning for free <ArrowRight className="w-4 h-4" />
         </Link>
-        <p className="text-xs text-[var(--color-text-muted)]">No credit card required</p>
+        <p className="text-xs text-[var(--color-text-muted)]">No credit card required · Cancel anytime</p>
       </div>
 
       <LoginModal isOpen={isLoginOpen} onClose={onLoginClose} />

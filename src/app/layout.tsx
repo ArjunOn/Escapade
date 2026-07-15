@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { ShellWrapper } from "@/components/layout/ShellWrapper";
 import { RouteGuard } from "@/components/layout/RouteGuard";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/components/ui/Toast";
 
-const roboto = Roboto({
-  weight: ["300", "400", "500", "700"],
-  variable: "--font-roboto",
+const inter = Inter({
   subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body suppressHydrationWarning className={`${roboto.variable} antialiased`}>
+      <body suppressHydrationWarning className={`${inter.variable} antialiased`}>
         <AuthProvider>
           <ToastProvider>
-          <RouteGuard>
-            <ShellWrapper>
-              {children}
-            </ShellWrapper>
-          </RouteGuard>
+            <RouteGuard>
+              <ShellWrapper>
+                {children}
+              </ShellWrapper>
+            </RouteGuard>
           </ToastProvider>
         </AuthProvider>
       </body>
