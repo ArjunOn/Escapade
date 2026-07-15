@@ -9,6 +9,82 @@ import { format } from "date-fns";
 
 interface Message { role: "user" | "assistant"; content: string; timestamp: Date; }
 
+// ── Inline markdown: **bold**, *italic*, `code` ──────────────────────────────
+function renderInline(text: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  const re = /\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`/g;
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[1]) parts.push(<strong key={m.index} className="font-semibold">{m[1]}</strong>);
+    else if (m[2]) parts.push(<em key={m.index}>{m[2]}</em>);
+    else if (m[3]) parts.push(<code key={m.index} className="text-[11px] bg-black/5 dark:bg-white/10 px-1 py-0.5 rounded font-mono">{m[3]}</code>);
+    last = re.lastIndex;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : <>{parts}</>;
+}
+
+// ── Block markdown renderer ───────────────────────────────────────────────────
+function MarkdownContent({ content }: { content: string }) {
+  const lines = content.split("\n");
+  const nodes: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Headings
+    if (line.startsWith("### ")) {
+      nodes.push(<p key={i} className="text-sm font-semibold mt-2 mb-0.5">{renderInline(line.slice(4))}</p>);
+      i++; continue;
+    }
+    if (line.startsWith("## ")) {
+      nodes.push(<p key={i} className="text-sm font-bold mt-3 mb-1 first:mt-0 border-b border-black/10 pb-0.5">{renderInline(line.slice(3))}</p>);
+      i++; continue;
+    }
+    if (line.startsWith("# ")) {
+      nodes.push(<p key={i} className="text-base font-bold mt-2 mb-1 first:mt-0">{renderInline(line.slice(2))}</p>);
+      i++; continue;
+    }
+
+    // Divider
+    if (/^[-*_]{3,}$/.test(line.trim())) {
+      nodes.push(<hr key={i} className="my-2 border-black/10" />);
+      i++; continue;
+    }
+
+    // List (bullet or numbered) — collect consecutive items
+    if (/^[-*+] /.test(line) || /^\d+\.\s/.test(line)) {
+      const ordered = /^\d+\.\s/.test(line);
+      const items: string[] = [];
+      while (i < lines.length && (/^[-*+] /.test(lines[i]) || /^\d+\.\s/.test(lines[i]))) {
+        items.push(lines[i].replace(/^[-*+] /, "").replace(/^\d+\.\s/, ""));
+        i++;
+      }
+      const Tag = ordered ? "ol" : "ul";
+      nodes.push(
+        <Tag key={i} className={cn("my-1 pl-4 space-y-0.5 text-sm", ordered ? "list-decimal" : "list-disc")}>
+          {items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}
+        </Tag>
+      );
+      continue;
+    }
+
+    // Blank line → small gap
+    if (line.trim() === "") {
+      nodes.push(<div key={i} className="h-1" />);
+      i++; continue;
+    }
+
+    // Regular paragraph
+    nodes.push(<p key={i} className="text-sm leading-relaxed">{renderInline(line)}</p>);
+    i++;
+  }
+
+  return <div className="space-y-0.5">{nodes}</div>;
+}
+
 const STARTER_PROMPTS = [
   "Plan my perfect Saturday with $50",
   "What free events are happening this weekend?",
@@ -109,13 +185,16 @@ export default function AIPage() {
               {msg.role === "assistant" ? <Sparkles className="w-4 h-4" /> : <User className="w-4 h-4" />}
             </div>
             <div className={cn(
-              "max-w-[80%] px-4 py-3 rounded-2xl text-sm leading-relaxed",
+              "px-4 py-3 rounded-2xl text-sm leading-relaxed",
               msg.role === "assistant"
-                ? "bg-white border border-[var(--color-border)] text-[var(--color-text-primary)] rounded-tl-sm"
-                : "bg-[var(--color-primary)] text-white rounded-tr-sm"
+                ? "max-w-[85%] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-primary)] rounded-tl-sm"
+                : "max-w-[75%] bg-[var(--color-primary)] text-white rounded-tr-sm"
             )}>
-              <p className="whitespace-pre-wrap">{msg.content}</p>
-              <p className={cn("text-[10px] mt-1.5", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "text-white/60")}>
+              {msg.role === "assistant"
+                ? <MarkdownContent content={msg.content} />
+                : <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
+              }
+              <p className={cn("text-[10px] mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "text-white/60")}>
                 {format(msg.timestamp, "h:mm a")}
               </p>
             </div>
