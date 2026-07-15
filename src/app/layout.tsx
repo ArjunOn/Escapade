@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/layout/Navbar";
-import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { ShellWrapper } from "@/components/layout/ShellWrapper";
 import { RouteGuard } from "@/components/layout/RouteGuard";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -38,16 +37,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <ToastProvider>
           <RouteGuard>
-            {/* Desktop: sidebar + topbar shell */}
-            <div className="app-shell">
-              <Navbar />
-              {/* main content — add pb for mobile bottom nav */}
-              <main className="app-main pb-20 lg:pb-6">
-                {children}
-              </main>
-            </div>
-            {/* Mobile bottom navigation */}
-            <MobileBottomNav />
+            <ShellWrapper>
+              {children}
+            </ShellWrapper>
           </RouteGuard>
           </ToastProvider>
         </AuthProvider>

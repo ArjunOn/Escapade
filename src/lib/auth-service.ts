@@ -93,18 +93,25 @@ export class AuthService {
     if (error) {
       const msg = error.message?.toLowerCase() || ''
 
-      // Supabase returns the same message for "user doesn't exist" and "wrong password"
-      // for security. We surface a helpful message with a signup CTA in the UI.
+      // Supabase returns the same error for wrong password AND unknown email (by design,
+      // prevents user enumeration). We show a neutral message and surface a
+      // "Forgot password?" option in the UI.
       if (
         msg.includes('invalid login credentials') ||
         msg.includes('invalid credentials') ||
-        msg.includes('email not confirmed') ||
         msg.includes('invalid') ||
         msg.includes('credentials')
       ) {
         throw new AuthError(
-          'No account found with this email and password.',
+          'Incorrect email or password. Please try again.',
           'invalid_credentials',
+        )
+      }
+
+      if (msg.includes('email not confirmed')) {
+        throw new AuthError(
+          'Please confirm your email address before signing in. Check your inbox.',
+          'email_not_confirmed',
         )
       }
 
@@ -117,6 +124,13 @@ export class AuthService {
 
     if (!data.user) throw new AuthError('Sign in failed — please try again.', 'signin_error')
     return data.user as AuthUser
+  }
+
+  async resetPassword(email: string) {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback?next=/reset-password`,
+    })
+    if (error) throw new AuthError(error.message || 'Failed to send reset email.', 'reset_error')
   }
 
   async signOut() {

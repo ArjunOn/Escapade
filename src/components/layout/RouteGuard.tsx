@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAppStore } from "@/store";
 
 // Routes accessible without any auth
 const PUBLIC_ROUTES = [
@@ -20,6 +21,7 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, loading } = useAuth();
+  const { userProfile } = useAppStore();
   const redirecting = useRef(false);
 
   useEffect(() => {
@@ -36,8 +38,16 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // Authenticated but onboarding incomplete → force back to onboarding
+    // (only on protected, non-onboarding-exempt routes so we don't loop)
+    if (user && !isPublic && !isOnboardingExempt && userProfile?.onboardingCompleted === false) {
+      redirecting.current = true;
+      router.replace("/onboarding");
+      return;
+    }
+
     redirecting.current = false;
-  }, [user, loading, pathname, router]);
+  }, [user, loading, pathname, router, userProfile?.onboardingCompleted]);
 
   // Show spinner only during initial auth load
   if (loading) {
