@@ -118,7 +118,7 @@ export default function AIPage() {
       // Fetch nearby events for context
       const userLat = userProfile?.lat ?? 42.3314;
       const userLng = userProfile?.lng ?? -83.0458;
-      const evRes = await fetch(`/api/events?lat=${userLat}&lng=${userLng}&days=14&limit=20`);
+      const evRes = await fetch(`/api/events?lat=${userLat}&lng=${userLng}&days=14&limit=40`);
       const evData = evRes.ok ? await evRes.json() : { events: [] };
 
       const res = await fetch("/api/ai/plan-weekend", {
@@ -131,9 +131,20 @@ export default function AIPage() {
           weeklyBudget: weeklySavingsGoal,
           totalSpent,
           budgetRemaining,
-          nearbyEvents: evData.events.slice(0, 15).map((e: any) => ({
-            title: e.title, date: e.startDateTime, cost: e.cost,
-            isFree: e.isFree, location: e.locationName, category: e.category, url: e.url,
+          lat: userLat,
+          lng: userLng,
+          nearbyEvents: (evData.events || []).slice(0, 40).map((e: any) => ({
+            title: e.title,
+            startDateTime: e.startDateTime || e.date,
+            cost: e.cost ?? 0,
+            isFree: e.isFree ?? e.cost === 0,
+            locationName: e.locationName || e.location,
+            location: e.location,
+            category: e.category,
+            description: e.description || "",
+            url: e.url,
+            lat: e.lat,
+            lng: e.lng,
           })),
           currentActivities: activities.map(a => ({ title: a.title, date: a.date, cost: a.cost })),
           conversationHistory: messages.slice(-6).map(m => ({ role: m.role, content: m.content })),

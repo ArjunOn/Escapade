@@ -1,6 +1,5 @@
 import { AIProvider, AIGenerateRequest, AIGenerateResponse, WeekendContext } from '@/lib/types/ai'
 
-// OpenAI Implementation
 async function generateWithOpenAI(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -15,11 +14,7 @@ async function generateWithOpenAI(request: AIGenerateRequest): Promise<AIGenerat
       max_tokens: request.maxTokens || 1000,
     }),
   })
-
-  if (!response.ok) {
-    throw new Error(`OpenAI API error: ${response.statusText}`)
-  }
-
+  if (!response.ok) throw new Error(`OpenAI API error: ${response.statusText}`)
   const data = await response.json()
   return {
     content: data.choices[0].message.content,
@@ -32,7 +27,6 @@ async function generateWithOpenAI(request: AIGenerateRequest): Promise<AIGenerat
   }
 }
 
-// Groq Implementation
 async function generateWithGroq(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
@@ -47,20 +41,11 @@ async function generateWithGroq(request: AIGenerateRequest): Promise<AIGenerateR
       max_tokens: request.maxTokens || 1000,
     }),
   })
-
-  if (!response.ok) {
-    throw new Error(`Groq API error: ${response.statusText}`)
-  }
-
+  if (!response.ok) throw new Error(`Groq API error: ${response.statusText}`)
   const data = await response.json()
-  return {
-    content: data.choices[0].message.content,
-    usage: data.usage,
-    provider: 'groq',
-  }
+  return { content: data.choices[0].message.content, usage: data.usage, provider: 'groq' }
 }
 
-// Claude Implementation
 async function generateWithClaude(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -77,11 +62,7 @@ async function generateWithClaude(request: AIGenerateRequest): Promise<AIGenerat
       system: request.messages.find(m => m.role === 'system')?.content,
     }),
   })
-
-  if (!response.ok) {
-    throw new Error(`Claude API error: ${response.statusText}`)
-  }
-
+  if (!response.ok) throw new Error(`Claude API error: ${response.statusText}`)
   const data = await response.json()
   return {
     content: data.content[0].text,
@@ -94,15 +75,12 @@ async function generateWithClaude(request: AIGenerateRequest): Promise<AIGenerat
   }
 }
 
-// Gemini Implementation
 async function generateWithGemini(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${process.env.GEMINI_API_KEY}`,
     {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: request.messages.map(m => ({
           role: m.role === 'assistant' ? 'model' : 'user',
@@ -115,101 +93,148 @@ async function generateWithGemini(request: AIGenerateRequest): Promise<AIGenerat
       }),
     }
   )
-
-  if (!response.ok) {
-    throw new Error(`Gemini API error: ${response.statusText}`)
-  }
-
+  if (!response.ok) throw new Error(`Gemini API error: ${response.statusText}`)
   const data = await response.json()
-  return {
-    content: data.candidates[0].content.parts[0].text,
-    provider: 'gemini',
-  }
+  return { content: data.candidates[0].content.parts[0].text, provider: 'gemini' }
 }
 
-// Ollama Implementation (Local)
 async function generateWithOllama(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434'
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'llama3.1:latest',
       messages: request.messages,
       stream: false,
-      options: {
-        temperature: request.temperature || 0.7,
-        num_predict: request.maxTokens || 1000,
-      },
+      options: { temperature: request.temperature || 0.7, num_predict: request.maxTokens || 1000 },
     }),
   })
-
-  if (!response.ok) {
-    throw new Error(`Ollama API error: ${response.statusText}`)
-  }
-
+  if (!response.ok) throw new Error(`Ollama API error: ${response.statusText}`)
   const data = await response.json()
-  return {
-    content: data.message.content,
-    provider: 'ollama',
-  }
+  return { content: data.message.content, provider: 'ollama' }
 }
 
-// Mock Implementation
+// ── Contextual mock provider ──────────────────────────────────────────────────
 async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  await new Promise(resolve => setTimeout(resolve, 1000)) // Simulate delay
+  await new Promise(resolve => setTimeout(resolve, 900))
 
-  const mockResponse = `# Weekend Plan Suggestion
+  const systemMsg = request.messages.find(m => m.role === 'system')?.content || ''
+  const userMsg   = request.messages.filter(m => m.role === 'user').at(-1)?.content || ''
 
-Based on your preferences and available budget, here are some ideas:
+  const intentMatch  = systemMsg.match(/Detected query intent: (\w+)/)
+  const intent       = intentMatch?.[1] || 'general_chat'
+  const budgetMatch  = systemMsg.match(/Remaining: \$(\d+)/)
+  const budgetLeft   = budgetMatch ? parseInt(budgetMatch[1]) : 50
+  const weeklyMatch  = systemMsg.match(/Weekly budget: \$(\d+)/)
+  const weeklyBudget = weeklyMatch ? parseInt(weeklyMatch[1]) : 100
 
-## Saturday
-- **Morning (9 AM)**: Yoga in the park (Free)
-- **Afternoon (2 PM)**: Coffee with friends ($15)
-- **Evening (7 PM)**: Movie night at home ($10 streaming)
+  type ParsedEvent = { title: string; cost: string; location: string; date: string; isFree: boolean }
+  const eventsSection = systemMsg.split('Events retrieved')[1] || ''
+  const eventLines    = eventsSection.split('\n').filter((l: string) => l.startsWith('- **'))
+  const events: ParsedEvent[] = eventLines.slice(0, 6).map((line: string) => {
+    const parts = line.replace(/^- \*\*/, '').split(/\*\*\s*\|\s*|\s*\|\s*/)
+    const title = parts[0] || 'Local Event'
+    const cost  = parts[1] || 'Free'
+    const loc   = parts[2] || 'Local venue'
+    const date  = parts[3] || 'This weekend'
+    return { title, cost, location: loc, date, isFree: cost === 'Free' }
+  })
 
-## Sunday
-- **Morning (10 AM)**: Farmers market visit ($20)
-- **Afternoon (3 PM)**: Reading in your favorite spot (Free)
+  const hasEvents = events.length > 0
+  let content = ''
 
-**Total Estimated Cost**: $45
-**Available Budget**: $${(request.messages[0].content.match(/\$(\d+)/) || ['', '50'])[1]}
-
-This plan balances social activities, relaxation, and stays within your budget. Enjoy your weekend!`
-
-  return {
-    content: mockResponse,
-    provider: 'mock',
+  if (intent === 'planning') {
+    if (hasEvents) {
+      const half      = Math.ceil(events.length / 2)
+      const satEvents = events.slice(0, half)
+      const sunEvents = events.slice(half)
+      const totalCost = events.reduce((s, e) => {
+        const n = parseFloat(e.cost.replace(/[^0-9.]/g, '')) || 0
+        return s + (e.isFree ? 0 : n)
+      }, 0)
+      const satTimes = ['10:00 AM', '2:00 PM', '7:00 PM']
+      const sunTimes = ['11:00 AM', '3:00 PM', '6:00 PM']
+      content = `Here is a plan using real events near you:\n\n## Saturday\n`
+      satEvents.forEach((e, i) => {
+        content += `- **${e.title}** — ${e.cost} | ${e.location} *(${satTimes[i] || 'Evening'})*\n`
+      })
+      content += `\n## Sunday\n`
+      sunEvents.forEach((e, i) => {
+        content += `- **${e.title}** — ${e.cost} | ${e.location} *(${sunTimes[i] || 'Afternoon'})*\n`
+      })
+      content += `\n**Estimated total: $${totalCost.toFixed(0)}** out of your $${budgetLeft} remaining. Enjoy your weekend!`
+    } else {
+      content = `No synced events found yet. Here is a general plan to get started:\n\n## Saturday\n- **Morning**: Walk or jog at a local park (Free)\n- **Afternoon**: Explore a new neighborhood (Free)\n- **Evening**: Try a new restaurant (~$20)\n\n## Sunday\n- **Morning**: Farmers market or brunch (~$15)\n- **Afternoon**: Hobby or creative project (Free)\n\nGo to **Discover -> Sync Events** to get real local picks!`
+    }
+  } else if (intent === 'free_events') {
+    const free = events.filter(e => e.isFree)
+    if (free.length > 0) {
+      content = `Here are free events happening near you:\n\n`
+      free.forEach(e => { content += `- **${e.title}** | ${e.location} | ${e.date}\n` })
+      content += `\nAll completely free — go enjoy!`
+    } else {
+      content = `No free events found in the current sync. Always-free ideas:\n\n- **Parks and trails** near you\n- **Library events** (talks, workshops, movie nights)\n- **Community festivals** — search "[your city] free events this weekend"\n\nSync events in **Discover -> Sync Events** and I will find real free picks!`
+    }
+  } else if (intent === 'budget_check') {
+    content = `**You have $${budgetLeft} left this week** (of your $${weeklyBudget} budget).\n\n`
+    if (hasEvents) {
+      const affordable   = events.filter(e => e.isFree || parseFloat(e.cost.replace(/[^0-9.]/g, '')) <= budgetLeft)
+      const overBudget   = events.filter(e => !e.isFree && parseFloat(e.cost.replace(/[^0-9.]/g, '')) > budgetLeft)
+      if (affordable.length > 0) {
+        content += `**Within budget:**\n`
+        affordable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
+      }
+      if (overBudget.length > 0) {
+        content += `\n**Over budget (skipping):**\n`
+        overBudget.forEach(e => { content += `- ~~${e.title}~~ — ${e.cost}\n` })
+      }
+    } else {
+      content += `With $${budgetLeft} you can comfortably do:\n- Free outdoor activities\n- A casual meal out (~$15-25)\n- A movie or event (~$10-20)\n\nSync events in **Discover -> Sync Events** to see real local options in your budget.`
+    }
+  } else if (intent === 'recommendations') {
+    if (hasEvents) {
+      content = `Here are my top picks for you this weekend:\n\n`
+      events.slice(0, 5).forEach((e, i) => {
+        content += `**${i + 1}. ${e.title}** — ${e.cost}\n${e.location} | ${e.date}\n\n`
+      })
+      content += `All within your $${budgetLeft} remaining. Want a full day plan?`
+    } else {
+      content = `Sync events in **Discover -> Sync Events** first, then ask me again and I will tailor recommendations to your interests and budget!`
+    }
+  } else if (intent === 'category_search') {
+    const q       = userMsg.toLowerCase()
+    const catHint = ['music', 'food', 'art', 'outdoor', 'sport', 'wellness', 'tech', 'family', 'social'].find(c => q.includes(c)) || 'local'
+    if (hasEvents) {
+      content = `Here are **${catHint}** events near you:\n\n`
+      events.slice(0, 5).forEach(e => { content += `- **${e.title}** — ${e.cost} | ${e.location} | ${e.date}\n` })
+    } else {
+      content = `No ${catHint} events in your current sync. Head to **Discover -> Sync Events** to load fresh local events!`
+    }
+  } else {
+    content = hasEvents
+      ? `Happy to help! A couple of highlights near you right now:\n\n- **${events[0]?.title}** — ${events[0]?.cost} | ${events[0]?.date}\n${events[1] ? `- **${events[1].title}** — ${events[1].cost}\n` : ''}\nAsk me to plan your weekend, find free events, or check your budget!`
+      : `Happy to help plan your weekend! Ask me to build a plan, find free events, check your budget, or find something specific.\n\nTip: sync local events first via **Discover -> Sync Events** so I can give real, specific suggestions.`
   }
+
+  return { content, provider: 'mock' }
 }
 
-// Main Provider Router
 export async function generateAIResponse(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const provider = (process.env.AI_PROVIDER || 'mock') as AIProvider
-
   console.log(`[AI Provider] Using: ${provider}`)
-
   try {
     switch (provider) {
-      case 'openai':
-        return await generateWithOpenAI(request)
-      case 'groq':
-        return await generateWithGroq(request)
-      case 'claude':
-        return await generateWithClaude(request)
-      case 'gemini':
-        return await generateWithGemini(request)
-      case 'ollama':
-        return await generateWithOllama(request)
+      case 'openai':  return await generateWithOpenAI(request)
+      case 'groq':    return await generateWithGroq(request)
+      case 'claude':  return await generateWithClaude(request)
+      case 'gemini':  return await generateWithGemini(request)
+      case 'ollama':  return await generateWithOllama(request)
       case 'mock':
-      default:
-        return await generateWithMock(request)
+      default:        return await generateWithMock(request)
     }
   } catch (error) {
     console.error(`[AI Provider] Error with ${provider}:`, error)
-    // Fallback to mock if provider fails
     if (provider !== 'mock') {
       console.log('[AI Provider] Falling back to mock')
       return await generateWithMock(request)
@@ -218,51 +243,12 @@ export async function generateAIResponse(request: AIGenerateRequest): Promise<AI
   }
 }
 
-// Weekend Plan Generation
 export async function generateWeekendPlan(context: WeekendContext): Promise<string> {
-  const systemPrompt = `You are a friendly weekend planning assistant. Help users plan enjoyable weekends that:
-- Match their interests and preferences
-- Stay within their budget
-- Balance different types of activities (social, relaxation, outdoor, etc.)
-- Consider their available time
-- Are realistic and achievable
-
-Respond in a friendly, conversational tone with specific, actionable suggestions.`
-
-  const userPrompt = `Help me plan my weekend!
-
-About me:
-- Name: ${context.userName}
-- Preferences: ${context.preferences.join(', ') || 'open to anything'}
-- Mood/Vibes: ${context.vibes.join(', ') || 'relaxed'}
-
-Current situation:
-- Weekly budget: $${context.weeklyBudget}
-- Already spent: $${context.totalSpentThisWeek}
-- Remaining budget: $${context.weeklyBudget - context.totalSpentThisWeek}
-- Available time: ~${context.availableHours} hours
-
-${context.currentWeekendActivities.length > 0 ? `Already planned this weekend:\n${context.currentWeekendActivities.map(a => `- ${a.title} (${a.category})`).join('\n')}` : 'Nothing planned yet!'}
-
-${context.nearbyEvents && context.nearbyEvents.length > 0 ? `
-Real events happening nearby this weekend:
-${context.nearbyEvents.slice(0, 12).map(e =>
-  `- ${e.title} | ${e.isFree ? 'Free' : `$${e.cost}`} | ${e.location || 'Online'} | ${new Date(e.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' })}`
-).join('\n')}
-
-Please build the plan using these real events where they fit. Reference them by name.` : ''}
-
-Please suggest a weekend plan that fits my style and budget. Include specific activities, timing, and estimated costs.`
-
-  const request: AIGenerateRequest = {
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.8,
-    maxTokens: 1500,
-  }
-
-  const response = await generateAIResponse(request)
+  const systemPrompt = `You are a friendly weekend planning assistant. Help users plan enjoyable weekends that match their interests, stay within budget, and are realistic.`
+  const userPrompt = `Help me plan my weekend!\n\nAbout me:\n- Name: ${context.userName}\n- Preferences: ${context.preferences.join(', ') || 'open to anything'}\n- Mood/Vibes: ${context.vibes.join(', ') || 'relaxed'}\n\nBudget:\n- Weekly: $${context.weeklyBudget} | Spent: $${context.totalSpentThisWeek} | Remaining: $${context.weeklyBudget - context.totalSpentThisWeek}\n\n${context.currentWeekendActivities.length > 0 ? `Already planned:\n${context.currentWeekendActivities.map(a => `- ${a.title} (${a.category})`).join('\n')}` : 'Nothing planned yet!'}`
+  const response = await generateAIResponse({
+    messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+    temperature: 0.8, maxTokens: 1500,
+  })
   return response.content
 }
