@@ -26,3 +26,5 @@ M0/M1 required: lint, type check, unit/domain, DB integration, authorization, E2
 ## Local authenticated HTTP fixture
 
 Run the disposable PostgreSQL verification script with `-WithHttp` to build and start the production app on loopback. The fixture uses the installed Supabase SSR client to create two synthetic sessions through a local Auth protocol stub. It exercises the real application HTTP routes and local PostgreSQL. It does not validate a real GoTrue deployment, JWT verification, Supabase configuration, or browser interactions. Port 37613 can be overridden with ESCAPADE_HTTP_FIXTURE_PORT.
+
+Set ESCAPADE_BROWSER_PATH to an installed Chromium executable before running the disposable HTTP fixture to also exercise service-worker navigation in a fresh headless profile. The fixture checks that the worker cache contains only the public offline response, navigates to the planner while the loopback application is stopped, and confirms online navigation resumes when the connection returns.

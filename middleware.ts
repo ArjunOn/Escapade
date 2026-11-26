@@ -14,6 +14,6 @@ export const config = {
      * - login, signup (auth pages)
      * - auth/* (OAuth callback routes — must never be blocked)
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|login|signup|auth).*)',
+    '/((?!_next/static|_next/image|favicon.ico|escapade-sw\\.js|offline\\.html|manifest\\.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|login|signup|auth).*)',
   ],
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { verifyOfflineBrowser } from './offline-browser.integration.mjs';
 import { createServerClient } from '@supabase/ssr';
 
 const database = new URL(process.env.DATABASE_URL);
@@ -77,10 +78,15 @@ async function request(cookie, method, path, expected, body) {
 }
 
 let app;
-try {
-  const build = spawn(process.execPath, [next, 'build'], { env, stdio: 'inherit', windowsHide: true });
-  const [exit] = await once(build, 'exit');
-  assert.equal(exit, 0, 'Production build');
+async function stopApp() {
+  if (app && app.exitCode === null) {
+    const exited = once(app, 'exit');
+    app.kill();
+    await exited;
+  }
+}
+
+async function startApp() {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
     env, stdio: 'inherit', windowsHide: true,
   });
@@ -96,6 +102,13 @@ try {
     }
     poll();
   });
+}
+
+try {
+  const build = spawn(process.execPath, [next, 'build'], { env, stdio: 'inherit', windowsHide: true });
+  const [exit] = await once(build, 'exit');
+  assert.equal(exit, 0, 'Production build');
+  await startApp();
 
   const [owner, other] = await Promise.all(users.map(signIn));
   const budget = { currency: 'USD', limitMinor: '10000',
@@ -139,11 +152,9 @@ try {
   assert.equal((await request(owner, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 1);
   assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
+  if (process.env.ESCAPADE_BROWSER_PATH) await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp);
 } finally {
-  if (app && app.exitCode === null) {
-    app.kill();
-    await once(app, 'exit');
-  }
+  await stopApp();
   auth.closeAllConnections();
   await new Promise(resolve => auth.close(resolve));
 }

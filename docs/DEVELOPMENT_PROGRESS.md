@@ -275,3 +275,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Revision atomically replaces the rejected entry with a new operation for the same account. Uncertain transport or session failures keep their original operation identity. The queue avoids recreating a removed entry when another tab reports an older rejection.
 - Unit coverage verifies response handling and restoration of a repeated local time. Browser-level IndexedDB verification and app-shell loading while already offline remain open. Next independent task: verify the queue in an authenticated browser fixture and add a portable offline entry point.
 - All twenty-nine unit tests, type checking, and scoped lint passed.
+
+## Offline navigation checkpoint
+
+- Production registers a service worker that uses network-first navigation and a static public fallback during a connection failure. The worker caches only the fallback and excludes API requests. It does not persist account pages or responses.
+- The headless Chrome fixture verified the cache contents, navigation to the offline fallback after the loopback app stopped, and recovery after restart. Page-scoped offline emulation did not apply to the worker fetch in the first run. The actual outage rerun passed with production HTTP, PostgreSQL migration and restore. All twenty-nine unit tests and scoped lint passed.
+- Next independent task: verify actual IndexedDB enqueue and retry through the authenticated browser UI. The fallback explains reconnection and does not load private planner data from a fresh offline navigation.

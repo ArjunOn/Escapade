@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { OfflineRegistration } from "@/components/layout/OfflineRegistration";
 import { ShellWrapper } from "@/components/layout/ShellWrapper";
 import { RouteGuard } from "@/components/layout/RouteGuard";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body suppressHydrationWarning className="antialiased">
+        <OfflineRegistration />
         <AuthProvider>
           <ToastProvider>
             <RouteGuard>
