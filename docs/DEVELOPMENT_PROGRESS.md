@@ -178,3 +178,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Seven migrations applied and replayed with schema parity and restore. The isolated integration passed for cross-owner rejection, concurrent link exclusion, replay and relinking after cancellation. The previous browser-only commitments remain supported.
 - Next independent task: expose the durable link in the synced schedule UI. Slot cancellation and financial cancellation remain independent actions. Live authenticated verification and itinerary-wide constraints remain open.
 - All twenty unit tests, scoped lint and type checking passed.
+
+## Synced planner budget UI checkpoint
+
+- Synced planner activities now expose a Link budget form that finds covering USD periods and records an exact planned amount with the durable slot ID. The planner list reloads owner-scoped commitment status from the server and displays whether it is outstanding or settled.
+- All twenty unit tests, type checking, scoped lint and isolated PostgreSQL verification passed. Integration checked budget projection and isolation in addition to the durable link tests.
+- Next independent task: enforce deterministic spending and schedule constraints for itinerary generation. Authenticated browser verification and durable offline replay remain open.

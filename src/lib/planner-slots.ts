@@ -86,8 +86,19 @@ export async function listPlannerSlots(
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     omit: { userId: true },
     take: limit + 1,
+    include: { commitments: {
+      where: { cancelledAt: null, period: { userId } },
+      take: 1,
+      select: { amountMinor: true, period: { select: { currency: true } }, expense: { select: { id: true } } },
+    } },
   });
-  const slots = rows.slice(0, limit);
+  const slots = rows.slice(0, limit).map(({ commitments, ...slot }) => {
+    const commitment = commitments[0];
+    return { ...slot, budget: commitment ? {
+      amountMinor: commitment.amountMinor.toString(), currency: commitment.period.currency,
+      settled: Boolean(commitment.expense),
+    } : null };
+  });
   return { slots, nextCursor: rows.length > limit ? slots[limit - 1].id : null };
 }
 

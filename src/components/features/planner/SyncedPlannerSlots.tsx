@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { LinkSlotBudget } from "./LinkSlotBudget";
+import { formatLedgerAmount } from "@/lib/budget-display";
 import { localSlotInstants } from "@/lib/planner-timezone";
 
-type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string };
+type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string;
+  budget: { amountMinor: string; currency: string; settled: boolean } | null };
 type SlotPage = { slots: Slot[]; nextCursor: string | null };
 const field = "w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-sm";
 const endpoint = "/api/v1/planner/slots";
@@ -17,6 +20,7 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [linkId, setLinkId] = useState("");
   const [cancelId, setCancelId] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
@@ -121,10 +125,17 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
               timeZone: slot.timeZone, dateStyle: "medium", timeStyle: "short",
             })} · {slot.timeZone}</p>
           </div>
+          {slot.budget ? <p>{formatLedgerAmount(slot.budget.amountMinor, slot.budget.currency)} · {slot.budget.settled ? "Settled" : "Committed"}</p>
+            : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
           {cancelId === slot.id ? <>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => cancelSlot(slot.id)}>Confirm cancellation</button>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
           </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>Cancel activity</button>}
+          {linkId === slot.id && !slot.budget && <LinkSlotBudget key={slot.id} slot={slot} onClose={() => {
+            setLinkId(""); setVersion(value => value + 1);
+          }} onSaved={() => {
+            setLinkId(""); setNotice("Budget commitment saved."); setVersion(value => value + 1);
+          }} />}
         </li>)}
       </ul>
       {cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}

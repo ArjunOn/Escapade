@@ -81,6 +81,9 @@ try {
   assert.equal((await createBudgetCommitment(db, 'test-a', 'budget-a', {
     ...link, operationId: 'planner-link-replacement',
   })).outcome, 'saved');
+  const linked = (await listPlannerSlots(db, 'test-a', range)).slots.find(row => row.id === slot.id);
+  assert.deepEqual(linked.budget, { amountMinor: '1234', currency: 'USD', settled: false });
+  assert.ok((await listPlannerSlots(db, 'test-b', range)).slots.every(row => row.budget === null));
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

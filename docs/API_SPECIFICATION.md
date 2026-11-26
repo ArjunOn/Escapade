@@ -46,3 +46,5 @@ GET /api/v1/planner/slots lists up to 50 active slots that overlap the requested
 DELETE /api/v1/planner/slots/{id} cancels an owned slot and releases its time. Repeated cancellation returns 204. Missing and foreign slots return 404. A cancelled slot is retained for replay protection. POST with its original operationId returns 409.
 
 Budget commitment creation accepts an optional plannerSlotId. The active slot must belong to the same owner and fit entirely inside the selected budget period. One active commitment can link to a slot across all periods. Cancelling the commitment releases the link for a new operation. Listing commitments includes plannerSlotId when available.
+
+Each listed planner slot has a budget field. It is null when there is no active linked commitment. Otherwise it contains exact planned amountMinor, currency, and a settled boolean derived from the owner's ledger.
