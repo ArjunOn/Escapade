@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { readAvailability } from "./owned-availability.ts";
 import { getBudgetSummary } from "./budget-period.ts";
 
 export async function loadItineraryConstraints(
@@ -15,7 +16,7 @@ export async function loadItineraryConstraints(
       where: { userId, cancelledAt: null, startsAt: { lt: to }, endsAt: { gt: from } },
       select: { startsAt: true, endsAt: true },
     });
-    return { budget, occupied: slots.map(slot => ({
+    return { budget, availability: await readAvailability(tx, userId), occupied: slots.map(slot => ({
       startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(),
     })) };
   }, { isolationLevel: "RepeatableRead" });

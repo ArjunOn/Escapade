@@ -1,3 +1,4 @@
+import { fitsOwnedAvailability } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -238,7 +239,8 @@ export async function POST(request: NextRequest) {
       const from = Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime());
       const to = Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime());
       const eligible = relevantEvents.filter(event => new Date(event.startDateTime).getTime() >= from &&
-        event.endDateTime && new Date(event.endDateTime).getTime() <= to);
+        event.endDateTime && new Date(event.endDateTime).getTime() <= to &&
+        fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null));
       const itinerary = selectItinerary(eligible, budget?.remainingMinor ?? budgetRemaining,
         [...occupied, ...(constraints?.occupied ?? [])], now);
       return NextResponse.json({

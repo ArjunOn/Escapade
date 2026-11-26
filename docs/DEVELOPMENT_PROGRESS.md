@@ -203,3 +203,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Signed-in users with a synced USD budget can explicitly approve a catalog draft. The server rechecks ownership, event times and current prices, total available funds, and time conflicts. Slots and related commitments commit or roll back together. The budget lock also serializes balance-changing commitment and settlement writes.
 - Isolated PostgreSQL tests passed for a foreign budget, rollback on the second overlapping slot, concurrent identical approval, and rejection after budget depletion. All twenty-three unit tests, scoped lint, and type checking passed.
 - Live authenticated HTTP verification, durable user availability, offline replay and shared reconciliation remain open. Next independent task: persist availability and use it as a hard drafting and approval constraint.
+
+## Durable availability checkpoint
+
+- Added owner-scoped weekly availability read and replacement APIs, reusing UserAvailability and adding a nullable timezone to User. Existing browser windows and database rows remain intact until explicitly saved.
+- Drafts filter by configured availability. Approval reloads availability under the same account lock used by replacement, so an intervening change can reject a stale draft. Local boundaries use conservative handling for skipped and repeated times.
+- All twenty-five unit tests, type checking, scoped lint and isolated PostgreSQL migration, replay, and restore passed. PostgreSQL verified account isolation and stale approval rejection after a window change.
+- Next independent task: expose the synced availability editor in the planner. Live authenticated workflow verification remains open.

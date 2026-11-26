@@ -9,6 +9,8 @@ import { loadItineraryConstraints } from '../src/lib/itinerary-constraints.ts';
 
 import { applyItinerary, parseItineraryApproval } from '../src/lib/itinerary-approval.ts';
 
+import { readAvailability, replaceAvailability } from '../src/lib/owned-availability.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -118,6 +120,14 @@ try {
   assert.equal(await db.budgetCommitment.count({ where: { periodId: 'approval-budget' } }), 0);
   assert.equal(await db.plannerSlot.count({ where: { operationId: { contains: conflicting.operationId } } }), 0);
 
+  const narrow = { timeZone: 'UTC', windows: [{ dayOfWeek: 6, startHour: 12, endHour: 13 }] };
+  await replaceAvailability(db, 'test-a', narrow);
+  assert.deepEqual(await readAvailability(db, 'test-a'), narrow);
+  assert.equal(await readAvailability(db, 'test-b'), null);
+  assert.deepEqual(await applyItinerary(db, 'test-a', request([0, 1]), day), { outcome: 'stale' });
+  const broad = { timeZone: 'UTC', windows: [{ dayOfWeek: 6, startHour: 12, endHour: 16 }] };
+  await replaceAvailability(db, 'test-a', broad);
+  assert.deepEqual((await loadItineraryConstraints(db, 'test-a', null, range.from, range.to)).availability, broad);
   const approved = request([0, 1]);
   assert.deepEqual(await applyItinerary(db, 'test-b', approved, day), { outcome: 'missing' });
   const writes = await Promise.all([applyItinerary(db, 'test-a', approved, day), applyItinerary(db, 'test-a', approved, day)]);

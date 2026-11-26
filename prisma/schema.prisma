@@ -31,6 +31,7 @@ model User {
   budgets      BudgetPeriod[]
   engagement   EngagementMetric[]
   aiLogs       AiLog[]
+  availabilityTimeZone String?
   availability UserAvailability[]
   savedEvents  SavedEvent[]
   goals        Goal[]
