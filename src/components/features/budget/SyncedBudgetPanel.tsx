@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { BudgetCommitments } from "./BudgetCommitments";
 import { formatLedgerAmount, usdInputToMinor } from "@/lib/budget-display";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
@@ -30,6 +31,7 @@ export function SyncedBudgetPanel() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [listError, setListError] = useState("");
   const [formError, setFormError] = useState("");
+  const [summaryRevision, setSummaryRevision] = useState(0);
   const [summaryState, setSummaryState] = useState<{ id: string; value?: Summary }>({ id: "" });
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export function SyncedBudgetPanel() {
       if (!controller.signal.aborted) setSummaryState({ id: selected });
     });
     return () => controller.abort();
-  }, [selected]);
+  }, [selected, summaryRevision]);
 
   async function morePeriods() {
     if (!cursor || loadingMore) return;
@@ -155,6 +157,10 @@ export function SyncedBudgetPanel() {
           </div>)}
         </dl>
       )}
+
+      {selected && <BudgetCommitments key={selected} periodId={selected}
+        currency={periods.find(period => period.id === selected)?.currency ?? ""}
+        onChange={() => setSummaryRevision(value => value + 1)} />}
 
       <form onSubmit={createPeriod} className="space-y-3 border-t border-[var(--color-border)] pt-4">
         <h3 className="text-sm font-semibold">Create a USD budget</h3>

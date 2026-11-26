@@ -144,3 +144,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added authenticated paginated commitment listing and cancellation. The ledger preserves cancelled rows, excludes them from outstanding balances, and refuses to recreate them with the original operation key.
 - Cancellation and settlement now lock the same owner-scoped row. The isolated PostgreSQL integration passed cross-owner denial, repeat cancellation, denial of cancellation after payment, cancellation-versus-settlement races, migration replay, schema parity, and restore.
 - Type checking, scoped lint and all eighteen unit tests passed. Next independent task: add UI recovery and cancellation for commitments when the originating browser activity is unavailable. Real Supabase HTTP testing remains open.
+
+## Budget commitment recovery UI checkpoint
+
+- The selected synced budget now lists commitments with their exact amount and server status. Owners can cancel an outstanding commitment or record an actual USD expense from this list even when the originating activity is missing. The form allows the actual payment to differ from the estimate.
+- A successful mutation refreshes the balance. Conflicts reload commitments and the balance to reconcile concurrent settlement or cancellation. This path uses server data, so it does not require importing a browser activity.
+- Remaining work includes a stable shared planner activity identity, reconciliation of stale browser link badges, legacy expense import, and live authenticated UI verification. Next independent task: persist owner-scoped planner activities and enforce overlap under concurrent requests.
+- All eighteen unit tests, scoped lint, type checking, and the default production build with synthetic loopback settings passed.
