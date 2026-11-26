@@ -1,6 +1,8 @@
 "use client";
 
 import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { localSlotInstants } from "@/lib/planner-timezone";
+import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useRef } from "react";
 import { useAppStore } from "@/store";
@@ -137,7 +139,10 @@ export default function AIPage() {
           nearbyEvents: (evData.events || []).slice(0, 40).map((e: CatalogEvent) => ({
             title: e.title,
             startDateTime: e.startDateTime,
-            cost: e.cost ?? 0,
+            cost: e.cost,
+            costMax: e.costMax,
+            currency: e.currency,
+            endDateTime: e.endDateTime,
             isFree: e.isFree ?? e.cost === 0,
             locationName: e.locationName,
             category: e.category,
@@ -146,6 +151,16 @@ export default function AIPage() {
             lat: e.lat,
             lng: e.lng,
           })),
+          occupied: activities.flatMap(activity => {
+            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            const candidates = localSlotInstants(activity.date, activity.startTime, timeZone);
+            if (!candidates.length) return [];
+            const end = Date.parse(candidates[candidates.length - 1]) +
+              (activity.durationMinutes ?? DEFAULT_ACTIVITY_MINUTES) * 60_000;
+            return Number.isFinite(new Date(end).getTime()) ? [{
+              startsAt: candidates[0], endsAt: new Date(end).toISOString(),
+            }] : [];
+          }),
           currentActivities: activities.map(a => ({ title: a.title, date: a.date, cost: a.cost })),
           conversationHistory: messages.slice(-6).map(m => ({ role: m.role, content: m.content })),
         }),

@@ -184,3 +184,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Synced planner activities now expose a Link budget form that finds covering USD periods and records an exact planned amount with the durable slot ID. The planner list reloads owner-scoped commitment status from the server and displays whether it is outstanding or settled.
 - All twenty unit tests, type checking, scoped lint and isolated PostgreSQL verification passed. Integration checked budget projection and isolation in addition to the durable link tests.
 - Next independent task: enforce deterministic spending and schedule constraints for itinerary generation. Authenticated browser verification and durable offline replay remain open.
+
+## Deterministic itinerary drafting checkpoint
+
+- Planning-intent requests now return a deterministic draft and render its actual catalog times. The draft rejects unknown prices or duration, paid events in other currencies, overlaps with supplied browser activities, overlaps between candidates, and costs beyond an exact USD cap. The rendered plan no longer uses generated placeholder times or paid fallback suggestions.
+- The AI page supplies existing browser activity intervals and preserves catalog duration, currency, and maximum price when furnishing fallback candidates. Repeated browser wall times are conservatively treated as occupied from the earliest possible start to the latest possible end.
+- All twenty-two unit tests, type checking and scoped lint passed. Next independent task: use verified owned synced slots and budget state in itinerary drafting, then implement user approval and atomic application. Durable availability, schedule save revalidation, and live Supabase HTTP verification remain open.

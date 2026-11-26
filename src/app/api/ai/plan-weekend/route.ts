@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
 import { generateAIResponse } from "@/services/ai-provider";
 import { prisma } from "@/lib/db-utils";
 
@@ -41,6 +42,9 @@ function detectIntent(message: string): { intent: Intent; categoryHint?: string 
 interface PlannerEvent {
   title: string;
   startDateTime: Date | string;
+  endDateTime?: Date | string | null;
+  costMax?: number | null;
+  currency?: string | null;
   category?: string | null;
   sourceName?: string | null;
   description?: string | null;
@@ -165,7 +169,7 @@ export async function POST(request: NextRequest) {
     const message: string     = body.message || "";
     const userPrefs: string[] = body.preferences || [];
     const vibes: string[]     = body.vibes || [];
-    const weeklyBudget        = body.weeklyBudget || 100;
+    const weeklyBudget        = body.weeklyBudget ?? 100;
     const totalSpent          = body.totalSpent   || 0;
     const budgetRemaining     = body.budgetRemaining ?? Math.max(weeklyBudget - totalSpent, 0);
     const lat                 = body.lat ?? body.userLat ?? 42.3314;
@@ -205,8 +209,21 @@ export async function POST(request: NextRequest) {
     }
 
     const relevantEvents = retrieveRelevantEvents(
-      allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
+      allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, intent === "planning" ? 150 : 10,
     );
+
+    if (intent === "planning") {
+      const occupied = Array.isArray(body.occupied)
+        ? body.occupied.filter((slot: unknown) => slot && typeof slot === "object" &&
+          "startsAt" in slot && typeof slot.startsAt === "string" && "endsAt" in slot && typeof slot.endsAt === "string")
+        : [];
+      const itinerary = selectItinerary(relevantEvents, budgetRemaining, occupied, new Date());
+      return NextResponse.json({
+        success: true, plan: renderItinerary(itinerary), itinerary, intent,
+        eventsUsed: itinerary.items.length, totalEvents: allEvents.length,
+        provider: "deterministic", timestamp: new Date().toISOString(),
+      });
+    }
 
     const formatEvent = (e: PlannerEvent) => {
       const dateStr  = new Date(e.startDateTime).toLocaleDateString("en-US", {
