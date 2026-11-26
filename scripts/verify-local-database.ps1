@@ -76,6 +76,7 @@ WHERE "Goal"."id" = 'goal-a'
     $restored = Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--tuples-only', '--no-align', '--command', $query)
     if ($restored -cne 'Synthetic goal') { throw 'Restored fixture did not match' }
     Invoke-Checked node @($prisma, 'migrate', 'diff', '--from-url', $restoreUrl, '--to-schema-datamodel', 'prisma/schema.prisma', '--exit-code')
+    Invoke-Checked node @('--experimental-strip-types', 'tests/database-identity.integration.mjs')
     Write-Output "Verified migration, replay, schema parity and synthetic record restore. Artifacts: $runRoot"
 }
 finally {

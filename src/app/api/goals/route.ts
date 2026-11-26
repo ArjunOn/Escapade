@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
 
 export async function GET() {
   const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
+    const actor = await resolveAppUser(db.user, user);
+    if (!actor) return NextResponse.json({ goals: [] });
     const goals = await db.goal.findMany({
-      where: { userId: user.id },
+      where: { userId: actor.id },
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json({ goals });
@@ -21,8 +24,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const body = await req.json();
@@ -32,16 +35,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    // Ensure user record exists in DB
-    await db.user.upsert({
-      where: { id: user.id },
-      update: {},
-      create: { id: user.id, email: user.email ?? "", name: user.user_metadata?.name ?? user.email ?? "User" },
-    });
+    const actor = await resolveAppUser(db.user, user, true);
+    if (!actor) return NextResponse.json({ error: "Profile unavailable" }, { status: 409 });
 
     const goal = await db.goal.create({
       data: {
-        userId: user.id,
+        userId: actor.id,
         title,
         description: description || null,
         type,

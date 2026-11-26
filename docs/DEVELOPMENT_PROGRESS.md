@@ -6,7 +6,7 @@
 - Development branch: codex/escapade-development in the linked development worktree.
 - Original main was left in place. The three modified tracked files and four untracked application source files were copied to the sibling preserved-local-app folder and verified by SHA-256. Original editor settings and the starter kit remain in the original worktree. No environment files were copied or staged.
 - Last closed task: M0.07 isolated PostgreSQL migration and restore. Verified at checkpoint 0da9d17.
-- Next executable task: M0.08 identity mapping. Wire the profile and goal routes to the verified subject mapping. Define trusted legacy linking and conflict-safe provisioning, then test two-user access and real sign-in.
+- Next executable task: M0.08 identity mapping. Verify real Supabase sign-in and two-user HTTP access against a disposable Auth service. Prepare a trusted legacy mapping workflow and continue independent API validation and domain checks while that integration is unavailable.
 
 ## Verified and partial tasks
 
@@ -17,7 +17,7 @@
 | M0.03–M0.05 | Integrated starter-kit documentation, root AGENTS.md, six adapted local skills, 12 role templates and project Codex config. Parsed all 13 TOML files. Codex session discovery and third-party reviews are pending. CI stays as an inactive example. |
 | M0.06 | Verified. Repository-wide lint exited 0 (29 warnings), TypeScript passed and the default Turbopack production build exited 0 outside the Windows sandbox with synthetic loopback settings. |
 | M0.07 | Verified on a fresh PostgreSQL 16 loopback cluster. The baseline migration applied, replay reported no pending migrations, both schemas matched Prisma, and a synthetic user and goal survived dump and restore. The test server stopped. Supabase Auth is still unverified. |
-| M0.08 | Verified removal of local password authentication and migration of v0 browser data without restoring an active session. Added the nullable, unique authUserId column and verified its local PostgreSQL constraint and restore behavior. Route cutover, trusted backfill, deduplication of persistence and real sign-in verification remain open. |
+| M0.08 | Verified removal of local password authentication and migration of v0 browser data without restoring an active session. Added the nullable, unique authUserId column and verified its local PostgreSQL constraint and restore behavior. Profile and goal routes now use the verified subject mapping. Trusted backfill, deduplication of persistence and real sign-in verification remain open. |
 | M0.09 | Event-ingestion GET and POST now require the configured operator bearer token. Removed the automatic schedule, query credential and browser trigger. Discover refreshes the persisted catalog. Remaining work includes ownership mapping, policy coverage, provider consent and two-user tests. |
 | M0.10–M0.12 | Pending. |
 | M1–M10 | Pending. |
@@ -60,5 +60,13 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added prisma/migrations/20261126000200_add_auth_user_mapping. The existing User primary key stays intact. Legacy rows can remain unmapped, and duplicate non-null Supabase subjects are rejected.
 - The disposable database fixture applied and replayed both migrations, retained two unmapped rows, rejected duplicate subject assignment, and recovered the mapped subject and owned goal after backup and restore. Both original and restored schemas matched Prisma. No shared database was used.
-- The application still uses the previous route lookup behavior. Do not treat the schema constraint as verified application authorization. Continue M0.08 with route cutover and verified account linking.
+- The schema checkpoint preceded the route cutover recorded below.
 - Checkpoint commit subject: Add verified Supabase subject mapping schema.
+
+## Identity route checkpoint
+
+- Profile reads and writes use the verified subject. Responses omit the subject mapping value.
+- Goal routes resolve the application account by subject. The first valid goal creation can provision a confirmed identity. Email conflicts leave existing rows unchanged. Concurrent provisioning converges on the same application ID.
+- Goal changes scope the record ID and owner in one database mutation. Missing and non-owned records return the same status.
+- The fixture tests persistence and authorization predicates with synthetic identities. HTTP authorization against real Supabase sessions and trusted linking of prior application rows remain outstanding. Existing rows must have a trusted subject mapping before the cutover is enabled in a shared environment.
+- Checkpoint commit subject: Resolve profile and goal ownership by verified subject.`nVerification passed: type check, all three unit regressions, scoped ESLint, and the disposable PostgreSQL integration including concurrent provisioning, email collision, and cross-owner update/delete denial.

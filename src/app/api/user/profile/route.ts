@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { Prisma } from "@prisma/client"
 import prisma from '@/lib/db-utils'
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const supabase = await createServerSupabaseClient()
     const { data: { user }, error } = await supabase.auth.getUser()
@@ -12,7 +13,8 @@ export async function GET(request: NextRequest) {
     }
 
     const profile = await prisma.user.findUnique({
-      where: { id: user.id },
+      where: { authUserId: user.id },
+      omit: { authUserId: true },
       include: {
         weekends: {
           orderBy: { startDate: 'desc' },
@@ -52,7 +54,8 @@ export async function PATCH(request: NextRequest) {
     const { name } = body
 
     const updated = await prisma.user.update({
-      where: { id: user.id },
+      where: { authUserId: user.id },
+      omit: { authUserId: true },
       data: {
         ...(name && { name }),
       },
@@ -60,6 +63,9 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ profile: updated })
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+    }
     console.error('[API] Profile update error:', error)
     return NextResponse.json(
       { error: 'Failed to update profile' },
