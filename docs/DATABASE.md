@@ -22,3 +22,16 @@ Auth identity 1:1 app user (unique mapping); user 1:N authorized profiles; profi
 
 ## Migration gate
 Read-only inspect current schema, migration status and legacy data shape without dumping sensitive rows. Approve branch and target; backup eligible data, additive schema, staged backfill with validation, dual compatibility where necessary, test restore and rollback/forward repair, then remove legacy only by separate approval. One canonical application migration history; no competing Prisma/Supabase edits. No SQL included or executed.
+
+
+## Verified local baseline
+
+The first migration creates the schema represented by the existing Prisma model. It has been applied only to a fresh synthetic database. For an existing installation, inspect the schema and migration history before deciding how to baseline it. A matching empty migration history by itself is insufficient evidence to apply or mark the baseline.
+
+From the repository root on Windows, run:
+
+```powershell
+./scripts/verify-local-database.ps1 -PostgresBin 'C:/Program Files/PostgreSQL/16/bin' -ScratchRoot '..'
+```
+
+Use an existing scratch directory outside the repository. The script creates a fresh cluster and binds only to loopback, applies and replays migrations, checks for schema drift, and verifies a synthetic record after dump and restore. It stops the server and leaves the synthetic artifacts in the scratch directory. The test uses loopback trust authentication for its isolated fixture cluster only.

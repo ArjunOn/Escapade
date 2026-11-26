@@ -1,5 +1,6 @@
 "use client";
 
+import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useRef } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
@@ -133,13 +134,12 @@ export default function AIPage() {
           budgetRemaining,
           lat: userLat,
           lng: userLng,
-          nearbyEvents: (evData.events || []).slice(0, 40).map((e: any) => ({
+          nearbyEvents: (evData.events || []).slice(0, 40).map((e: CatalogEvent) => ({
             title: e.title,
-            startDateTime: e.startDateTime || e.date,
+            startDateTime: e.startDateTime,
             cost: e.cost ?? 0,
             isFree: e.isFree ?? e.cost === 0,
-            locationName: e.locationName || e.location,
-            location: e.location,
+            locationName: e.locationName,
             category: e.category,
             description: e.description || "",
             url: e.url,

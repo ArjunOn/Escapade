@@ -172,7 +172,7 @@ export default function JournalPage() {
 
             {/* Text */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[var(--color-text-secondary)]">What's on your mind?</label>
+              <label className="text-xs font-medium text-[var(--color-text-secondary)]">What&apos;s on your mind?</label>
               <textarea
                 value={text} onChange={e => setText(e.target.value)}
                 placeholder="Write about your day, what you did, how you felt..."

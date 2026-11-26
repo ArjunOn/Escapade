@@ -1,7 +1,7 @@
 // Simple demo seed for Escapade
 // Run with: npx prisma db seed
 
-const { PrismaClient } = require("@prisma/client");
+import { PrismaClient } from "@prisma/client";
 const db = new PrismaClient();
 
 async function main() {

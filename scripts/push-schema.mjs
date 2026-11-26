@@ -4,11 +4,11 @@
  * Works around prisma.config.ts blocking env var loading.
  * Uses session-mode pooler (port 5432) which supports DDL.
  */
-const { execSync } = require("child_process");
-const path = require("path");
-const fs = require("fs");
+import { execSync } from "node:child_process";
+import path from "node:path";
+import fs from "node:fs";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const envFile = path.join(ROOT, ".env.local");
 
 // Parse .env.local manually

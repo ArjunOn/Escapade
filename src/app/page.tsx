@@ -1,5 +1,8 @@
 "use client";
 
+import type { ScoredEvent } from "@/lib/recommendation-engine";
+import type { Activity } from "@/lib/types";
+import type { CatalogEvent } from "@/lib/types/catalog";
 import { useMemo, useEffect, useState, useCallback } from "react";
 import { useAppStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,7 +77,7 @@ function getGreeting(name?: string): string {
 }
 
 // ─── Event Card Component ─────────────────────────────────────────────────────
-function EventCard({ event, onSave, saved }: { event: any; onSave?: () => void; saved?: boolean }) {
+function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () => void; saved?: boolean }) {
   const color = getCategoryColor(event.category || event.sourceName);
   return (
     <div
@@ -161,7 +164,7 @@ function StatCard({ icon: Icon, label, value, sub, color = "#1a73e8" }: {
 }
 
 // ─── Activity Row ─────────────────────────────────────────────────────────────
-function ActivityRow({ activity }: { activity: any }) {
+function ActivityRow({ activity }: { activity: Activity }) {
   const color = getCategoryColor(activity.category);
   return (
     <div className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] transition-colors">
@@ -185,8 +188,8 @@ export default function Dashboard() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [nearbyEvents, setNearbyEvents] = useState<any[]>([]);
-  const [scoredEvents, setScoredEvents] = useState<any[]>([]);
+  const [nearbyEvents, setNearbyEvents] = useState<CatalogEvent[]>([]);
+  const [scoredEvents, setScoredEvents] = useState<ScoredEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
@@ -256,7 +259,7 @@ export default function Dashboard() {
         <div>
           <h1 className="page-header">{getGreeting(userProfile.name)}</h1>
           <p className="page-subtitle">
-            {format(new Date(), "EEEE, MMMM d")} · Here's what's happening around you
+            {format(new Date(), "EEEE, MMMM d")} · Here&apos;s what&apos;s happening around you
           </p>
         </div>
         <Link href="/discover"
@@ -313,7 +316,7 @@ export default function Dashboard() {
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {scoredEvents.map((ev: any) => {
+            {scoredEvents.map((ev) => {
               const color = getCategoryColor(ev.category);
               return (
                 <div key={ev.id}

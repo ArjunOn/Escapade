@@ -1,5 +1,6 @@
 "use client";
 
+import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
@@ -37,7 +38,7 @@ const SOURCE_COLORS: Record<string,string> = {
 };
 
 function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
-  event: any; onSave: () => void; saved: boolean; onAddToPlanner: () => void;
+  event: CatalogEvent; onSave: () => void; saved: boolean; onAddToPlanner: () => void;
 }) {
   const color = getCatColor(event.category);
   return (
@@ -123,7 +124,7 @@ export default function DiscoverPage() {
   const { weeklySavingsGoal, expenses, userProfile, savedEventIds, toggleSavedEvent } = useAppStore();
   const { toast } = useToast();
 
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
@@ -131,7 +132,7 @@ export default function DiscoverPage() {
   const [maxCost, setMaxCost] = useState<number | "">("");
   const [sortBy, setSortBy] = useState("date");
   const [showFilters, setShowFilters] = useState(false);
-  const [plannerEvent, setPlannerEvent] = useState<any | null>(null);
+  const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
 
   const budgetRemaining = Math.max((weeklySavingsGoal || 0) - expenses.reduce((s,e) => s + e.amount, 0), 0);
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Escapade DB Setup
- * Run: node scripts/setup.js
+ * Run: node scripts/setup.mjs
  */
 
-const { execSync } = require("child_process");
-const path = require("path");
-const fs = require("fs");
+import { execSync } from "node:child_process";
+import path from "node:path";
+import fs from "node:fs";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const SCHEMA = path.join(ROOT, "prisma", "schema.prisma");
 const opts = { stdio: "inherit", cwd: ROOT };
 

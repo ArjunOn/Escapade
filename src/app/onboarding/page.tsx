@@ -132,8 +132,8 @@ export default function OnboardingPage() {
           {step === 1 && (
             <>
               <div>
-                <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">What's your weekend vibe?</h2>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">Pick all that resonate — we'll find events that match.</p>
+                <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">What&apos;s your weekend vibe?</h2>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">Pick all that resonate — we&apos;ll find events that match.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {VIBES.map(v => {
@@ -223,7 +223,7 @@ export default function OnboardingPage() {
             <>
               <div>
                 <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">Where are you based?</h2>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">We'll find events near you using this location.</p>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">We&apos;ll find events near you using this location.</p>
               </div>
               <div className="space-y-3">
                 <div className="relative">
@@ -270,7 +270,7 @@ export default function OnboardingPage() {
             ) : (
               <button onClick={finish}
                 className="flex items-center gap-1.5 btn-primary rounded-full px-5 py-2 text-sm">
-                Let's go <ArrowRight className="w-4 h-4" />
+                Let&apos;s go <ArrowRight className="w-4 h-4" />
               </button>
             )}
           </div>

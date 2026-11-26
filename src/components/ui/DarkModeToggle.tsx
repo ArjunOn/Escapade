@@ -1,26 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Sun, Moon } from "lucide-react";
 
+const themeKey = "escapade-theme";
+const themeChanged = "escapade-theme-changed";
+const colorScheme = "(prefers-color-scheme: dark)";
+
+function subscribe(onChange: () => void) {
+  const media = window.matchMedia(colorScheme);
+  media.addEventListener("change", onChange);
+  window.addEventListener("storage", onChange);
+  window.addEventListener(themeChanged, onChange);
+  return () => {
+    media.removeEventListener("change", onChange);
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(themeChanged, onChange);
+  };
+}
+
+function getDark() {
+  const saved = localStorage.getItem(themeKey);
+  return saved ? saved === "dark" : window.matchMedia(colorScheme).matches;
+}
+
 export function DarkModeToggle() {
-  const [dark, setDark] = useState(false);
+  const dark = useSyncExternalStore(subscribe, getDark, () => false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("escapade-theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const isDark = saved ? saved === "dark" : prefersDark;
-    if (isDark) {
-      setDark(true);
-      document.documentElement.setAttribute("data-theme", "dark");
-    }
-  }, []);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  }, [dark]);
 
   function toggle() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
-    localStorage.setItem("escapade-theme", next ? "dark" : "light");
+    localStorage.setItem(themeKey, dark ? "light" : "dark");
+    window.dispatchEvent(new Event(themeChanged));
   }
 
   return (

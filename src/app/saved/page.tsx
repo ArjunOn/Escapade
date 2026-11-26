@@ -1,5 +1,6 @@
 "use client";
 
+import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useEffect } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
@@ -27,9 +28,9 @@ function getCatColor(cat?: string | null) {
 export default function SavedPage() {
   const { savedEventIds, toggleSavedEvent, userProfile } = useAppStore();
   const { toast } = useToast();
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [plannerEvent, setPlannerEvent] = useState<any | null>(null);
+  const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -40,8 +41,8 @@ export default function SavedPage() {
         // Fetch a broad set and filter client-side by saved IDs
         const res = await fetch(`/api/events?lat=${lat}&lng=${lng}&days=30&limit=100`);
         if (res.ok) {
-          const data = await res.json();
-          const saved = (data.events || []).filter((e: any) => savedEventIds.includes(e.id));
+          const data: { events?: CatalogEvent[] } = await res.json();
+          const saved = (data.events || []).filter((e) => savedEventIds.includes(e.id));
           setEvents(saved);
         }
       } catch (_) {}

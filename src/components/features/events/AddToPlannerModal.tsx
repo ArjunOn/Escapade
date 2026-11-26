@@ -1,5 +1,6 @@
 "use client";
 
+import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
@@ -8,7 +9,7 @@ import { format, addDays } from "date-fns";
 import type { Category } from "@/lib/types";
 
 interface AddToPlannerModalProps {
-  event: any;
+  event: CatalogEvent;
   onClose: () => void;
 }
 
@@ -17,7 +18,7 @@ const NEXT_DAYS = Array.from({ length: 14 }, (_, i) => {
   return { label: format(d, "EEE, MMM d"), value: format(d, "yyyy-MM-dd") };
 });
 
-function guessCategoryFromEvent(event: any): Category {
+function guessCategoryFromEvent(event: CatalogEvent): Category {
   const cat = (event.category || "").toLowerCase();
   if (cat.includes("music") || cat.includes("concert")) return "Events";
   if (cat.includes("sport") || cat.includes("fitness")) return "Sports";

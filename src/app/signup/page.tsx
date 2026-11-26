@@ -137,14 +137,15 @@ function SignupForm() {
       } else {
         setEmailSent(true);
       }
-    } catch (err: any) {
-      const code = err?.code ?? "";
+    } catch (err) {
+      const code = err instanceof Error && "code" in err ? err.code : "";
+      const message = err instanceof Error && err.message ? err.message : "Sign up failed — please try again.";
       if (code === "email_exists") {
         setErrors({ email: "An account with this email already exists.", form: "already_exists" });
       } else if (code === "rate_limit") {
         router.replace("/onboarding");
       } else {
-        setErrors({ form: err.message || "Sign up failed — please try again." });
+        setErrors({ form: message });
       }
     } finally {
       setSubmitting(false);
@@ -211,7 +212,7 @@ function SignupForm() {
               Create your account
             </h1>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-              Start discovering events near you — it's free
+              Start discovering events near you — it&apos;s free
             </p>
           </div>
 

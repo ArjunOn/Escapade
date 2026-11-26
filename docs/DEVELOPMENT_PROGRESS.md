@@ -5,8 +5,8 @@
 - Base: main at 42ce172f0ab227c5ec5bc405a1d3c012e7b395ad.
 - Development branch: codex/escapade-development in the linked development worktree.
 - Original main was left in place. The three modified tracked files and four untracked application source files were copied to the sibling preserved-local-app folder and verified by SHA-256. Original editor settings and the starter kit remain in the original worktree. No environment files were copied or staged.
-- Last closed task: M0.02 dependency inventory. Node 22.12.0 and npm 11.12.0 ran the checks. All 35 installed direct dependencies matched the lockfile after restoring missing packages from a locked, script-disabled npm install.
-- Next executable task: finish M0.06 by clearing repository-wide lint failures in focused groups. Then establish a disposable local PostgreSQL/Supabase environment for M0.07 if available at zero additional cost. Continue independent authorization and deterministic-domain tests while that environment is unavailable.
+- Last closed task: M0.07 isolated PostgreSQL migration and restore. The prior checkpoint was 13e5124.
+- Next executable task: M0.08 identity mapping. Design an additive unique Supabase subject mapping that preserves existing CUIDs, provisions new identities safely, and fails closed for unverified legacy links. Extend the disposable fixture to test mapped, unmapped and conflicting identities before updating profile and goal routes.
 
 ## Verified and partial tasks
 
@@ -15,8 +15,8 @@
 | M0.01 | Verified branch, base, dirty status, isolated worktree and recoverable snapshot. |
 | M0.02 | Verified 35 direct dependency versions against package-lock.json. A transitive security review remains outstanding. |
 | M0.03–M0.05 | Integrated starter-kit documentation, root AGENTS.md, six adapted local skills, 12 role templates and project Codex config. Parsed all 13 TOML files. Codex session discovery and third-party reviews are pending. CI stays as an inactive example. |
-| M0.06 | Type check passed after Prisma generation. Webpack production build passed with synthetic loopback settings. Default Turbopack build first failed on remote font fetch and then on a sandboxed worker. Scoped lint passed for the two security slices. Repository-wide lint still fails. |
-| M0.07 | No isolated database verified. psql, Docker and Podman were unavailable on PATH. No migration, seed or production database command ran. |
+| M0.06 | Verified. Repository-wide lint exited 0 (29 warnings), TypeScript passed and the default Turbopack production build exited 0 outside the Windows sandbox with synthetic loopback settings. |
+| M0.07 | Verified on a fresh PostgreSQL 16 loopback cluster. The baseline migration applied, replay reported no pending migrations, both schemas matched Prisma, and a synthetic user and goal survived dump and restore. The test server stopped. Supabase Auth is still unverified. |
 | M0.08 | Verified removal of local password authentication and migration of v0 browser data without restoring an active session. Supabase-to-app user ID mapping, deduplication of persistence and real sign-in verification remain open. |
 | M0.09 | Event-ingestion GET and POST now require the configured operator bearer token. Removed the automatic schedule, query credential and browser trigger. Discover refreshes the persisted catalog. Remaining work includes ownership mapping, policy coverage, provider consent and two-user tests. |
 | M0.10–M0.12 | Pending. |
@@ -36,11 +36,21 @@
 
 ## Dependencies and risks
 
-Reconcile the preserved local discovery, planner and provider changes before integrating them. Their calendar, seed and Google Places paths remain outside the active development branch. Email-keyed browser data is transitional and still requires a verified identity-based cutover. Cloud AI routing still needs consent and authorization enforcement before release. Full lint, database integration, authentication, cross-user isolation and the M1 journey are outstanding.
+Reconcile the preserved local discovery, planner and provider changes before integrating them. Their calendar, seed and Google Places paths remain outside the active development branch. Email-keyed browser data is transitional and still requires a verified identity-based cutover. Cloud AI routing still needs consent and authorization enforcement before release. Authentication, cross-user isolation and the M1 journey are outstanding. The legacy cloud-provider adapters have no active caller. Current planner calls use the mock regardless of AI_PROVIDER.
 
-## Final verification for this checkpoint
+## Verification at 13e5124
 
 - Final npm run build -- --webpack exited 0. Next.js generated 26 static pages with synthetic loopback settings.
 - A temporary server on 127.0.0.1 served the home page. GET and POST /api/events/ingest both returned 401 for an incorrect synthetic bearer token.
 - Final npm run lint exited 1 with 53 errors and 30 warnings. No lint rules were disabled.
 - Checkpoint commit subject: Establish M0 baseline and harden legacy auth and ingestion.
+
+
+## Follow-up checkpoint
+
+- Cleared lint errors through typed catalog and planner payloads, typed errors, JSX text escaping, ES module database scripts and a theme store subscription. No ESLint rule was disabled. Database and AI errors no longer include raw exception messages in public responses.
+- Added a planner provider regression. It observed an outbound fetch attempt before the fix and no outbound request after the fix. npm test passed all three tests. The mock remains labeled as mock in API output.
+- npm run lint exited 0 with 29 warnings. npm run type-check -- --incremental false exited 0. The default npm run build exited 0 and generated 26 static pages. All three renamed database helpers passed node --check.
+- Added prisma/migrations/20261126000100_current_schema_baseline and scripts/verify-local-database.ps1. The first sandboxed run could not connect to loopback and shut down the test cluster. The rerun with host permissions exited 0 and also shut down its cluster.
+- No existing database, external provider, production system or paid resource was used.
+- Checkpoint commit subject: Verify M0 lint build and isolated PostgreSQL baseline.

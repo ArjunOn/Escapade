@@ -94,8 +94,8 @@ prisma/
 └── schema.prisma               # DB schema: User, Goal, ExternalEvent, Activity, etc.
 
 scripts/
-├── setup.js                    # One-time DB setup helper
-└── push-schema.js              # Prisma schema push workaround for local dev
+├── setup.mjs                    # One-time DB setup helper
+└── push-schema.mjs              # Prisma schema push workaround for local dev
 ```
 
 ---

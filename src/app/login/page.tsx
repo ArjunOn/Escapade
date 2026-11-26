@@ -61,12 +61,13 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(email, password);
-    } catch (err: any) {
-      const code = err?.code ?? "";
+    } catch (err) {
+      const code = err instanceof Error && "code" in err ? err.code : "";
+      const message = err instanceof Error && err.message ? err.message : "Sign in failed — please try again.";
       if (code === "email_not_confirmed") {
-        setErrors({ form: err.message });
+        setErrors({ form: message });
       } else {
-        setErrors({ form: err.message || "Sign in failed — please try again." });
+        setErrors({ form: message });
       }
     } finally {
       setSubmitting(false);
@@ -165,7 +166,7 @@ export default function LoginPage() {
                 Reset password
               </h1>
               <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                We'll email you a link to create a new one.
+                We&apos;ll email you a link to create a new one.
               </p>
             </div>
 

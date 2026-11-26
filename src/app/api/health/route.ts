@@ -7,7 +7,7 @@ export async function GET() {
 
     // Count ingested events
     let eventCount = 0;
-    try { eventCount = await prisma.externalEvent.count(); } catch (_) {}
+    try { eventCount = await prisma.externalEvent.count(); } catch {}
 
     return NextResponse.json({
       status: "healthy",
@@ -17,9 +17,9 @@ export async function GET() {
       events_in_db: eventCount,
       version: "2.0",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { status: "unhealthy", timestamp: new Date().toISOString(), database: "disconnected", error: error.message },
+      { status: "unhealthy", timestamp: new Date().toISOString(), database: "disconnected" },
       { status: 500 }
     );
   }

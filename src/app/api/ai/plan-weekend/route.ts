@@ -38,9 +38,22 @@ function detectIntent(message: string): { intent: Intent; categoryHint?: string 
   return { intent: "general_chat" };
 }
 
+interface PlannerEvent {
+  title: string;
+  startDateTime: Date | string;
+  category?: string | null;
+  sourceName?: string | null;
+  description?: string | null;
+  isFree?: boolean;
+  cost?: number | null;
+  locationName?: string | null;
+  location?: string | null;
+  url?: string;
+}
+
 // ── Multi-factor event scoring ─────────────────────────────────────────────────
 function scoreEvent(
-  event: any,
+  event: PlannerEvent,
   message: string,
   userPrefs: string[],
   vibes: string[],
@@ -103,14 +116,14 @@ function scoreEvent(
 }
 
 function retrieveRelevantEvents(
-  events: any[],
+  events: PlannerEvent[],
   message: string,
   userPrefs: string[],
   vibes: string[],
   budgetRemaining: number,
   categoryHint?: string,
   topK = 10,
-): any[] {
+): PlannerEvent[] {
   return events
     .map(e => ({ event: e, score: scoreEvent(e, message, userPrefs, vibes, budgetRemaining, categoryHint) }))
     .sort((a, b) => b.score - a.score)
@@ -163,7 +176,7 @@ export async function POST(request: NextRequest) {
     const { intent, categoryHint } = detectIntent(message);
 
     // Fetch events from DB (falls back to client-provided events)
-    let allEvents: any[] = [];
+    let allEvents: PlannerEvent[] = [];
     try {
       const now = new Date();
       const twoWeeksOut = new Date();
@@ -184,7 +197,7 @@ export async function POST(request: NextRequest) {
         take: 150,
       });
 
-      allEvents = dbEvents.filter((e: any) =>
+      allEvents = dbEvents.filter((e) =>
         e.lat && e.lng ? haversineMiles(lat, lng, e.lat, e.lng) <= radius : !!e.isVirtual
       );
     } catch {
@@ -195,7 +208,7 @@ export async function POST(request: NextRequest) {
       allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
     );
 
-    const formatEvent = (e: any) => {
+    const formatEvent = (e: PlannerEvent) => {
       const dateStr  = new Date(e.startDateTime).toLocaleDateString("en-US", {
         weekday: "short", month: "short", day: "numeric",
         hour: "numeric", minute: "2-digit",
@@ -212,7 +225,7 @@ export async function POST(request: NextRequest) {
       : `\n\nNo nearby events in DB. Tell the user the catalog has no nearby events, then offer general ideas.`;
 
     const currentPlanned = (body.currentActivities || [])
-      .map((a: any) => `- ${a.title} (${a.date}, $${a.cost})`)
+      .map((a: { title: string; date: string; cost: number }) => `- ${a.title} (${a.date}, $${a.cost})`)
       .join("\n");
 
     const systemPrompt = `You are Escapade's AI weekend planner — warm, knowledgeable, helping users discover real local events.
@@ -252,10 +265,10 @@ Rules:
       provider:    response.provider,
       timestamp:   new Date().toISOString(),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[AI RAG] Error:", error);
     return NextResponse.json(
-      { error: "Failed to generate response", message: error.message },
+      { error: "Failed to generate response" },
       { status: 500 },
     );
   }

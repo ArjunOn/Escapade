@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-utils";
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
   endDate.setDate(endDate.getDate() + daysAhead);
 
   try {
-    const where: any = {
+    const where: Prisma.ExternalEventWhereInput = {
       status: "active",
       startDateTime: { gte: startDate, lte: endDate },
     };
@@ -61,8 +62,8 @@ export async function GET(request: NextRequest) {
       .slice(0, limit);
 
     return NextResponse.json({ events: filtered, count: filtered.length });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[API/events] Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to load events" }, { status: 500 });
   }
 }

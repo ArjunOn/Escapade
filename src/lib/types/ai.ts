@@ -26,11 +26,11 @@ export interface WeekendContext {
   userName: string
   preferences: string[]
   vibes: string[]
-  currentWeekendActivities: any[]
+  currentWeekendActivities: { title: string; category: string }[]
   weeklyBudget: number
   totalSpentThisWeek: number
   availableHours: number
-  recentHistory: any[]
+  recentHistory: unknown[]
   nearbyEvents?: Array<{
     title: string
     date: string

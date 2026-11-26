@@ -58,7 +58,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
     setInterests(p => p.includes(t) ? p.filter(x => x !== t) : [...p, t]);
 
   const saveProfile = () => {
-    updateUserProfile({ name, location, preferences: interests, budgetTier: budget as any });
+    updateUserProfile({ name, location, preferences: interests, budgetTier: budget });
     const g = parseFloat(goalInput);
     if (!isNaN(g) && g >= 0) setWeeklySavingsGoal(g);
     setSaved(true);
@@ -154,7 +154,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
           {tab === "schedule" && (
             <div className="space-y-5">
               <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
-                Tell us when you're free — we'll only recommend events that fit your schedule.
+                Tell us when you&apos;re free — we&apos;ll only recommend events that fit your schedule.
               </p>
 
               {/* Existing windows */}

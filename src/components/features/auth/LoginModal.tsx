@@ -67,13 +67,14 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
       setTimeout(() => {
         router.replace(userProfile?.onboardingCompleted ? "/" : "/onboarding");
       }, 200);
-    } catch (err: any) {
-      const code = err?.code ?? "";
+    } catch (err) {
+      const code = err instanceof Error && "code" in err ? err.code : "";
+      const message = err instanceof Error && err.message ? err.message : "Sign in failed — please try again.";
       if (code === "invalid_credentials") {
         setNoAccountFound(true);
-        setErrors({ form: err.message });
+        setErrors({ form: message });
       } else {
-        setErrors({ form: err.message || "Sign in failed — please try again." });
+        setErrors({ form: message });
       }
     } finally {
       setSubmitting(false);

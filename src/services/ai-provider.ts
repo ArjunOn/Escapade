@@ -1,4 +1,4 @@
-import { AIProvider, AIGenerateRequest, AIGenerateResponse, WeekendContext } from '@/lib/types/ai'
+import type { AIProvider, AIGenerateRequest, AIGenerateResponse, WeekendContext } from '@/lib/types/ai'
 
 async function generateWithOpenAI(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -220,8 +220,10 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
   return { content, provider: 'mock' }
 }
 
-export async function generateAIResponse(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  const provider = (process.env.AI_PROVIDER || 'mock') as AIProvider
+export async function generateAIResponse(
+  request: AIGenerateRequest,
+  provider: AIProvider = 'mock',
+): Promise<AIGenerateResponse> {
   console.log(`[AI Provider] Using: ${provider}`)
   try {
     switch (provider) {

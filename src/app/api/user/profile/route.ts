@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ profile })
-  } catch (error: any) {
+  } catch (error) {
     console.error('[API] Profile fetch error:', error)
     return NextResponse.json(
       { error: 'Failed to fetch profile' },
@@ -59,7 +59,7 @@ export async function PATCH(request: NextRequest) {
     })
 
     return NextResponse.json({ profile: updated })
-  } catch (error: any) {
+  } catch (error) {
     console.error('[API] Profile update error:', error)
     return NextResponse.json(
       { error: 'Failed to update profile' },
