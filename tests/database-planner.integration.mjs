@@ -15,6 +15,8 @@ import { readPlannerPreferences, savePlannerPreferences } from '../src/lib/plann
 
 import { createCustomActivity, listCustomActivities, parseCustomActivity } from '../src/lib/custom-activities.ts';
 
+import { completePlannerSlot, readSlotCompletion } from '../src/lib/planner-completion.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -50,9 +52,9 @@ try {
   }));
   assert.ok(range);
   assert.equal(parsePlannerRange(new URLSearchParams({ from: '2026-12-05', to: '2026-12-06' })), null);
-  assert.equal(await cancelPlannerSlot(db, 'test-b', winner.id), false);
-  assert.equal(await cancelPlannerSlot(db, 'test-a', winner.id), true);
-  assert.equal(await cancelPlannerSlot(db, 'test-a', winner.id), true);
+  assert.equal(await cancelPlannerSlot(db, 'test-b', winner.id), 'missing');
+  assert.equal(await cancelPlannerSlot(db, 'test-a', winner.id), 'cancelled');
+  assert.equal(await cancelPlannerSlot(db, 'test-a', winner.id), 'cancelled');
   assert.equal((await listPlannerSlots(db, 'test-a', range)).slots.length, 1);
   assert.equal(await listPlannerSlots(db, 'test-b', { ...range, after: winner.id }), null);
   assert.equal((await createPlannerSlot(db, 'test-a', { ...first, operationId: winner.operationId })).outcome, 'cancelled');
@@ -167,6 +169,22 @@ try {
   assert.equal(scheduled.slot.title, 'Studio session');
   assert.equal(scheduled.slot.customActivityId, edits[0].activity.id);
   assert.equal((await createPlannerSlot(db, 'test-a', customSlot)).created, false);
+  const completedAt = new Date('2026-12-05T22:00:00Z');
+  const slotId = scheduled.slot.id;
+  assert.equal(await completePlannerSlot(db, 'test-b', slotId, 'No access', completedAt), null);
+  assert.equal(await completePlannerSlot(db, 'test-a', slotId, 'Too soon', day), null);
+  assert.equal(await completePlannerSlot(db, 'test-a', winner.id, 'Cancelled', completedAt), null);
+  assert.deepEqual(await completePlannerSlot(db, 'test-a', slotId, 'Private note', completedAt),
+    { reflection: 'Private note', completedAt });
+  assert.equal(await readSlotCompletion(db, 'test-b', slotId), null);
+  assert.equal((await readSlotCompletion(db, 'test-a', slotId)).reflection, 'Private note');
+  assert.equal(await cancelPlannerSlot(db, 'test-a', slotId), 'completed');
+  const completionRange = { ...range, from: new Date('2026-12-05T20:00:00Z') };
+  const listed = (await listPlannerSlots(db, 'test-a', completionRange)).slots.find(row => row.id === slotId);
+  assert.ok(listed);
+  assert.equal('reflection' in listed, false);
+  assert.deepEqual(await completePlannerSlot(db, 'test-a', slotId, null, new Date('2026-12-05T23:00:00Z')),
+    { reflection: null, completedAt });
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

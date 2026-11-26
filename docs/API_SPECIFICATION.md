@@ -56,3 +56,5 @@ GET /api/v1/planner/availability returns the verified user's weekly availability
 GET /api/v1/activities lists private custom catalog entries for the verified account. It supports q for title and description, category, and after pagination. POST creates a private item with operationId, title, category, optional description, and a nonnegative USD costMinor decimal string. Identical retries return the same item. Changing the payload for the same operationId returns 409. Public event discovery never reads these private records.
 
 POST /api/v1/planner/slots optionally accepts customActivityId. The server verifies that the private catalog activity belongs to the slot owner and uses the stored title. The slot stores the durable reference. An unknown or foreign activity returns 404.
+
+GET /api/v1/planner/slots/{id}/completion reads completion and the private reflection for the verified owner. PUT records completion after the slot has started and replaces the optional reflection (null clears it). Later edits preserve the first completion timestamp. Planner lists include completedAt and omit reflection text. Completed slots cannot be cancelled.

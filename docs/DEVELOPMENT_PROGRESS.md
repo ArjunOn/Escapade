@@ -244,3 +244,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The API verifies ownership, preserves the durable reference, and uses the catalog title. Isolated PostgreSQL verified foreign-activity rejection, title authority, replay, and migration and restore. Estimated catalog cost remains available in Discover and can be linked to a budget separately.
 - Next independent task: add synced completion and reflection so an approved or custom slot can be checked off and tracked. Live authenticated HTTP and browser verification remain open.
 - All twenty-seven unit tests, type checking, and the default production build passed. Scoped lint reported zero errors and two existing page warnings.
+
+## Synced completion and reflection checkpoint
+
+- Synced planner slots can now be completed after their start and store an optional private reflection. Editing or clearing reflection preserves the original completion timestamp. The list exposes completion status and leaves the private text in the owner-only completion endpoint.
+- Slot cancellation cannot overwrite completion. Isolated PostgreSQL verified foreign access denial, early and cancelled completion rejection, note privacy, and migration replay and restore. The first fixture run used the wrong page of a paginated list; narrowing the test range verified the intended record on rerun.
+- All twenty-seven unit tests, type checking and scoped lint passed. Live authenticated UI verification remains open. Next independent task: report synced completion in the user's insights and connect it to goal progress without including private reflection text.

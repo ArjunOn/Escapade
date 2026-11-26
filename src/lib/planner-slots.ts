@@ -48,7 +48,7 @@ export async function createPlannerSlot(
       `;
       const slot = await tx.plannerSlot.findUniqueOrThrow({
         where: { userId_operationId: { userId, operationId } },
-        omit: { userId: true },
+        omit: { userId: true, reflection: true },
       });
       if (slot.cancelledAt) return { outcome: "cancelled" } as const;
       if (slot.customActivityId !== customActivityId || slot.title !== title || slot.startsAt.getTime() !== startsAt.getTime() ||
@@ -93,7 +93,7 @@ export async function listPlannerSlots(
       { startsAt: anchor.startsAt, id: { gt: anchor.id } },
     ] }) },
     orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-    omit: { userId: true },
+    omit: { userId: true, reflection: true },
     take: limit + 1,
     include: { commitments: {
       where: { cancelledAt: null, period: { userId } },
@@ -113,8 +113,9 @@ export async function listPlannerSlots(
 
 export async function cancelPlannerSlot(db: Pick<PrismaClient, "plannerSlot">, userId: string, id: string) {
   const cancelled = await db.plannerSlot.updateMany({
-    where: { id, userId, cancelledAt: null }, data: { cancelledAt: new Date() },
+    where: { id, userId, cancelledAt: null, completedAt: null }, data: { cancelledAt: new Date() },
   });
-  if (cancelled.count) return true;
-  return Boolean(await db.plannerSlot.findFirst({ where: { id, userId }, select: { id: true } }));
+  if (cancelled.count) return "cancelled";
+  const slot = await db.plannerSlot.findFirst({ where: { id, userId }, select: { completedAt: true } });
+  return slot ? slot.completedAt ? "completed" : "cancelled" : "missing";
 }

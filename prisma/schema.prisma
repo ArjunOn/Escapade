@@ -271,6 +271,8 @@ model PlannerSlot {
   customActivityId String?
   customActivity Activity? @relation(fields: [customActivityId], references: [id], onDelete: SetNull)
   cancelledAt DateTime? @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  reflection String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   commitments BudgetCommitment[]

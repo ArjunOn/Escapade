@@ -3,11 +3,12 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { SlotReflection } from "./SlotReflection";
 import { LinkSlotBudget } from "./LinkSlotBudget";
 import { formatLedgerAmount } from "@/lib/budget-display";
 import { localSlotInstants } from "@/lib/planner-timezone";
 
-type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string;
+type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string; completedAt: string | null;
   budget: { amountMinor: string; currency: string; settled: boolean } | null };
 type SlotPage = { slots: Slot[]; nextCursor: string | null };
 const field = "w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-sm";
@@ -27,6 +28,7 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [linkId, setLinkId] = useState("");
+  const [reflectionId, setReflectionId] = useState("");
   const [cancelId, setCancelId] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
@@ -155,10 +157,19 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
           </div>
           {slot.budget ? <p>{formatLedgerAmount(slot.budget.amountMinor, slot.budget.currency)} · {slot.budget.settled ? "Settled" : "Committed"}</p>
             : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
-          {cancelId === slot.id ? <>
+          {!slot.completedAt && (cancelId === slot.id ? <>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => cancelSlot(slot.id)}>Confirm cancellation</button>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
-          </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>Cancel activity</button>}
+          </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>Cancel activity</button>)}
+          <button type="button"
+            className="btn-secondary" disabled={busy} onClick={() => setReflectionId(slot.id)}>
+            {slot.completedAt ? "Completed · Edit reflection" : "Complete activity"}
+          </button>
+          {reflectionId === slot.id && <SlotReflection key={slot.id} id={slot.id} completed={Boolean(slot.completedAt)}
+            onClose={() => setReflectionId("")} onSaved={completedAt => {
+              setSlots(items => items.map(item => item.id === slot.id ? { ...item, completedAt } : item));
+              setReflectionId(""); setCancelId(""); setNotice("Completion saved.");
+            }} />}
           {linkId === slot.id && !slot.budget && <LinkSlotBudget key={slot.id} slot={slot} onClose={() => {
             setLinkId(""); setVersion(value => value + 1);
           }} onSaved={() => {
