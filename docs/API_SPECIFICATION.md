@@ -22,3 +22,9 @@ The current unversioned goal creation, goal update, and profile update routes re
 ## Budget commitment settlement
 
 POST /api/v1/budgets/{id}/expenses settles one existing commitment in an owned budget period. Send commitmentId, a positive amountMinor decimal string, and occurredAt as a UTC timestamp with milliseconds. The amount is in the period currency. A successful first request returns 201. Replaying the same commitment, amount and timestamp returns the existing expense with 200. A different amount or timestamp for a settled commitment returns 409. The period uses an inclusive start and exclusive end. A missing or foreign-owned commitment returns 404.
+
+## Budget periods and summaries
+
+POST /api/v1/budgets creates a period for the verified application account. Send currency as a three-letter uppercase code, limitMinor as a nonnegative decimal string, and startsAt and endsAt as UTC timestamps with milliseconds. The start must precede the end. An identical retry returns the same period with 200. A different limit for the same owner, time range, and currency returns 409.
+
+GET /api/v1/budgets/{id}/summary returns the period plus spentMinor, outstandingMinor, and remainingMinor as decimal strings. Remaining is the limit minus recorded expenses and unsettled commitments. It can be negative. Missing and foreign-owned budgets both return 404.

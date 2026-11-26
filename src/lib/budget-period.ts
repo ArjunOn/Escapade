@@ -1,0 +1,68 @@
+import type { PrismaClient } from "@prisma/client";
+
+function utcInstant(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value ? date : null;
+}
+
+export function parseBudgetPeriod(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  const startsAt = utcInstant(body.startsAt);
+  const endsAt = utcInstant(body.endsAt);
+  if (!startsAt || !endsAt || startsAt >= endsAt ||
+      typeof body.currency !== "string" || !/^[A-Z]{3}$/.test(body.currency) ||
+      typeof body.limitMinor !== "string" || !/^(?:0|[1-9]\d{0,18})$/.test(body.limitMinor)) return null;
+  const limitMinor = BigInt(body.limitMinor);
+  if (limitMinor > BigInt("9223372036854775807")) return null;
+  return { startsAt, endsAt, currency: body.currency, limitMinor };
+}
+
+export async function createBudgetPeriod(
+  db: Pick<PrismaClient, "$transaction">,
+  userId: string,
+  input: NonNullable<ReturnType<typeof parseBudgetPeriod>>,
+) {
+  return db.$transaction(async (tx) => {
+    const key = { userId, startsAt: input.startsAt, endsAt: input.endsAt, currency: input.currency };
+    const inserted = await tx.budgetPeriod.createMany({ data: { ...key, limitMinor: input.limitMinor }, skipDuplicates: true });
+    const budget = await tx.budgetPeriod.findUniqueOrThrow({ where: { userId_startsAt_endsAt_currency: key } });
+    if (budget.limitMinor !== input.limitMinor) return { outcome: "conflict" } as const;
+    const { id, currency, startsAt, endsAt, limitMinor } = budget;
+    return { outcome: "saved", created: inserted.count === 1,
+      budget: { id, currency, startsAt, endsAt, limitMinor: limitMinor.toString() } } as const;
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+type BudgetSummary = {
+  id: string;
+  currency: string;
+  startsAt: Date;
+  endsAt: Date;
+  limitMinor: string;
+  spentMinor: string;
+  outstandingMinor: string;
+  remainingMinor: string;
+};
+
+export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string) {
+  const [summary] = await db.$queryRaw<BudgetSummary[]>`
+    SELECT p.id, p.currency, p."startsAt", p."endsAt", p."limitMinor"::text AS "limitMinor",
+      actual.amount::text AS "spentMinor", pending.amount::text AS "outstandingMinor",
+      (p."limitMinor" - actual.amount - pending.amount)::text AS "remainingMinor"
+    FROM "BudgetPeriod" p
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(e."amountMinor"), 0) AS amount
+      FROM "BudgetExpense" e WHERE e."periodId" = p.id
+    ) actual
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(c."amountMinor"), 0) AS amount
+      FROM "BudgetCommitment" c WHERE c."periodId" = p.id AND NOT EXISTS (
+        SELECT 1 FROM "BudgetExpense" e WHERE e."periodId" = p.id AND e."commitmentId" = c.id
+      )
+    ) pending
+    WHERE p.id = ${id} AND p."userId" = ${userId}
+  `;
+  return summary ?? null;
+}

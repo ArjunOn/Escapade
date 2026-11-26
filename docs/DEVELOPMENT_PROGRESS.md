@@ -111,3 +111,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added the authenticated versioned settlement endpoint and a transaction that checks ownership, validates period bounds, and returns the same expense on identical concurrent retries. Conflicting retries are rejected. The wire amount is a decimal string.
 - Three migrations applied and replayed with no drift, and the exact ledger fixture survived dump and restore. Integration verified cross-owner denial, boundary rejection, one expense under concurrent replay, and amounts beyond JavaScript safe integers. All fifteen unit tests, scoped lint, and type checking passed.
 - Create/read APIs, planner and budget UI integration, legacy reconciliation and real Supabase HTTP verification remain open. Next independent task: expose owned budget creation and exact balance summaries.
+
+## Budget creation and summary checkpoint
+
+- Added authenticated budget period creation with safe replay for the same period and limit. Added an owner-scoped summary that reads expenses and outstanding commitments in the same database snapshot and exposes exact decimal-string amounts, including negative remaining balances.
+- The disposable PostgreSQL integration passed for concurrent creation, conflicting retries, empty budgets, cross-owner denial and exact balances before and after settlement. All fifteen unit tests, scoped lint, and type checking passed.
+- Next independent task: expose owned commitment creation and budget discovery, then connect the planner and budget UI. Authenticated HTTP verification and legacy reconciliation remain open.
