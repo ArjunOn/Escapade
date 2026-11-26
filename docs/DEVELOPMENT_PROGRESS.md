@@ -210,3 +210,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Drafts filter by configured availability. Approval reloads availability under the same account lock used by replacement, so an intervening change can reject a stale draft. Local boundaries use conservative handling for skipped and repeated times.
 - All twenty-five unit tests, type checking, scoped lint and isolated PostgreSQL migration, replay, and restore passed. PostgreSQL verified account isolation and stale approval rejection after a window change.
 - Next independent task: expose the synced availability editor in the planner. Live authenticated workflow verification remains open.
+
+## Synced availability editor checkpoint
+
+- The signed-in planner now loads saved timezone and weekly windows, permits editing or clearing them, and optionally copies browser hours into an unsaved draft. Saving is explicit. A load failure keeps the editor from overwriting existing settings.
+- This feature uses account-scoped UI state and the verified availability API. Browser-to-server import is opt-in. Live authenticated UI verification remains open.
+- Next independent task: persist durable user preferences and use them in recommendation and itinerary ranking.
+- All twenty-five unit tests and type checking passed. Scoped lint reported zero errors and one existing planner warning.
