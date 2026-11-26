@@ -4,7 +4,7 @@ import { parseSettlement, settleBudgetCommitment } from '../src/lib/budget-settl
 
 import { createBudgetPeriod, getBudgetSummary, listBudgetPeriods, parseBudgetPeriod } from '../src/lib/budget-period.ts';
 
-import { createBudgetCommitment, parseCommitment } from '../src/lib/budget-commitment.ts';
+import { cancelBudgetCommitment, createBudgetCommitment, listBudgetCommitments, parseCommitment } from '../src/lib/budget-commitment.ts';
 
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
@@ -88,7 +88,32 @@ try {
   assert.equal(new Set(ids).size, 26);
   assert.ok(!ids.includes('budget-b'));
   assert.equal((await listBudgetPeriods(db, 'test-b', null)).budgets[0].id, 'budget-b');
-  console.log('Verified owner-scoped budget creation, exact summaries, settlement, concurrent replay and pagination.');
+  const owner = 'test-a';
+  const periodId = budgets[0].budget.id;
+  const commitmentId = reservations[0].commitment.id;
+  assert.equal(await listBudgetCommitments(db, 'test-b', periodId, null), null);
+  assert.equal(await cancelBudgetCommitment(db, 'test-b', periodId, commitmentId), 'missing');
+  assert.equal(await cancelBudgetCommitment(db, owner, 'budget-a', 'commitment-a'), 'settled');
+  assert.equal(await cancelBudgetCommitment(db, owner, periodId, commitmentId), 'cancelled');
+  assert.equal(await cancelBudgetCommitment(db, owner, periodId, commitmentId), 'cancelled');
+  assert.deepEqual(await createBudgetCommitment(db, owner, periodId, operation), { outcome: 'conflict' });
+  assert.equal((await getBudgetSummary(db, owner, periodId)).outstandingMinor, '0');
+  assert.deepEqual(await settleBudgetCommitment(db, owner, periodId, {
+    ...input, commitmentId, occurredAt: period.startsAt,
+  }), { outcome: 'cancelled' });
+
+  const race = await createBudgetCommitment(db, owner, periodId, { ...operation, operationId: 'race' });
+  const racingId = race.commitment.id;
+  const [cancelled, payment] = await Promise.all([
+    cancelBudgetCommitment(db, owner, periodId, racingId),
+    settleBudgetCommitment(db, owner, periodId, { ...input, commitmentId: racingId, occurredAt: period.startsAt }),
+  ]);
+  assert.ok((cancelled === 'cancelled' && payment.outcome === 'cancelled') ||
+    (cancelled === 'settled' && payment.outcome === 'settled'));
+  const rows = (await listBudgetCommitments(db, owner, periodId, null)).commitments;
+  assert.equal(rows.find(row => row.id === commitmentId).status, 'cancelled');
+  assert.equal(rows.find(row => row.id === racingId).status, cancelled);
+  console.log('Verified owner-scoped budget creation, exact summaries, settlement, concurrent replay, pagination and cancellation races.');
 } finally {
   await db.$disconnect();
 }

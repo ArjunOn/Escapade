@@ -58,7 +58,7 @@ export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, user
     ) actual
     CROSS JOIN LATERAL (
       SELECT COALESCE(SUM(c."amountMinor"), 0) AS amount
-      FROM "BudgetCommitment" c WHERE c."periodId" = p.id AND NOT EXISTS (
+      FROM "BudgetCommitment" c WHERE c."periodId" = p.id AND c."cancelledAt" IS NULL AND NOT EXISTS (
         SELECT 1 FROM "BudgetExpense" e WHERE e."periodId" = p.id AND e."commitmentId" = c.id
       )
     ) pending

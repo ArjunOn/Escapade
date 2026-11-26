@@ -20,6 +20,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     switch (result.outcome) {
       case "missing": return NextResponse.json({ code: "commitment_not_found" }, { status: 404 });
       case "outside_period": return NextResponse.json({ code: "outside_budget_period" }, { status: 400 });
+      case "cancelled": return NextResponse.json({ code: "commitment_cancelled" }, { status: 409 });
       case "conflict": return NextResponse.json({ code: "commitment_already_settled" }, { status: 409 });
       case "settled": return NextResponse.json({ expense: result.expense }, { status: result.created ? 201 : 200 });
     }

@@ -138,3 +138,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - No automatic browser-budget migration or shared activity record was added. A server commitment survives browser activity removal. Ledger cancellation, recovery when a browser link is lost, and settlement of an actual amount different from the planned amount remain open.
 - All eighteen unit tests passed, including local account isolation for ledger links. Type checking passed. Scoped lint returned zero errors and one existing planner import warning. Real authenticated UI testing remains open.
 - Next independent task: add server-side listing and cancellation of an owned unsettled commitment, with tests for cancellation racing settlement and a UI recovery path.
+
+## Commitment cancellation checkpoint
+
+- Added authenticated paginated commitment listing and cancellation. The ledger preserves cancelled rows, excludes them from outstanding balances, and refuses to recreate them with the original operation key.
+- Cancellation and settlement now lock the same owner-scoped row. The isolated PostgreSQL integration passed cross-owner denial, repeat cancellation, denial of cancellation after payment, cancellation-versus-settlement races, migration replay, schema parity, and restore.
+- Type checking, scoped lint and all eighteen unit tests passed. Next independent task: add UI recovery and cancellation for commitments when the originating browser activity is unavailable. Real Supabase HTTP testing remains open.

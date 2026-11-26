@@ -33,11 +33,75 @@ export async function createBudgetCommitment(
     const row = await tx.budgetCommitment.findUniqueOrThrow({
       where: { periodId_id: { periodId: period.id, id } },
     });
-    if (row.amountMinor !== input.amountMinor) return { outcome: "conflict" } as const;
+    if (row.cancelledAt || row.amountMinor !== input.amountMinor) return { outcome: "conflict" } as const;
     return {
       outcome: "saved",
       created: inserted.count === 1,
       commitment: { ...row, amountMinor: row.amountMinor.toString() },
     } as const;
   }, { isolationLevel: "ReadCommitted" });
+}
+
+export async function lockOwnedCommitment(
+  tx: Pick<PrismaClient, "$queryRaw">,
+  userId: string,
+  periodId: string,
+  commitmentId: string,
+) {
+  const [row] = await tx.$queryRaw<{ cancelledAt: Date | null; startsAt: Date; endsAt: Date }[]>`
+    SELECT c."cancelledAt", p."startsAt", p."endsAt"
+    FROM "BudgetCommitment" c JOIN "BudgetPeriod" p ON p.id = c."periodId"
+    WHERE c.id = ${commitmentId} AND c."periodId" = ${periodId} AND p."userId" = ${userId}
+    FOR UPDATE OF c
+  `;
+  return row ?? null;
+}
+
+export async function cancelBudgetCommitment(
+  db: Pick<PrismaClient, "$transaction">,
+  userId: string,
+  periodId: string,
+  commitmentId: string,
+) {
+  return db.$transaction(async tx => {
+    const row = await lockOwnedCommitment(tx, userId, periodId, commitmentId);
+    if (!row) return "missing";
+    if (row.cancelledAt) return "cancelled";
+    const key = { periodId, commitmentId };
+    if (await tx.budgetExpense.findUnique({ where: { periodId_commitmentId: key }, select: { id: true } })) {
+      return "settled";
+    }
+    await tx.budgetCommitment.update({
+      where: { periodId_id: { periodId, id: commitmentId } },
+      data: { cancelledAt: new Date() },
+    });
+    return "cancelled";
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+export async function listBudgetCommitments(
+  db: Pick<PrismaClient, "budgetPeriod">,
+  userId: string,
+  periodId: string,
+  after: string | null,
+) {
+  const limit = 25;
+  const period = await db.budgetPeriod.findFirst({
+    where: { id: periodId, userId },
+    select: { commitments: {
+      where: after ? { id: { gt: after } } : undefined,
+      orderBy: { id: "asc" },
+      take: limit + 1,
+      select: { id: true, amountMinor: true, cancelledAt: true, expense: { select: { id: true } } },
+    } },
+  });
+  if (!period) return null;
+  const rows = period.commitments.slice(0, limit);
+  return {
+    commitments: rows.map(({ id, amountMinor, cancelledAt, expense }) => ({
+      id, amountMinor: amountMinor.toString(),
+      status: cancelledAt ? "cancelled" : expense ? "settled" : "outstanding",
+    })),
+    nextCursor: period.commitments.length > limit ? rows[rows.length - 1].id : null,
+  };
 }

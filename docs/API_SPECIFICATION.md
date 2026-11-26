@@ -32,3 +32,7 @@ GET /api/v1/budgets/{id}/summary returns the period plus spentMinor, outstanding
 GET /api/v1/budgets returns up to 25 owned periods in ID order. Pass the previous nextCursor as after to continue. Unmapped sessions receive an empty list.
 
 POST /api/v1/budgets/{id}/commitments accepts operationId (a client-generated key) and amountMinor (a nonnegative decimal string in the budget currency). Reusing a key within a period with the same amount returns the existing commitment. Changing that amount with the same key returns 409. Missing and foreign periods both return 404. The summary reflects an over-budget commitment as a negative balance, allowing the ledger to represent planned costs accurately.
+
+GET /api/v1/budgets/{id}/commitments returns owned commitments in pages of 25. The response reports outstanding, settled, or cancelled status and an exact amountMinor string. Continue with after and the returned nextCursor.
+
+DELETE /api/v1/budgets/{id}/commitments/{commitmentId} cancels an outstanding commitment. Repeating a successful cancellation returns 204. Cancelling a settled commitment returns 409. Missing commitments and foreign-owned commitments return 404. Cancelled commitments stay in history and no longer reduce available funds.

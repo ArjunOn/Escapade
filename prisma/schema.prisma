@@ -199,6 +199,7 @@ model BudgetPeriod {
 }
 
 model BudgetCommitment {
+  cancelledAt DateTime? @db.Timestamptz(3)
   id          String @id @default(cuid())
   periodId    String
   amountMinor BigInt

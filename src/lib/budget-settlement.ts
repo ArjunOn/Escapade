@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { lockOwnedCommitment } from "./budget-commitment.ts";
 
 export function parseSettlement(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -20,12 +21,10 @@ export async function settleBudgetCommitment(
   input: NonNullable<ReturnType<typeof parseSettlement>>,
 ) {
   return db.$transaction(async (tx) => {
-    const commitment = await tx.budgetCommitment.findFirst({
-      where: { id: input.commitmentId, periodId, period: { userId } },
-      select: { period: { select: { startsAt: true, endsAt: true } } },
-    });
+    const commitment = await lockOwnedCommitment(tx, userId, periodId, input.commitmentId);
     if (!commitment) return { outcome: "missing" } as const;
-    if (input.occurredAt < commitment.period.startsAt || input.occurredAt >= commitment.period.endsAt) {
+    if (commitment.cancelledAt) return { outcome: "cancelled" } as const;
+    if (input.occurredAt < commitment.startsAt || input.occurredAt >= commitment.endsAt) {
       return { outcome: "outside_period" } as const;
     }
 
@@ -41,5 +40,5 @@ export async function settleBudgetCommitment(
       created: inserted.count === 1,
       expense: { ...expense, amountMinor: expense.amountMinor.toString() },
     } as const;
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }
