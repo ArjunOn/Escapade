@@ -1,11 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { SlotReflection } from "./SlotReflection";
 import { LinkSlotBudget } from "./LinkSlotBudget";
 import { formatLedgerAmount } from "@/lib/budget-display";
+import { pendingPlannerSlots, removePlannerSlot, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
+import type { QueuedPlannerSlot } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
 
 type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string; completedAt: string | null;
@@ -14,7 +16,7 @@ type SlotPage = { slots: Slot[]; nextCursor: string | null };
 const field = "w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-sm";
 const endpoint = "/api/v1/planner/slots";
 
-export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
+export function SyncedPlannerSlots({ subject, from, to }: { subject: string; from: string; to: string }) {
   const search = useSearchParams();
   const requestedActivity = search.get("activity");
   const [customActivities, setCustomActivities] = useState<{ id: string; title: string }[]>([]);
@@ -36,7 +38,55 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
   const [timeZone, setTimeZone] = useState("UTC");
   const [duration, setDuration] = useState("60");
   const [occurrence, setOccurrence] = useState("");
-  const retry = useRef<{ payload: string; id: string } | null>(null);
+  const syncing = useRef(false);
+  const rerun = useRef(false);
+  const syncController = useRef<AbortController | null>(null);
+  const [queue, setQueue] = useState<Awaited<ReturnType<typeof pendingPlannerSlots>>>([]);
+
+  const syncQueue = useCallback(async (): Promise<void> => {
+    const controller = syncController.current;
+    if (!controller || controller.signal.aborted) return;
+    if (syncing.current) { rerun.current = true; return; }
+    syncing.current = true;
+    try {
+      const entries = await pendingPlannerSlots(subject);
+      if (!controller.signal.aborted) setQueue(entries);
+      if (!navigator.onLine) return;
+      for (const entry of entries) {
+        if (controller.signal.aborted) break;
+        if (entry.conflict) continue;
+        const result = await submitQueuedPlannerSlot(entry, controller.signal);
+        if (result === "pending") break;
+        if (result === "saved") {
+          await removePlannerSlot(entry);
+          if (!controller.signal.aborted) {
+            setNotice("Activity synced.");
+            setVersion(value => value + 1);
+          }
+        } else {
+          await storePlannerSlot({ ...entry, conflict: "Could not sync. Review the activity details or schedule." });
+        }
+      }
+      if (!controller.signal.aborted) setQueue(await pendingPlannerSlots(subject));
+    } catch {
+      if (!controller.signal.aborted) setNotice("Queued activities will retry when connected.");
+    } finally {
+      syncing.current = false;
+      if (rerun.current) { rerun.current = false; void syncQueue(); }
+    }
+  }, [subject]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    syncController.current = controller;
+    function onOnline() { void syncQueue(); }
+    window.addEventListener("online", onOnline);
+    void syncQueue();
+    return () => {
+      window.removeEventListener("online", onOnline);
+      controller.abort();
+    };
+  }, [syncQueue]);
   const range = useMemo(() => new URLSearchParams({ from, to }).toString(), [from, to]);
   const matches = useMemo(() => {
     try { return localSlotInstants(date, time, timeZone.trim()); }
@@ -105,25 +155,16 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
     }
     const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
     const data = { title: chosenTitle, startsAt, endsAt, timeZone: timeZone.trim(), customActivityId: custom?.id };
-    const payload = JSON.stringify(data);
-    const operationId = retry.current?.payload === payload ? retry.current.id : crypto.randomUUID();
-    retry.current = { payload, id: operationId };
+    const entry: QueuedPlannerSlot = { ...data, subject, operationId: crypto.randomUUID() };
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, operationId }) });
-      if (!response.ok) {
-        const { code }: { code?: string } = await response.json();
-        setError(code === "slot_overlaps" ? "This time overlaps a synced activity."
-          : "Could not save the activity. Retry with the same details.");
-        return;
-      }
-      retry.current = null;
+      await storePlannerSlot(entry);
+      setQueue(await pendingPlannerSlots(subject));
       setTitle("");
       setCustomId("");
-      setNotice(startsAt >= to || endsAt <= from ? "Activity saved outside the displayed week." : "Synced activity saved.");
-      setLoading(true); setVersion(value => value + 1);
-    } catch { setError("Connection interrupted. Retry with the same details."); }
+      setNotice("Activity queued for sync.");
+      void syncQueue();
+    } catch { setError("Could not queue this activity on this device."); }
     finally { setBusy(false); }
   }
 
@@ -178,6 +219,13 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
         </li>)}
       </ul>
       {cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}
+      {queue.length > 0 && <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
+        <h3 className="text-sm font-semibold">Pending synced activities</h3>
+        {queue.map(entry => <p className="text-sm" key={entry.operationId}>
+          {entry.title} · {entry.conflict ?? "Waiting to sync"}
+        </p>)}
+        <button type="button" className="btn-secondary" onClick={() => void syncQueue()}>Retry sync</button>
+      </div>}
       <form className="space-y-3 border-t border-[var(--color-border)] pt-4" onSubmit={createSlot}>
         <h3 className="text-sm font-semibold">Add synced activity</h3>
         <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">

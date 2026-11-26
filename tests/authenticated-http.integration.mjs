@@ -114,9 +114,10 @@ try {
   });
   const slot = { operationId: 'http-slot', title: 'Private activity', timeZone: 'UTC', customActivityId: activity.id,
     startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 60_000).toISOString() };
+  await request(other, 'POST', '/api/v1/planner/slots', 403, { ...slot, expectedSubject: users[0].id });
   await request(other, 'POST', '/api/v1/planner/slots', 404, slot);
   const { slot: scheduled } = await request(owner, 'POST', '/api/v1/planner/slots', 201, slot);
-  await request(owner, 'POST', '/api/v1/planner/slots', 200, slot);
+  await request(owner, 'POST', '/api/v1/planner/slots', 200, { ...slot, expectedSubject: users[0].id });
   await request(other, 'GET', path + '/summary', 404);
   const commitment = { operationId: 'http-commitment', plannerSlotId: scheduled.id, amountMinor: '1250' };
   await request(other, 'POST', path + '/commitments', 404, commitment);

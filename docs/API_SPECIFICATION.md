@@ -62,3 +62,5 @@ GET /api/v1/planner/slots/{id}/completion reads completion and the private refle
 GET /api/v1/planner/progress reports owner-scoped scheduled and completed slot counts for the preceding 30 days. It does not return titles or reflections.
 
 A goal created with unit check-ins can opt into syncedCompletion. Its displayed progress counts that owner's synced completions since creation through its stored UTC deadline when set. The progress and completed state are computed on read; manual progress changes are unavailable for these goals.
+
+Offline planner creation can send expectedSubject alongside the normal slot payload. When present, it must match the verified session subject. A mismatch returns 403 before application ownership resolution or mutation.

@@ -280,7 +280,7 @@ export default function PlannerPage() {
       )}
 
       {user && <Suspense fallback={null}><SyncedPlannerSlots key={user.id + weekStart.toISOString()}
-        from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} /></Suspense>}
+        subject={user.id} from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} /></Suspense>}
       {user && <SyncedAvailability key={user.id} />}
       {user && <SyncedPreferences key={user.id} />}
       {user && <PlannerBudgetPanel key={user.id} />}

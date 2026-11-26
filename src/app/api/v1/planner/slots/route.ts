@@ -9,7 +9,11 @@ export async function POST(request: Request) {
     const supabase = await createServerSupabaseClient();
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
-    const input = parsePlannerSlot(await request.json().catch(() => null));
+    const body = await request.json().catch(() => null);
+    if (body?.expectedSubject !== undefined && body.expectedSubject !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
+    const input = parsePlannerSlot(body);
     if (!input) return NextResponse.json({ code: "invalid_slot" }, { status: 400 });
     const actor = await resolveAppUser(db.user, user, true);
     if (!actor) return NextResponse.json({ code: "profile_unavailable" }, { status: 409 });

@@ -262,3 +262,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added an opt-in disposable HTTP fixture that builds and starts production Next.js on loopback and uses the installed Supabase SSR client with a local Auth protocol stub to establish two synthetic sessions.
 - The production HTTP fixture verified owner-scoped private activity, scheduling and replay, exact budget settlement, reflection protection, and synced goal and progress reporting. All migrations, restore, and database integration checks ran successfully in the same fixture. All twenty-seven unit tests and scoped lint also passed.
 - Actual Supabase Auth deployment behavior and authenticated browser interactions remain unverified. No production service or credentials were used. Next independent task: add an authenticated browser fixture or continue portable offline sync where it does not depend on the browser fixture.
+
+## Offline planner creation checkpoint
+
+- New synced planner slots queue in IndexedDB by verified subject and operation ID. Reconnection, planner mount, or Retry sync sends the same payload. Accepted writes leave the queue and refresh the schedule. Server conflicts stay visible; transient failures retain the pending request.
+- The server refuses a queued request when its original subject differs from the verified session. The two-session production HTTP fixture verified this guard and same-account replay, with migrations and restore passing. The local fetch regression verified pending and conflict classification, and all twenty-eight unit tests and scoped lint passed.
+- The queue currently covers creation while the planner is open or reopened. Fresh offline page loading, browser-level IndexedDB verification, conflict resolution, and broader offline mutations remain open. Continue the conflict recovery UI or browser verification.
