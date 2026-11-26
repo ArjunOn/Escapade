@@ -18,6 +18,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { id } = await params;
     const result = await createBudgetCommitment(db, actor.id, id, input);
     if (result.outcome === "missing") return NextResponse.json({ code: "budget_not_found" }, { status: 404 });
+    if (result.outcome === "slot_missing") return NextResponse.json({ code: "slot_not_found" }, { status: 404 });
+    if (result.outcome === "slot_outside_period") return NextResponse.json({ code: "slot_outside_budget_period" }, { status: 409 });
     if (result.outcome === "conflict") return NextResponse.json({ code: "commitment_conflict" }, { status: 409 });
     return NextResponse.json({ commitment: result.commitment }, { status: result.created ? 201 : 200 });
   } catch {

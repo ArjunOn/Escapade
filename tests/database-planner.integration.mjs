@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { cancelPlannerSlot, createPlannerSlot, listPlannerSlots, parsePlannerRange, parsePlannerSlot } from '../src/lib/planner-slots.ts';
 
+import { cancelBudgetCommitment, createBudgetCommitment, listBudgetCommitments, parseCommitment } from '../src/lib/budget-commitment.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -57,6 +59,28 @@ try {
   assert.equal(tail.slots.length, 2);
   assert.equal(tail.nextCursor, null);
   assert.equal(new Set([...page.slots, ...tail.slots].map(slot => slot.id)).size, 52);
+  const slot = page.slots[0];
+  const link = parseCommitment({ operationId: 'planner-link', amountMinor: '1234', plannerSlotId: slot.id });
+  assert.ok(link);
+  assert.deepEqual(await createBudgetCommitment(db, 'test-b', 'budget-b', link), { outcome: 'slot_missing' });
+  const results = await Promise.all([
+    createBudgetCommitment(db, 'test-a', 'budget-a', link),
+    createBudgetCommitment(db, 'test-a', 'budget-a', { ...link, operationId: 'planner-link-other' }),
+  ]);
+  assert.deepEqual(results.map(result => result.outcome).sort(), ['conflict', 'saved']);
+  const winnerIndex = results.findIndex(result => result.created);
+  const record = results[winnerIndex].commitment;
+  const repeat = await createBudgetCommitment(db, 'test-a', 'budget-a', {
+    ...link, operationId: winnerIndex === 0 ? 'planner-link' : 'planner-link-other',
+  });
+  assert.equal(repeat.created, false);
+  assert.equal(repeat.commitment.id, record.id);
+  assert.equal((await listBudgetCommitments(db, 'test-a', 'budget-a', null)).commitments
+    .find(row => row.id === record.id).plannerSlotId, slot.id);
+  assert.equal(await cancelBudgetCommitment(db, 'test-a', 'budget-a', record.id), 'cancelled');
+  assert.equal((await createBudgetCommitment(db, 'test-a', 'budget-a', {
+    ...link, operationId: 'planner-link-replacement',
+  })).outcome, 'saved');
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

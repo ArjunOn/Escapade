@@ -171,3 +171,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The form reuses an operation ID for an unchanged retry while mounted. Durable offline replay, shared browser and server activity identity, linkage to synced budgets, and two-user HTTP verification remain open.
 - Next independent task: connect synced activities to durable budget commitments, then enforce the same scheduling and spending constraints in itinerary generation.
 - All twenty unit tests, type checking, and the default production build passed. Scoped lint returned zero errors and one preexisting planner warning.
+
+## Durable planner and budget linkage checkpoint
+
+- A versioned commitment can now reference an active synced planner slot. The server verifies both owners, requires slot containment within the budget period, and serializes concurrent links. A database partial unique index permits one active commitment per slot while retaining cancellation history.
+- Seven migrations applied and replayed with schema parity and restore. The isolated integration passed for cross-owner rejection, concurrent link exclusion, replay and relinking after cancellation. The previous browser-only commitments remain supported.
+- Next independent task: expose the durable link in the synced schedule UI. Slot cancellation and financial cancellation remain independent actions. Live authenticated verification and itinerary-wide constraints remain open.
+- All twenty unit tests, scoped lint and type checking passed.

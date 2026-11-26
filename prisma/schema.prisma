@@ -204,9 +204,11 @@ model BudgetCommitment {
   id          String @id @default(cuid())
   periodId    String
   amountMinor BigInt
+  plannerSlotId String?
 
   period  BudgetPeriod   @relation(fields: [periodId], references: [id], onDelete: Cascade)
   expense BudgetExpense?
+  plannerSlot PlannerSlot? @relation(fields: [plannerSlotId], references: [id], onDelete: NoAction)
 
   @@unique([periodId, id])
 }
@@ -261,6 +263,7 @@ model PlannerSlot {
   cancelledAt DateTime? @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  commitments BudgetCommitment[]
 
   @@unique([userId, operationId])
   @@index([userId, startsAt, id])

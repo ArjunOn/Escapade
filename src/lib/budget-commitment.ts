@@ -3,12 +3,13 @@ import type { PrismaClient } from "@prisma/client";
 
 export function parseCommitment(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const { operationId, amountMinor } = value as Record<string, unknown>;
+  const { operationId, amountMinor, plannerSlotId } = value as Record<string, unknown>;
   if (typeof operationId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(operationId) ||
       typeof amountMinor !== "string" || !/^(?:0|[1-9]\d{0,18})$/.test(amountMinor)) return null;
+  if (plannerSlotId !== undefined && (typeof plannerSlotId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(plannerSlotId))) return null;
   const amount = BigInt(amountMinor);
   if (amount > BigInt("9223372036854775807")) return null;
-  return { operationId, amountMinor: amount };
+  return { operationId, amountMinor: amount, plannerSlotId: typeof plannerSlotId === "string" ? plannerSlotId : null };
 }
 
 export async function createBudgetCommitment(
@@ -20,20 +21,30 @@ export async function createBudgetCommitment(
   return db.$transaction(async (tx) => {
     const period = await tx.budgetPeriod.findFirst({
       where: { id: periodId, userId },
-      select: { id: true },
+      select: { id: true, startsAt: true, endsAt: true },
     });
     if (!period) return { outcome: "missing" } as const;
+
+    if (input.plannerSlotId) {
+      const [slot] = await tx.$queryRaw<{ startsAt: Date; endsAt: Date }[]>`
+        SELECT "startsAt", "endsAt" FROM "PlannerSlot"
+        WHERE id = ${input.plannerSlotId} AND "userId" = ${userId} AND "cancelledAt" IS NULL
+        FOR UPDATE
+      `;
+      if (!slot) return { outcome: "slot_missing" } as const;
+      if (slot.startsAt < period.startsAt || slot.endsAt > period.endsAt) return { outcome: "slot_outside_period" } as const;
+    }
 
     const id = "commit_" + createHash("sha256")
       .update(JSON.stringify([period.id, input.operationId])).digest("hex");
     const inserted = await tx.budgetCommitment.createMany({
-      data: { id, periodId: period.id, amountMinor: input.amountMinor },
+      data: { id, periodId: period.id, amountMinor: input.amountMinor, plannerSlotId: input.plannerSlotId },
       skipDuplicates: true,
     });
-    const row = await tx.budgetCommitment.findUniqueOrThrow({
+    const row = await tx.budgetCommitment.findUnique({
       where: { periodId_id: { periodId: period.id, id } },
     });
-    if (row.cancelledAt || row.amountMinor !== input.amountMinor) return { outcome: "conflict" } as const;
+    if (!row || row.cancelledAt || row.amountMinor !== input.amountMinor || row.plannerSlotId !== input.plannerSlotId) return { outcome: "conflict" } as const;
     return {
       outcome: "saved",
       created: inserted.count === 1,
@@ -92,14 +103,14 @@ export async function listBudgetCommitments(
       where: after ? { id: { gt: after } } : undefined,
       orderBy: { id: "asc" },
       take: limit + 1,
-      select: { id: true, amountMinor: true, cancelledAt: true, expense: { select: { id: true } } },
+      select: { id: true, amountMinor: true, plannerSlotId: true, cancelledAt: true, expense: { select: { id: true } } },
     } },
   });
   if (!period) return null;
   const rows = period.commitments.slice(0, limit);
   return {
-    commitments: rows.map(({ id, amountMinor, cancelledAt, expense }) => ({
-      id, amountMinor: amountMinor.toString(),
+    commitments: rows.map(({ id, amountMinor, plannerSlotId, cancelledAt, expense }) => ({
+      id, plannerSlotId, amountMinor: amountMinor.toString(),
       status: cancelledAt ? "cancelled" : expense ? "settled" : "outstanding",
     })),
     nextCursor: period.commitments.length > limit ? rows[rows.length - 1].id : null,
