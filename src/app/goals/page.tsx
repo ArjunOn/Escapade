@@ -106,7 +106,8 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
             {format(parseISO(goal.deadline), "MMM d, yyyy")}
           </span>
         )}
-        {!done && (
+        {goal.syncedCompletion && <span className="text-xs">Counts synced completions</span>}
+        {!done && !goal.syncedCompletion && (
           <div className="flex items-center gap-1 ml-auto">
             <button onClick={() => onCheckIn(goal.id, -1)}
               className="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]">
@@ -135,6 +136,7 @@ function AddGoalModal({ onClose, onAdd }: {
   const [category, setCategory] = useState<Goal['category']>("events");
   const [targetValue, setTargetValue] = useState(4);
   const [unit, setUnit] = useState("events");
+  const [syncedCompletion, setSyncedCompletion] = useState(false);
   const [deadline, setDeadline] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
@@ -143,7 +145,7 @@ function AddGoalModal({ onClose, onAdd }: {
     if (!title.trim()) return;
     setSaving(true);
     try {
-      await onAdd({ title, type, category, targetValue, unit, deadline: deadline || undefined, description: description || undefined });
+      await onAdd({ title, type, category, targetValue, unit, syncedCompletion: unit === "check-ins" && syncedCompletion, deadline: deadline || undefined, description: description || undefined });
       onClose();
     } finally {
       setSaving(false);
@@ -224,6 +226,11 @@ function AddGoalModal({ onClose, onAdd }: {
           </div>
         </div>
 
+        {unit === "check-ins" && <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={syncedCompletion} onChange={event => setSyncedCompletion(event.target.checked)} />
+          Count synced planner completions automatically
+        </label>}
+
         {/* Deadline */}
         <div>
           <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Deadline (optional)</label>
@@ -280,8 +287,8 @@ export default function GoalsPage() {
 
   // Auto-compute progress from local store for display
   const enrichedGoals = goals.map(g => {
+    if (g.syncedCompletion) return g;
     if (g.category === "events") {
-      const checkedIn = activities.filter(a => a.completed).length;
       return { ...g, currentValue: Math.min(g.currentValue, g.targetValue) };
     }
     if (g.category === "budget" && g.unit === "dollars") {

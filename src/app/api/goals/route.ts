@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { parseGoalCreate } from "@/lib/api-mutation-input";
+import { readGoalsWithProgress } from "@/lib/synced-progress";
 import { db } from "@/lib/db";
 
 export async function GET() {
@@ -12,10 +13,7 @@ export async function GET() {
   try {
     const actor = await resolveAppUser(db.user, user);
     if (!actor) return NextResponse.json({ goals: [] });
-    const goals = await db.goal.findMany({
-      where: { userId: actor.id },
-      orderBy: { createdAt: "desc" },
-    });
+    const goals = await readGoalsWithProgress(db, actor.id);
     return NextResponse.json({ goals });
   } catch (e) {
     console.error("GET /api/goals error:", e);

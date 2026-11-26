@@ -22,6 +22,7 @@ export interface UserProfile {
 }
 
 export interface Goal {
+  syncedCompletion?: boolean;
   id: string;
   title: string;
   description?: string;

@@ -17,6 +17,8 @@ import { createCustomActivity, listCustomActivities, parseCustomActivity } from 
 
 import { completePlannerSlot, readSlotCompletion } from '../src/lib/planner-completion.ts';
 
+import { readCompletionSummary, readGoalsWithProgress } from '../src/lib/synced-progress.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -185,6 +187,20 @@ try {
   assert.equal('reflection' in listed, false);
   assert.deepEqual(await completePlannerSlot(db, 'test-a', slotId, null, new Date('2026-12-05T23:00:00Z')),
     { reflection: null, completedAt });
+  const ownerSummary = await readCompletionSummary(db, 'test-a', day, new Date('2026-12-06T00:00:00Z'));
+  assert.equal(ownerSummary.completed, 1);
+  assert.ok(ownerSummary.scheduled > 1);
+  assert.deepEqual(await readCompletionSummary(db, 'test-b', day, new Date('2026-12-06T00:00:00Z')),
+    { scheduled: 1, completed: 0 });
+  const goalBase = { title: 'Synced check-in', unit: 'check-ins', type: 'short_term', targetValue: 1,
+    currentValue: 0, createdAt: day, userId: 'test-a', syncedCompletion: true };
+  const qualifying = await db.goal.create({ data: goalBase });
+  const tooEarly = await db.goal.create({ data: { ...goalBase, deadline: new Date('2026-12-05T21:00:00Z') } });
+  const tracked = await readGoalsWithProgress(db, 'test-a');
+  assert.equal(tracked.find(row => row.id === qualifying.id).status, 'completed');
+  assert.equal(tracked.find(row => row.id === qualifying.id).currentValue, 1);
+  assert.equal(tracked.find(row => row.id === tooEarly.id).currentValue, 0);
+  assert.ok(!(await readGoalsWithProgress(db, 'test-b')).some(row => row.id === qualifying.id));
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

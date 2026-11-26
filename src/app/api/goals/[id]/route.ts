@@ -19,7 +19,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const updated = await db.goal.update({
-      where: { id, userId: actor.id },
+      where: { id, userId: actor.id,
+        ...((input.currentValue !== undefined || input.status !== undefined) && { syncedCompletion: false }) },
       data: input,
     });
     return NextResponse.json({ goal: updated });

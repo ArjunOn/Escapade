@@ -26,7 +26,7 @@ export function parseGoalCreate(value: unknown) {
 
   const title = text(body.title, 160);
   const unit = text(body.unit, 40);
-  const { type, targetValue } = body;
+  const { type, targetValue, syncedCompletion } = body;
   const description = body.description == null || body.description === "" ? null : text(body.description, 2000);
   const category = body.category == null || body.category === "" ? null : text(body.category, 80);
   const due = deadline(body.deadline);
@@ -35,7 +35,11 @@ export function parseGoalCreate(value: unknown) {
       typeof targetValue !== "number" || !Number.isFinite(targetValue) || targetValue <= 0 ||
       description === undefined || category === undefined || due === undefined) return null;
 
-  return { title, unit, type, targetValue, description, category, deadline: due };
+  if (syncedCompletion !== undefined && (typeof syncedCompletion !== "boolean" ||
+      (syncedCompletion && unit !== "check-ins"))) return null;
+  return { title, unit, type, targetValue, description, category, deadline: due,
+    ...(syncedCompletion === true && { syncedCompletion: true }) };
+
 }
 
 export function parseGoalPatch(value: unknown) {

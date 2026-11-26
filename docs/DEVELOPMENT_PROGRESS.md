@@ -250,3 +250,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Synced planner slots can now be completed after their start and store an optional private reflection. Editing or clearing reflection preserves the original completion timestamp. The list exposes completion status and leaves the private text in the owner-only completion endpoint.
 - Slot cancellation cannot overwrite completion. Isolated PostgreSQL verified foreign access denial, early and cancelled completion rejection, note privacy, and migration replay and restore. The first fixture run used the wrong page of a paginated list; narrowing the test range verified the intended record on rerun.
 - All twenty-seven unit tests, type checking and scoped lint passed. Live authenticated UI verification remains open. Next independent task: report synced completion in the user's insights and connect it to goal progress without including private reflection text.
+
+## Synced completion insights and goal progress checkpoint
+
+- Insights now shows an owner-scoped 30-day completion count. New check-in goals can explicitly count synced completions. Manual goals keep their existing behavior.
+- Goal progress is derived on read starting at its creation instant and stops at its configured UTC deadline. The isolated database caught a legacy timestamp conversion error in the first run; explicit UTC conversion fixed it. The rerun verified deadline filtering, owner isolation, migration replay and restore.
+- All twenty-seven unit tests, type checking and scoped lint passed. Live authenticated UI verification remains open. Next independent task: verify the latest integrated journey against a disposable authenticated HTTP fixture.

@@ -58,3 +58,7 @@ GET /api/v1/activities lists private custom catalog entries for the verified acc
 POST /api/v1/planner/slots optionally accepts customActivityId. The server verifies that the private catalog activity belongs to the slot owner and uses the stored title. The slot stores the durable reference. An unknown or foreign activity returns 404.
 
 GET /api/v1/planner/slots/{id}/completion reads completion and the private reflection for the verified owner. PUT records completion after the slot has started and replaces the optional reflection (null clears it). Later edits preserve the first completion timestamp. Planner lists include completedAt and omit reflection text. Completed slots cannot be cancelled.
+
+GET /api/v1/planner/progress reports owner-scoped scheduled and completed slot counts for the preceding 30 days. It does not return titles or reflections.
+
+A goal created with unit check-ins can opt into syncedCompletion. Its displayed progress counts that owner's synced completions since creation through its stored UTC deadline when set. The progress and completed state are computed on read; manual progress changes are unavailable for these goals.

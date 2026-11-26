@@ -41,6 +41,7 @@ model User {
 // ─── Goals ────────────────────────────────────────────────────────────────────
 
 model Goal {
+  syncedCompletion Boolean @default(false)
   id           String    @id @default(cuid())
   userId       String
   title        String
@@ -279,6 +280,7 @@ model PlannerSlot {
 
   @@unique([userId, operationId])
   @@index([userId, startsAt, id])
+  @@index([userId, completedAt])
 }
 
 model PlannerPreference {
