@@ -190,7 +190,8 @@ export default function Dashboard() {
   const { toast } = useToast();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [nearbyEvents, setNearbyEvents] = useState<CatalogEvent[]>([]);
-  const [scoredEvents, setScoredEvents] = useState<ScoredEvent[]>([]);
+  const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
+  const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
   const [eventsLoading, setEventsLoading] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
@@ -218,8 +219,8 @@ export default function Dashboard() {
   }, []);
 
   // Fetch + score personalised recommendations
-  const fetchRecommendations = useCallback(async () => {
-    if (!userProfile) return;
+  const fetchRecommendations = useCallback(async (signal: AbortSignal) => {
+    if (!userProfile || !user?.id) return;
     try {
       const { fetchAndScoreRecommendations } = await import("@/services/recommendation-service");
       const { remaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
@@ -230,13 +231,18 @@ export default function Dashboard() {
         userLat: userProfile?.lat ?? DEFAULT_LAT,
         userLng: userProfile?.lng ?? DEFAULT_LNG,
         availabilityWindows: availabilityWindows || [],
-      }, 4);
-      setScoredEvents(results);
+      }, 4, signal);
+      if (!signal.aborted) setRanking({ userId: user.id, events: results });
     } catch (_) {}
-  }, [userProfile, expenses, weeklySavingsGoal]);
+  }, [user?.id, userProfile, expenses, weeklySavingsGoal, availabilityWindows]);
 
   useEffect(() => { if (user) fetchNearby(); }, [user, fetchNearby]);
-  useEffect(() => { if (user && userProfile?.onboardingCompleted) fetchRecommendations(); }, [user, userProfile, fetchRecommendations]);
+  useEffect(() => {
+    if (!user || !userProfile?.onboardingCompleted) return;
+    const controller = new AbortController();
+    fetchRecommendations(controller.signal);
+    return () => controller.abort();
+  }, [user, userProfile, fetchRecommendations]);
 
   const { totalSpent, remaining: budgetRemaining } = useMemo(
     () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);

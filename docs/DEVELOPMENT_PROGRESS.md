@@ -224,3 +224,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Draft ranking now reads these preferences from the same snapshot as the owner's schedule, availability and budget. Browser preferences remain the fallback while no synced preference record exists.
 - All twenty-six unit tests, type checking, scoped lint and isolated PostgreSQL migration, replay and restore passed. Integration verified owner isolation and explicit clearing.
 - Next independent task: add preference editing to the signed-in UI and connect persisted preferences to catalog ranking. Live authenticated verification remains open.
+
+## Synced preference editor and catalog ranking checkpoint
+
+- Signed-in users can edit or clear synced interests and vibes in the planner. Copying browser preferences fills an unsaved draft and requires a separate save.
+- Home ranking uses saved labels when present, including an explicitly empty set. An absent or unavailable synced record falls back to browser preferences. In-flight requests are cancelled when context changes and completed results are scoped to the signed-in account.
+- All twenty-seven unit tests and type checking passed. Scoped lint reported zero errors and six warnings in the existing pages. The recommendation regression checked saved ranking, explicit clearing, and fallback.
+- Next independent task: persist owner-scoped custom activities for the M1 discovery and planner flow. Live authenticated UI verification remains open.

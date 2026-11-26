@@ -1,0 +1,80 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { useAppStore } from "@/lib/store";
+
+type Preferences = { interests: string[]; vibes: string[] };
+
+export function SyncedPreferences() {
+  const profile = useAppStore(state => state.userProfile);
+  const [interests, setInterests] = useState("");
+  const [vibes, setVibes] = useState("");
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/v1/planner/preferences", { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Preferences unavailable");
+        const data: { preferences: Preferences | null } = await response.json();
+        if (controller.signal.aborted) return;
+        setInterests(data.preferences?.interests.join("\n") ?? "");
+        setVibes(data.preferences?.vibes.join("\n") ?? "");
+        setReady(true);
+      }).catch(() => { if (!controller.signal.aborted) setError("Could not load synced preferences. Reload to try again."); });
+    return () => controller.abort();
+  }, []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready || saving) return;
+    const lines = (value: string) => value.split(/\r?\n/).map(label => label.trim()).filter(Boolean);
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/v1/planner/preferences", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interests: lines(interests), vibes: lines(vibes) }),
+      });
+      if (!response.ok) {
+        setError(response.status === 400 ? "Use up to 24 labels per list, with at most 48 characters each."
+          : "Could not save synced preferences. Try again.");
+        return;
+      }
+      const { preferences }: { preferences: Preferences } = await response.json();
+      setInterests(preferences.interests.join("\n"));
+      setVibes(preferences.vibes.join("\n"));
+      setMessage("Synced preferences saved.");
+    } catch { setError("Could not save synced preferences. Try again."); }
+    finally { setSaving(false); }
+  }
+
+  return <section className="card space-y-3 p-4" aria-label="Synced interests">
+    <h2 className="text-sm font-semibold">Synced interests</h2>
+    <p className="text-sm text-[var(--color-text-secondary)]">These preferences rank recommendations and itinerary drafts. Enter one label per line.</p>
+    {!ready && !error && <p role="status">Loading preferences…</p>}
+    {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    {ready && <form onSubmit={save}>
+      <fieldset disabled={saving} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">Interests<textarea rows={4} maxLength={1200} value={interests}
+            onChange={event => { setInterests(event.target.value); setMessage(""); }}
+            className="block w-full rounded-lg border border-[var(--color-border)] p-2" /></label>
+          <label className="text-sm">Preferred vibes<textarea rows={4} maxLength={1200} value={vibes}
+            onChange={event => { setVibes(event.target.value); setMessage(""); }}
+            className="block w-full rounded-lg border border-[var(--color-border)] p-2" /></label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {profile && <button type="button" className="btn-secondary" onClick={() => {
+            setInterests(profile.preferences.join("\n")); setVibes(profile.vibes.join("\n")); setMessage("");
+          }}>Copy browser preferences</button>}
+          <button type="submit" className="btn-primary">{saving ? "Saving…" : "Save preferences"}</button>
+        </div>
+      </fieldset>
+    </form>}
+  </section>;
+}

@@ -5,7 +5,7 @@
  */
 
 import type { CatalogEvent } from "@/lib/types/catalog";
-import { scoreEvents, RecommendationContext, ScoredEvent } from "@/lib/recommendation-engine";
+import { scoreEvents, type RecommendationContext, type ScoredEvent } from "../lib/recommendation-engine.ts";
 import type { AvailabilityWindow } from "@/lib/types";
 
 export interface LocalRecommendationParams {
@@ -23,7 +23,8 @@ export interface LocalRecommendationParams {
  */
 export async function fetchAndScoreRecommendations(
   params: LocalRecommendationParams,
-  topN = 6
+  topN = 6,
+  signal?: AbortSignal
 ): Promise<ScoredEvent[]> {
   try {
     const lat = params.userLat ?? 42.3314;
@@ -40,7 +41,14 @@ export async function fetchAndScoreRecommendations(
     });
     if (maxCost !== undefined) query.set("maxCost", String(maxCost));
 
-    const res = await fetch(`/api/events?${query}`);
+    const [res, synced] = await Promise.all([
+      fetch(`/api/events?${query}`, { signal }),
+      fetch("/api/v1/planner/preferences", { signal, cache: "no-store" }).then(async response => {
+        if (!response.ok) return null;
+        const data: { preferences: { interests: string[]; vibes: string[] } | null } = await response.json();
+        return data.preferences;
+      }).catch(() => null),
+    ]);
     if (!res.ok) return [];
 
     const data: { events?: CatalogEvent[] } = await res.json();
@@ -53,8 +61,8 @@ export async function fetchAndScoreRecommendations(
     const context: RecommendationContext = {
       userLat: lat,
       userLng: lng,
-      userPreferences: params.userPreferences,
-      userVibes: params.userVibes,
+      userPreferences: synced?.interests ?? params.userPreferences,
+      userVibes: synced?.vibes ?? params.userVibes,
       weeklyBudgetRemaining: params.weeklyBudgetRemaining,
       availabilityWindows: params.availabilityWindows,
     };

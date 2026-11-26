@@ -3,6 +3,7 @@
 import { summarizePlannerBudget } from "@/lib/usd-budget";
 import { useState, useMemo, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { SyncedPreferences } from "@/components/features/planner/SyncedPreferences";
 import { SyncedAvailability } from "@/components/features/planner/SyncedAvailability";
 import { SyncedPlannerSlots } from "@/components/features/planner/SyncedPlannerSlots";
 import { PlannerBudgetPanel } from "@/components/features/planner/PlannerBudgetPanel";
@@ -281,6 +282,7 @@ export default function PlannerPage() {
       {user && <SyncedPlannerSlots key={user.id + weekStart.toISOString()}
         from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} />}
       {user && <SyncedAvailability key={user.id} />}
+      {user && <SyncedPreferences key={user.id} />}
       {user && <PlannerBudgetPanel key={user.id} />}
 
       {/* Add Activity Modal */}
