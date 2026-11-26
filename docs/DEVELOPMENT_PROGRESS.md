@@ -217,3 +217,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - This feature uses account-scoped UI state and the verified availability API. Browser-to-server import is opt-in. Live authenticated UI verification remains open.
 - Next independent task: persist durable user preferences and use them in recommendation and itinerary ranking.
 - All twenty-five unit tests and type checking passed. Scoped lint reported zero errors and one existing planner warning.
+
+## Durable planner preferences checkpoint
+
+- Added authenticated GET and PUT /api/v1/planner/preferences, with account-owned interests and vibes. The API trims labels, deduplicates case-insensitively, rejects invalid input, and supports explicitly clearing preferences.
+- Draft ranking now reads these preferences from the same snapshot as the owner's schedule, availability and budget. Browser preferences remain the fallback while no synced preference record exists.
+- All twenty-six unit tests, type checking, scoped lint and isolated PostgreSQL migration, replay and restore passed. Integration verified owner isolation and explicit clearing.
+- Next independent task: add preference editing to the signed-in UI and connect persisted preferences to catalog ranking. Live authenticated verification remains open.

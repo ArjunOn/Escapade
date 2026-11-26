@@ -27,6 +27,7 @@ model User {
   weekends     Weekend[]
   activities   Activity[]
   plannerSlots PlannerSlot[]
+  plannerPreference PlannerPreference?
   budgetLogs   BudgetLog[]
   budgets      BudgetPeriod[]
   engagement   EngagementMetric[]
@@ -268,4 +269,12 @@ model PlannerSlot {
 
   @@unique([userId, operationId])
   @@index([userId, startsAt, id])
+}
+
+model PlannerPreference {
+  userId    String @id
+  interests String[]
+  vibes     String[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

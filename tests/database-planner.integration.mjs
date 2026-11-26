@@ -11,6 +11,8 @@ import { applyItinerary, parseItineraryApproval } from '../src/lib/itinerary-app
 
 import { readAvailability, replaceAvailability } from '../src/lib/owned-availability.ts';
 
+import { readPlannerPreferences, savePlannerPreferences } from '../src/lib/planner-preferences.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -134,6 +136,13 @@ try {
   assert.deepEqual(writes.map(row => row.created).sort(), [false, true]);
   assert.equal(await db.budgetCommitment.count({ where: { periodId: 'approval-budget' } }), 2);
   assert.deepEqual(await applyItinerary(db, 'test-a', request([2]), day), { outcome: 'stale' });
+  const preferences = { interests: ['Jazz'], vibes: ['Relaxed'] };
+  assert.deepEqual(await savePlannerPreferences(db, 'test-a', preferences), preferences);
+  assert.deepEqual((await loadItineraryConstraints(db, 'test-a', null, range.from, range.to)).preferences, preferences);
+  assert.equal(await readPlannerPreferences(db, 'test-b'), null);
+  const cleared = { interests: [], vibes: [] };
+  assert.deepEqual(await savePlannerPreferences(db, 'test-a', cleared), cleared);
+  assert.deepEqual(await readPlannerPreferences(db, 'test-a'), cleared);
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

@@ -212,10 +212,6 @@ export async function POST(request: NextRequest) {
       allEvents = body.nearbyEvents || [];
     }
 
-    const relevantEvents = retrieveRelevantEvents(
-      allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, intent === "planning" ? 150 : 10,
-    );
-
     if (intent === "planning") {
       const budgetId = body.budgetId ?? null;
       if (budgetId !== null && (typeof budgetId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(budgetId))) {
@@ -238,10 +234,12 @@ export async function POST(request: NextRequest) {
       const budget = constraints?.budget;
       const from = Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime());
       const to = Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime());
-      const eligible = relevantEvents.filter(event => new Date(event.startDateTime).getTime() >= from &&
+      const eligible = allEvents.filter(event => new Date(event.startDateTime).getTime() >= from &&
         event.endDateTime && new Date(event.endDateTime).getTime() <= to &&
         fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null));
-      const itinerary = selectItinerary(eligible, budget?.remainingMinor ?? budgetRemaining,
+      const ranked = retrieveRelevantEvents(eligible, message, constraints?.preferences?.interests ?? userPrefs,
+        constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
+      const itinerary = selectItinerary(ranked, budget?.remainingMinor ?? budgetRemaining,
         [...occupied, ...(constraints?.occupied ?? [])], now);
       return NextResponse.json({
         success: true, plan: renderItinerary(itinerary), itinerary, intent,
@@ -250,6 +248,10 @@ export async function POST(request: NextRequest) {
         provider: "deterministic", timestamp: new Date().toISOString(),
       });
     }
+
+    const relevantEvents = retrieveRelevantEvents(
+      allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
+    );
 
     const formatEvent = (e: PlannerEvent) => {
       const dateStr  = new Date(e.startDateTime).toLocaleDateString("en-US", {
