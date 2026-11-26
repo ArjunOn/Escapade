@@ -104,3 +104,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Planner budget left subtracts recorded spending and unpaid commitments for the visible week using cents. A commitment is settled when its expense ID still points to a ledger entry. Older unlinked catalog expenses remain ambiguous and are left as recorded. No automatic title or amount matching was used.
 - Fifteen unit tests passed. The new cases verify one-update persistence, retained expenses on planner removal, and exact handling of settled, unpaid, and over-budget totals.
 - Remaining M1.05 work includes durable server-side settlement, consistent weekly expense boundaries and trusted legacy reconciliation. Continue with the persisted ledger and ownership-scoped invariants independently of the real Supabase HTTP fixture.
+
+## Server budget settlement checkpoint
+
+- Added an additive PostgreSQL ledger for currency-scoped periods, commitments, and bigint expenses. Existing BudgetLog data stays in place. Database constraints reject invalid amounts, duplicate settlement, and cross-period commitment links.
+- Added the authenticated versioned settlement endpoint and a transaction that checks ownership, validates period bounds, and returns the same expense on identical concurrent retries. Conflicting retries are rejected. The wire amount is a decimal string.
+- Three migrations applied and replayed with no drift, and the exact ledger fixture survived dump and restore. Integration verified cross-owner denial, boundary rejection, one expense under concurrent replay, and amounts beyond JavaScript safe integers. All fifteen unit tests, scoped lint, and type checking passed.
+- Create/read APIs, planner and budget UI integration, legacy reconciliation and real Supabase HTTP verification remain open. Next independent task: expose owned budget creation and exact balance summaries.

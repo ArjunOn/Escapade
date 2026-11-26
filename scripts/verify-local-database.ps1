@@ -64,6 +64,7 @@ INSERT INTO "Goal" ("id", "userId", "title", "type", "targetValue", "unit", "upd
 VALUES ('goal-a', 'test-a', 'Synthetic goal', 'short_term', 1, 'events', CURRENT_TIMESTAMP);
 '@
     Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--command', $fixture)
+    Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--file', 'tests/database-budget.integration.sql')
     Invoke-Checked (Join-Path $bin 'pg_dump') @('--format=custom', '--file', $dump, '--dbname', $databaseUrl)
     Invoke-Checked (Join-Path $bin 'pg_restore') @('--exit-on-error', '--dbname', $restoreUrl, $dump)
     $query = @"
@@ -71,12 +72,17 @@ SELECT "Goal"."title" FROM "Goal" JOIN "User" ON "Goal"."userId" = "User"."id"
 WHERE "Goal"."id" = 'goal-a'
   AND "User"."id" = 'test-a'
   AND "User"."authUserId" = '00000000-0000-4000-8000-000000000001'
-  AND (SELECT count(*) FROM "User" WHERE "authUserId" IS NULL) = 2;
+  AND (SELECT count(*) FROM "User" WHERE "authUserId" IS NULL) = 2
+  AND EXISTS (
+      SELECT 1 FROM "BudgetExpense"
+      WHERE "id" = 'expense-a' AND "amountMinor" = 9007199254740997
+  );
 "@
     $restored = Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--tuples-only', '--no-align', '--command', $query)
     if ($restored -cne 'Synthetic goal') { throw 'Restored fixture did not match' }
     Invoke-Checked node @($prisma, 'migrate', 'diff', '--from-url', $restoreUrl, '--to-schema-datamodel', 'prisma/schema.prisma', '--exit-code')
     Invoke-Checked node @('--experimental-strip-types', 'tests/database-identity.integration.mjs')
+    Invoke-Checked node @('--experimental-strip-types', 'tests/database-settlement.integration.mjs')
     Write-Output "Verified migration, replay, schema parity and synthetic record restore. Artifacts: $runRoot"
 }
 finally {

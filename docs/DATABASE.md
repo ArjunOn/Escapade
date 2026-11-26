@@ -38,3 +38,7 @@ Use an existing scratch directory outside the repository. The script creates a f
 
 
 The second migration adds a nullable, unique `User.authUserId` for the verified Supabase subject. The application primary key continues to own domain records. A legacy row stays unmapped until a trusted source establishes its link. An email address alone is insufficient evidence for linking. The disposable fixture checks multiple unmapped rows, uniqueness of mapped subjects, and preservation of the mapping and goal ownership through restore. Profile and goal routes now resolve the subject against this column. Before a shared cutover, establish a trusted link for each existing account whose data should remain accessible. Keep ambiguous accounts unmapped. Verification against real Supabase Auth remains open.
+
+## Budget ledger
+
+The additive budget ledger stores a period with one currency and a bigint limit. Commitments and expenses inherit the period currency. The composite reference requires a settlement expense and its commitment to belong to the same period, and the unique settlement key prevents duplicate expenses for that commitment. The server resolves the owner before settlement. Legacy BudgetLog and browser records are unchanged pending reconciliation.

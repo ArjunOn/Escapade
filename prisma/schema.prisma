@@ -27,6 +27,7 @@ model User {
   weekends     Weekend[]
   activities   Activity[]
   budgetLogs   BudgetLog[]
+  budgets      BudgetPeriod[]
   engagement   EngagementMetric[]
   aiLogs       AiLog[]
   availability UserAvailability[]
@@ -180,6 +181,45 @@ model BudgetLog {
   occurredAt DateTime @default(now())
 
   user       User     @relation(fields: [userId], references: [id])
+}
+
+model BudgetPeriod {
+  id         String   @id @default(cuid())
+  userId     String
+  currency   String   @db.Char(3)
+  limitMinor BigInt
+  startsAt   DateTime @db.Timestamptz(3)
+  endsAt     DateTime @db.Timestamptz(3)
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  commitments BudgetCommitment[]
+  expenses    BudgetExpense[]
+
+  @@unique([userId, startsAt, endsAt, currency])
+}
+
+model BudgetCommitment {
+  id          String @id @default(cuid())
+  periodId    String
+  amountMinor BigInt
+
+  period  BudgetPeriod   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  expense BudgetExpense?
+
+  @@unique([periodId, id])
+}
+
+model BudgetExpense {
+  id           String   @id @default(cuid())
+  periodId     String
+  commitmentId String?
+  amountMinor  BigInt
+  occurredAt   DateTime @db.Timestamptz(3)
+
+  period     BudgetPeriod      @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  commitment BudgetCommitment? @relation(fields: [periodId, commitmentId], references: [periodId, id], onDelete: NoAction)
+
+  @@unique([periodId, commitmentId])
 }
 
 // ─── Engagement & AI ─────────────────────────────────────────────────────────
