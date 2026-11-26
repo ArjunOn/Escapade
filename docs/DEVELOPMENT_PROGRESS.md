@@ -151,3 +151,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - A successful mutation refreshes the balance. Conflicts reload commitments and the balance to reconcile concurrent settlement or cancellation. This path uses server data, so it does not require importing a browser activity.
 - Remaining work includes a stable shared planner activity identity, reconciliation of stale browser link badges, legacy expense import, and live authenticated UI verification. Next independent task: persist owner-scoped planner activities and enforce overlap under concurrent requests.
 - All eighteen unit tests, scoped lint, type checking, and the default production build with synthetic loopback settings passed.
+
+## Durable planner slot creation checkpoint
+
+- Added an owner-scoped planner slot model, an authenticated create route, replay-safe operation IDs, UTC interval validation, and a display timezone. PostgreSQL enforces range validity and exclusion for an owner even when writes arrive concurrently or outside the application service.
+- Five migrations applied and replayed, Prisma schema parity and restore passed, and the isolated planner integration verified concurrent overlap rejection, adjacency, different-owner coexistence, retry identity and conflict on changed data. All eighteen unit tests, scoped lint, and type checking passed.
+- Next independent task: expose owned planner listing and cancellation, then integrate the planner UI with explicit timezone and DST handling. Existing browser activities and real authenticated HTTP verification remain open. Shared database migration requires btree_gist availability.

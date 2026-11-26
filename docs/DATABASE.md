@@ -42,3 +42,5 @@ The second migration adds a nullable, unique `User.authUserId` for the verified 
 ## Budget ledger
 
 The additive budget ledger stores a period with one currency and a bigint limit. Commitments and expenses inherit the period currency. The composite reference requires a settlement expense and its commitment to belong to the same period, and the unique settlement key prevents duplicate expenses for that commitment. The server resolves the owner before settlement. Legacy BudgetLog and browser records are unchanged pending reconciliation.
+
+Durable planner slots use an owner-scoped exclusion constraint over half-open timestamp ranges. The migration enables the PostgreSQL btree_gist extension. Verify extension availability and required migration privileges on each target before applying it. Existing Activity and PlannedActivity records remain unchanged.

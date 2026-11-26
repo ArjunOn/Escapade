@@ -26,6 +26,7 @@ model User {
 
   weekends     Weekend[]
   activities   Activity[]
+  plannerSlots PlannerSlot[]
   budgetLogs   BudgetLog[]
   budgets      BudgetPeriod[]
   engagement   EngagementMetric[]
@@ -247,4 +248,19 @@ model AiLog {
   user      User?    @relation(fields: [userId], references: [id])
 
   @@index([userId])
+}
+
+model PlannerSlot {
+  id          String   @id @default(cuid())
+  userId      String
+  operationId String
+  title       String
+  startsAt    DateTime @db.Timestamptz(3)
+  endsAt      DateTime @db.Timestamptz(3)
+  timeZone    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, operationId])
+  @@index([userId, startsAt, id])
 }

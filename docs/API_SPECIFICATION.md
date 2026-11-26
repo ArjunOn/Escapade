@@ -36,3 +36,7 @@ POST /api/v1/budgets/{id}/commitments accepts operationId (a client-generated ke
 GET /api/v1/budgets/{id}/commitments returns owned commitments in pages of 25. The response reports outstanding, settled, or cancelled status and an exact amountMinor string. Continue with after and the returned nextCursor.
 
 DELETE /api/v1/budgets/{id}/commitments/{commitmentId} cancels an outstanding commitment. Repeating a successful cancellation returns 204. Cancelling a settled commitment returns 409. Missing commitments and foreign-owned commitments return 404. Cancelled commitments stay in history and no longer reduce available funds.
+
+## Durable planner slots
+
+POST /api/v1/planner/slots accepts operationId, title, startsAt, endsAt, and timeZone. The timestamps are UTC instants with milliseconds. timeZone is a named IANA timezone used for display and interpretation. Adjacent half-open intervals are allowed, and overlapping slots for one owner return 409. Replaying an identical operation returns 200 and the same slot ID. A changed request using the same operationId returns 409.
