@@ -83,3 +83,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Ties use event start time and ID. Empty event terms no longer match every interest. Two failing-before-change regressions cover hard filters, zero budget and stable ties. All eight unit tests passed.
 - Remaining M1.06 work includes explicit scheduling timezone, durable minor-unit budgets, occupied itinerary checks, accessibility and age eligibility, travel and provenance constraints. AI itinerary retrieval remains a separate path and is not covered by these tests.
 - Next independent task: implement and integrate deterministic overlap checks in the planner, including an explicit policy for missing durations and adjacent activities.
+
+## Local planner overlap checkpoint
+
+- Manual and catalog adds, including the legacy initializeEvent path, use the same overlap check in the store. The UI keeps the form open and explains a rejected save. The catalog flow records no expense after a rejection.
+- The current planner uses wall-clock date and minute fields. Intervals are half-open and can cross midnight. Missing legacy durations use 60 minutes. New activities expose duration, with a known catalog duration used as the initial value. Malformed historical slots remain readable and cannot supply a usable interval.
+- npm test passed all eleven cases, type checking passed, and scoped lint returned zero errors with one existing unused-import warning. Tests cover adjacency, cross-midnight overlap, invalid input and store side effects.
+- M1.04 remains open for timezone-aware persistence, DST validation, cross-session concurrency and HTTP verification. Continue with persisted scheduling constraints or exact expense calculations independently of the unresolved Supabase HTTP fixture.

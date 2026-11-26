@@ -11,7 +11,8 @@ import { getWeatherForecast, isRainy, isOutdoorEvent, type WeatherDay } from "@/
 import {
   format, startOfWeek, addDays, isSameDay, parseISO, addWeeks, subWeeks
 } from "date-fns";
-import type { Activity, Category } from "@/lib/types";
+import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
+import type { Category } from "@/lib/types";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6am–11pm
 const CATEGORY_COLORS: Record<string, string> = {
@@ -29,7 +30,7 @@ export default function PlannerPage() {
   const { toast } = useToast();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", cost: 0, category: "Events" as Category, location: "" });
+  const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
   const [weather, setWeather] = useState<WeatherDay[]>([]);
 
   useEffect(() => {
@@ -51,10 +52,14 @@ export default function PlannerPage() {
 
   const submit = () => {
     if (!form.title) return;
-    addActivity({ id: Date.now().toString(), ...form, completed: false } as Activity);
+    const problem = addActivity({ id: crypto.randomUUID(), ...form, completed: false });
+    if (problem) {
+      toast(problem, "error");
+      return;
+    }
     toast(`"${form.title}" added to your week!`);
     setShowForm(false);
-    setForm({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", cost: 0, category: "Events", location: "" });
+    setForm({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events", location: "" });
   };
 
   const activitiesOnDay = (day: Date) =>
@@ -250,7 +255,7 @@ export default function PlannerPage() {
                 <div className="flex-1 min-w-0">
                   <p className={cn("text-sm font-medium", act.completed && "line-through text-[var(--color-text-muted)]")}>{act.title}</p>
                   <div className="flex items-center gap-3 text-xs text-[var(--color-text-secondary)]">
-                    <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{act.date} · {act.startTime}</span>
+                    <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{act.date} · {act.startTime} · {act.durationMinutes ?? DEFAULT_ACTIVITY_MINUTES} min</span>
                     {act.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{act.location}</span>}
                     <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${act.cost}</span>
                   </div>
@@ -285,6 +290,12 @@ export default function PlannerPage() {
                     value={form.startTime} onChange={e => setForm(f => ({ ...f, startTime: e.target.value }))} />
                 </div>
               </div>
+              <label className="block text-xs text-[var(--color-text-secondary)]">
+                Duration (minutes)
+                <input className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+                  type="number" min={1} step={1} value={form.durationMinutes}
+                  onChange={e => setForm(f => ({ ...f, durationMinutes: Number(e.target.value) }))} />
+              </label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Cost ($)</label>

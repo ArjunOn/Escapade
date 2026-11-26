@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { validateActivitySlot } from './planner-schedule.ts';
 import type { AppState, UserData, UserProfile, Activity, Expense, JournalEntry, AvailabilityWindow } from './types';
 
 export const useAppStore = create<AppState>()(
@@ -92,8 +93,10 @@ export const useAppStore = create<AppState>()(
 
             // Data Actions (These update both active state AND the account record)
             addActivity: (activity: Activity) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const { currentUserEmail: email, activities } = get();
+                if (!email) return "Sign in to add an activity.";
+                const problem = validateActivitySlot(activity, activities);
+                if (problem) return problem;
 
                 set((state) => {
                     const nextActivities = [...state.activities, activity];
@@ -105,6 +108,7 @@ export const useAppStore = create<AppState>()(
                         }
                     };
                 });
+                return null;
             },
 
             removeActivity: (id: string) => {
@@ -297,7 +301,7 @@ export const useAppStore = create<AppState>()(
                     expenseId
                 };
 
-                get().addActivity(activity);
+                if (get().addActivity(activity)) return;
 
                 if (expenseId) {
                     const expense: Expense = {

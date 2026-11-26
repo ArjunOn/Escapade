@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { validateActivitySlot } from '../src/lib/planner-schedule.ts';
+
+test('planner uses half-open intervals, including across midnight', () => {
+  const booked = [{ date: '2026-12-01', startTime: '23:30', durationMinutes: 90 }];
+  assert.match(validateActivitySlot({ date: '2026-12-02', startTime: '00:59' }, booked), /overlap/);
+  assert.equal(validateActivitySlot({ date: '2026-12-02', startTime: '01:00' }, booked), null);
+  assert.equal(validateActivitySlot({ date: '2026-12-01', startTime: '22:30' }, booked), null);
+});
+
+test('planner rejects invalid new slots and keeps reading legacy records', () => {
+  const slot = { date: '2026-12-01', startTime: '10:00' };
+  for (const patch of [{ date: '2026-02-29' }, { startTime: '24:00' }, { durationMinutes: 0 },
+    { durationMinutes: 1.5 }, { durationMinutes: Infinity }]) {
+    assert.match(validateActivitySlot({ ...slot, ...patch }, []), /valid/);
+  }
+  assert.match(validateActivitySlot({ ...slot, startTime: '10:59' }, [slot]), /overlap/);
+  assert.equal(validateActivitySlot({ ...slot, startTime: '11:00' }, [slot]), null);
+});
+
+test('rejected catalog activity leaves the planner and expense list untouched', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  try {
+    const { useAppStore } = await import('../src/lib/store.ts');
+    const store = useAppStore.getState();
+    store.setAuthUser('planner@example.test');
+    const event = { title: 'Example', category: 'Events', date: '2026-12-01', time: '10:00', location: 'Local' };
+    store.initializeEvent({ ...event, id: 'first', cost: 0 });
+    store.initializeEvent({ ...event, id: 'second', cost: 20 });
+    assert.equal(useAppStore.getState().activities.length, 1);
+    assert.deepEqual(useAppStore.getState().expenses, []);
+    assert.deepEqual(useAppStore.getState().initializedEventIds, ['first']);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});

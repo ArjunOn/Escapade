@@ -41,6 +41,7 @@ export interface Activity {
   description?: string;
   category: Category;
   startTime: string; // HH:mm
+  durationMinutes?: number;
   date: string; // ISO Date String (YYYY-MM-DD)
   cost: number;
   completed: boolean;
@@ -113,7 +114,7 @@ export interface AppState {
   logout: () => void;
   setAuthUser: (email: string, username?: string | null) => void;
 
-  addActivity: (activity: Activity) => void;
+  addActivity: (activity: Activity) => string | null;
   removeActivity: (id: string) => void;
   toggleActivity: (id: string) => void;
 

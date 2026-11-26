@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState } from "react";
 import { useAppStore } from "@/store";
@@ -41,6 +42,10 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
   const [time, setTime] = useState(
     event.startDateTime ? format(new Date(event.startDateTime), "HH:mm") : "10:00"
   );
+  const catalogMinutes = event.endDateTime
+    ? Math.ceil((Date.parse(event.endDateTime) - Date.parse(event.startDateTime)) / 60_000)
+    : 0;
+  const [durationMinutes, setDurationMinutes] = useState(catalogMinutes > 0 ? catalogMinutes : DEFAULT_ACTIVITY_MINUTES);
   const [cost, setCost] = useState(String(event.cost ?? 0));
   const [added, setAdded] = useState(false);
 
@@ -48,17 +53,23 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
     const costVal = parseFloat(cost) || 0;
     const category = guessCategoryFromEvent(event);
 
-    addActivity({
+    const problem = addActivity({
       id: crypto.randomUUID(),
       title: event.title,
       category,
       date,
       startTime: time,
+      durationMinutes,
       cost: costVal,
       completed: false,
       location: event.locationName || event.city || undefined,
       originalEventId: event.id,
     });
+
+    if (problem) {
+      toast(problem, "error");
+      return;
+    }
 
     if (costVal > 0) {
       addExpense({
@@ -135,6 +146,13 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
               </div>
             </div>
           </div>
+
+          <label className="block text-xs text-[var(--color-text-secondary)]">
+            Duration (minutes)
+            <input className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm"
+              type="number" min={1} step={1} value={durationMinutes}
+              onChange={e => setDurationMinutes(Number(e.target.value))} />
+          </label>
 
           {event.url && (
             <a href={event.url} target="_blank" rel="noopener noreferrer"
