@@ -163,3 +163,11 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added authenticated chronological listing for bounded planner ranges and idempotent cancellation for owned slots. Cancelled slots release time but keep the original operation key reserved.
 - Six migrations applied and replayed. Isolated integration verified foreign cancellation and cursor denial, repeat cancellation, time reuse, replay protection, and pagination. All eighteen unit tests, scoped lint, and type checking passed.
 - Next independent task: integrate durable slots into the planner UI with explicit timezone and DST handling. Trusted legacy reconciliation and live authenticated HTTP verification remain open.
+
+## Synced schedule UI checkpoint
+
+- The signed-in planner displays synced slots for the selected device-local week and supports adding and cancelling them. Browser activities stay in their existing planner. The synced form accepts a named timezone and sends the resolved UTC interval.
+- Nonexistent local times are rejected. Repeated local times require an explicit occurrence. Duration is elapsed minutes. Tests cover New York gaps and repeats, Lord Howe's half-hour repeat, Kathmandu's offset and invalid local input.
+- The form reuses an operation ID for an unchanged retry while mounted. Durable offline replay, shared browser and server activity identity, linkage to synced budgets, and two-user HTTP verification remain open.
+- Next independent task: connect synced activities to durable budget commitments, then enforce the same scheduling and spending constraints in itinerary generation.
+- All twenty unit tests, type checking, and the default production build passed. Scoped lint returned zero errors and one preexisting planner warning.
