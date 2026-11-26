@@ -35,3 +35,6 @@ From the repository root on Windows, run:
 ```
 
 Use an existing scratch directory outside the repository. The script creates a fresh cluster and binds only to loopback, applies and replays migrations, checks for schema drift, and verifies a synthetic record after dump and restore. It stops the server and leaves the synthetic artifacts in the scratch directory. The test uses loopback trust authentication for its isolated fixture cluster only.
+
+
+The second migration adds a nullable, unique `User.authUserId` for the verified Supabase subject. The application primary key continues to own domain records. A legacy row stays unmapped until a trusted source establishes its link. An email address alone is insufficient evidence for linking. The disposable fixture checks multiple unmapped rows, uniqueness of mapped subjects, and preservation of the mapping and goal ownership through restore. Route integration and verification against Supabase Auth remain open.

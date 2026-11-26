@@ -5,8 +5,8 @@
 - Base: main at 42ce172f0ab227c5ec5bc405a1d3c012e7b395ad.
 - Development branch: codex/escapade-development in the linked development worktree.
 - Original main was left in place. The three modified tracked files and four untracked application source files were copied to the sibling preserved-local-app folder and verified by SHA-256. Original editor settings and the starter kit remain in the original worktree. No environment files were copied or staged.
-- Last closed task: M0.07 isolated PostgreSQL migration and restore. The prior checkpoint was 13e5124.
-- Next executable task: M0.08 identity mapping. Design an additive unique Supabase subject mapping that preserves existing CUIDs, provisions new identities safely, and fails closed for unverified legacy links. Extend the disposable fixture to test mapped, unmapped and conflicting identities before updating profile and goal routes.
+- Last closed task: M0.07 isolated PostgreSQL migration and restore. Verified at checkpoint 0da9d17.
+- Next executable task: M0.08 identity mapping. Wire the profile and goal routes to the verified subject mapping. Define trusted legacy linking and conflict-safe provisioning, then test two-user access and real sign-in.
 
 ## Verified and partial tasks
 
@@ -17,7 +17,7 @@
 | M0.03–M0.05 | Integrated starter-kit documentation, root AGENTS.md, six adapted local skills, 12 role templates and project Codex config. Parsed all 13 TOML files. Codex session discovery and third-party reviews are pending. CI stays as an inactive example. |
 | M0.06 | Verified. Repository-wide lint exited 0 (29 warnings), TypeScript passed and the default Turbopack production build exited 0 outside the Windows sandbox with synthetic loopback settings. |
 | M0.07 | Verified on a fresh PostgreSQL 16 loopback cluster. The baseline migration applied, replay reported no pending migrations, both schemas matched Prisma, and a synthetic user and goal survived dump and restore. The test server stopped. Supabase Auth is still unverified. |
-| M0.08 | Verified removal of local password authentication and migration of v0 browser data without restoring an active session. Supabase-to-app user ID mapping, deduplication of persistence and real sign-in verification remain open. |
+| M0.08 | Verified removal of local password authentication and migration of v0 browser data without restoring an active session. Added the nullable, unique authUserId column and verified its local PostgreSQL constraint and restore behavior. Route cutover, trusted backfill, deduplication of persistence and real sign-in verification remain open. |
 | M0.09 | Event-ingestion GET and POST now require the configured operator bearer token. Removed the automatic schedule, query credential and browser trigger. Discover refreshes the persisted catalog. Remaining work includes ownership mapping, policy coverage, provider consent and two-user tests. |
 | M0.10–M0.12 | Pending. |
 | M1–M10 | Pending. |
@@ -53,4 +53,12 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - npm run lint exited 0 with 29 warnings. npm run type-check -- --incremental false exited 0. The default npm run build exited 0 and generated 26 static pages. All three renamed database helpers passed node --check.
 - Added prisma/migrations/20261126000100_current_schema_baseline and scripts/verify-local-database.ps1. The first sandboxed run could not connect to loopback and shut down the test cluster. The rerun with host permissions exited 0 and also shut down its cluster.
 - No existing database, external provider, production system or paid resource was used.
-- Checkpoint commit subject: Verify M0 lint build and isolated PostgreSQL baseline.
+- Checkpoint: 0da9d17, Verify M0 lint build and isolated PostgreSQL baseline.
+
+
+## Identity schema checkpoint
+
+- Added prisma/migrations/20261126000200_add_auth_user_mapping. The existing User primary key stays intact. Legacy rows can remain unmapped, and duplicate non-null Supabase subjects are rejected.
+- The disposable database fixture applied and replayed both migrations, retained two unmapped rows, rejected duplicate subject assignment, and recovered the mapped subject and owned goal after backup and restore. Both original and restored schemas matched Prisma. No shared database was used.
+- The application still uses the previous route lookup behavior. Do not treat the schema constraint as verified application authorization. Continue M0.08 with route cutover and verified account linking.
+- Checkpoint commit subject: Add verified Supabase subject mapping schema.

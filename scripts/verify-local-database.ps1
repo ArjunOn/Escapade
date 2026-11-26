@@ -45,18 +45,33 @@ try {
     Invoke-Checked node @($prisma, 'migrate', 'deploy')
     Invoke-Checked node @($prisma, 'migrate', 'diff', '--from-url', $databaseUrl, '--to-schema-datamodel', 'prisma/schema.prisma', '--exit-code')
 
-    $fixture = @"
-INSERT INTO "User" ("id", "email", "name", "updatedAt")
-VALUES ('test-a', 'person-a@example.test', 'Synthetic A', CURRENT_TIMESTAMP);
+    $fixture = @'
+INSERT INTO "User" ("id", "authUserId", "email", "name", "updatedAt")
+VALUES ('test-a', '00000000-0000-4000-8000-000000000001', 'person-a@example.test', 'Synthetic A', CURRENT_TIMESTAMP),
+       ('test-b', NULL, 'person-b@example.test', 'Synthetic B', CURRENT_TIMESTAMP),
+       ('test-c', NULL, 'person-c@example.test', 'Synthetic C', CURRENT_TIMESTAMP);
+DO $check$
+BEGIN
+    BEGIN
+        UPDATE "User" SET "authUserId" = '00000000-0000-4000-8000-000000000001' WHERE "id" = 'test-b';
+        RAISE EXCEPTION 'Duplicate auth subject was accepted';
+    EXCEPTION WHEN unique_violation THEN
+        NULL;
+    END;
+END;
+$check$;
 INSERT INTO "Goal" ("id", "userId", "title", "type", "targetValue", "unit", "updatedAt")
 VALUES ('goal-a', 'test-a', 'Synthetic goal', 'short_term', 1, 'events', CURRENT_TIMESTAMP);
-"@
+'@
     Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--command', $fixture)
     Invoke-Checked (Join-Path $bin 'pg_dump') @('--format=custom', '--file', $dump, '--dbname', $databaseUrl)
     Invoke-Checked (Join-Path $bin 'pg_restore') @('--exit-on-error', '--dbname', $restoreUrl, $dump)
     $query = @"
 SELECT "Goal"."title" FROM "Goal" JOIN "User" ON "Goal"."userId" = "User"."id"
-WHERE "Goal"."id" = 'goal-a' AND "User"."email" = 'person-a@example.test';
+WHERE "Goal"."id" = 'goal-a'
+  AND "User"."id" = 'test-a'
+  AND "User"."authUserId" = '00000000-0000-4000-8000-000000000001'
+  AND (SELECT count(*) FROM "User" WHERE "authUserId" IS NULL) = 2;
 "@
     $restored = Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--tuples-only', '--no-align', '--command', $query)
     if ($restored -cne 'Synthetic goal') { throw 'Restored fixture did not match' }
