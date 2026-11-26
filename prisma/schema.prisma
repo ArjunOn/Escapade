@@ -147,6 +147,8 @@ model Weekend {
 model Activity {
   id          String   @id @default(cuid())
   userId      String
+  operationId String?
+  costMinor   BigInt?
   title       String
   description String?
   category    String
@@ -155,6 +157,9 @@ model Activity {
 
   user        User     @relation(fields: [userId], references: [id])
   planned     PlannedActivity[]
+
+  @@unique([userId, operationId])
+  @@index([userId, id])
 }
 
 model PlannedActivity {

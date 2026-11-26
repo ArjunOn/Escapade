@@ -13,6 +13,8 @@ import { readAvailability, replaceAvailability } from '../src/lib/owned-availabi
 
 import { readPlannerPreferences, savePlannerPreferences } from '../src/lib/planner-preferences.ts';
 
+import { createCustomActivity, listCustomActivities, parseCustomActivity } from '../src/lib/custom-activities.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -143,6 +145,19 @@ try {
   const cleared = { interests: [], vibes: [] };
   assert.deepEqual(await savePlannerPreferences(db, 'test-a', cleared), cleared);
   assert.deepEqual(await readPlannerPreferences(db, 'test-a'), cleared);
+  const custom = parseCustomActivity({ operationId: 'private-entry', title: ' Studio session ',
+    category: 'Art', description: 'Practice watercolor', costMinor: '9007199254740993' });
+  assert.ok(custom);
+  assert.equal(parseCustomActivity({ ...custom, costMinor: '-1' }), null);
+  const edits = await Promise.all([createCustomActivity(db, 'test-a', custom), createCustomActivity(db, 'test-a', custom)]);
+  assert.equal(edits.filter(result => result.created).length, 1);
+  assert.equal(edits[0].activity.costMinor, '9007199254740993');
+  assert.equal(edits[0].activity.id, edits[1].activity.id);
+  assert.deepEqual(await createCustomActivity(db, 'test-a', { ...custom, title: 'Changed' }), { outcome: 'conflict' });
+  await db.activity.create({ data: { title: 'Legacy watercolor', category: 'Art', userId: 'test-a' } });
+  const filter = { category: 'art', text: 'WATERCOLOR', after: null };
+  assert.deepEqual((await listCustomActivities(db, 'test-a', filter)).activities, [edits[0].activity]);
+  assert.deepEqual((await listCustomActivities(db, 'test-b', filter)).activities, []);
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

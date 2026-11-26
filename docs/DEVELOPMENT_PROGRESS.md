@@ -231,3 +231,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Home ranking uses saved labels when present, including an explicitly empty set. An absent or unavailable synced record falls back to browser preferences. In-flight requests are cancelled when context changes and completed results are scoped to the signed-in account.
 - All twenty-seven unit tests and type checking passed. Scoped lint reported zero errors and six warnings in the existing pages. The recommendation regression checked saved ranking, explicit clearing, and fallback.
 - Next independent task: persist owner-scoped custom activities for the M1 discovery and planner flow. Live authenticated UI verification remains open.
+
+## Durable custom catalog checkpoint
+
+- Added authenticated creation and paginated search of private custom activities with exact USD minor units. Existing Activity rows are preserved. Only records created through the custom catalog contract appear in its list.
+- Isolated PostgreSQL verified owner isolation, case-insensitive search and category filtering, exact amounts, duplicate retry behavior, and successful migration replay and restore. All twenty-seven unit tests, scoped lint and type checking passed.
+- Next independent task: expose private custom activities on Discover and support scheduling them from the planner. Live authenticated HTTP and UI verification remains open.
