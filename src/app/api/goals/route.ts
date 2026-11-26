@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveAppUser } from "@/lib/app-identity";
+import { parseGoalCreate } from "@/lib/api-mutation-input";
 import { db } from "@/lib/db";
 
 export async function GET() {
@@ -28,12 +29,8 @@ export async function POST(req: NextRequest) {
   if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const body = await req.json();
-    const { title, description, type, category, targetValue, unit, deadline } = body;
-
-    if (!title || !type || !targetValue || !unit) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
+    const input = parseGoalCreate(await req.json().catch(() => null));
+    if (!input) return NextResponse.json({ error: "Invalid goal input" }, { status: 400 });
 
     const actor = await resolveAppUser(db.user, user, true);
     if (!actor) return NextResponse.json({ error: "Profile unavailable" }, { status: 409 });
@@ -41,14 +38,8 @@ export async function POST(req: NextRequest) {
     const goal = await db.goal.create({
       data: {
         userId: actor.id,
-        title,
-        description: description || null,
-        type,
-        category: category || null,
-        targetValue: Number(targetValue),
+        ...input,
         currentValue: 0,
-        unit,
-        deadline: deadline ? new Date(deadline) : null,
         status: "active",
       },
     });

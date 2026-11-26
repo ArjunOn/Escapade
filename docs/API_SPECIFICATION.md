@@ -14,3 +14,7 @@ Version /api/v1, JSON, cursor pagination, verified authentication, policy checks
 | privacy/sync | GET /consents; PUT /consents/:purpose; POST /data-exports; POST /account-deletion; POST /sync/push; GET /sync/pull |
 
 Generate reviewed OpenAPI per slice. Proposal approval binds actor, payload hash, expiry, and fresh policy/budget/availability checks; approval is not carte blanche. Error contract distinguishes invalid, denied, conflict, dependency unavailable and rate-limited without leaking other users' records.
+
+## Current goal and profile writes
+
+The current unversioned goal creation, goal update, and profile update routes return HTTP 400 for malformed JSON or invalid mutation fields. Goal progress and target values use finite JSON numbers in these legacy routes. A target must be positive and progress may be zero. A deadline is a calendar date, a timestamp with an explicit offset, or null to clear it. Profile names and goal text fields are trimmed and bounded. Ownership comes from the verified server session.

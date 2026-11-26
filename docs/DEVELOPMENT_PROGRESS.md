@@ -70,3 +70,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Goal changes scope the record ID and owner in one database mutation. Missing and non-owned records return the same status.
 - The fixture tests persistence and authorization predicates with synthetic identities. HTTP authorization against real Supabase sessions and trusted linking of prior application rows remain outstanding. Existing rows must have a trusted subject mapping before the cutover is enabled in a shared environment.
 - Checkpoint commit subject: Resolve profile and goal ownership by verified subject.`nVerification passed: type check, all three unit regressions, scoped ESLint, and the disposable PostgreSQL integration including concurrent provisioning, email collision, and cross-owner update/delete denial.
+
+## Mutation validation checkpoint
+
+- Added pure request parsers for goal create, goal patch and profile patch. The authenticated handlers reject malformed JSON or invalid fields with HTTP 400 before querying or mutating application records.
+- Added three unit tests for payload validation, date handling, supported partial updates and exclusion of client ownership fields. npm test passed all six cases and the TypeScript check passed.
+- Still open: authenticated HTTP verification, legacy account linking, goal progress invariants under concurrent writes, and versioned API contracts. Next independent task: implement deterministic planning constraints and exercise them with unit tests.

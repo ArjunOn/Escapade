@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { Prisma } from "@prisma/client"
+import { parseProfilePatch } from "@/lib/api-mutation-input"
 import prisma from '@/lib/db-utils'
 
 export async function GET() {
@@ -50,15 +51,13 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { name } = body
+    const input = parseProfilePatch(await request.json().catch(() => null))
+    if (!input) return NextResponse.json({ error: "Invalid profile changes" }, { status: 400 })
 
     const updated = await prisma.user.update({
       where: { authUserId: user.id },
       omit: { authUserId: true },
-      data: {
-        ...(name && { name }),
-      },
+      data: input,
     })
 
     return NextResponse.json({ profile: updated })

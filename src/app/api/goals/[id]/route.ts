@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { Prisma } from "@prisma/client";
+import { parseGoalPatch } from "@/lib/api-mutation-input";
 import { db } from "@/lib/db";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -11,19 +12,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params;
   try {
-    const body = await req.json();
+    const input = parseGoalPatch(await req.json().catch(() => null));
+    if (!input) return NextResponse.json({ error: "Invalid goal changes" }, { status: 400 });
     const actor = await resolveAppUser(db.user, user);
     if (!actor) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const updated = await db.goal.update({
       where: { id, userId: actor.id },
-      data: {
-        ...(body.title !== undefined && { title: body.title }),
-        ...(body.currentValue !== undefined && { currentValue: Number(body.currentValue) }),
-        ...(body.status !== undefined && { status: body.status }),
-        ...(body.deadline !== undefined && { deadline: body.deadline ? new Date(body.deadline) : null }),
-      },
+      data: input,
     });
     return NextResponse.json({ goal: updated });
   } catch (e) {
