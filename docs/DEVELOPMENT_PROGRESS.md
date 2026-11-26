@@ -117,3 +117,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added authenticated budget period creation with safe replay for the same period and limit. Added an owner-scoped summary that reads expenses and outstanding commitments in the same database snapshot and exposes exact decimal-string amounts, including negative remaining balances.
 - The disposable PostgreSQL integration passed for concurrent creation, conflicting retries, empty budgets, cross-owner denial and exact balances before and after settlement. All fifteen unit tests, scoped lint, and type checking passed.
 - Next independent task: expose owned commitment creation and budget discovery, then connect the planner and budget UI. Authenticated HTTP verification and legacy reconciliation remain open.
+
+## Budget discovery and commitments checkpoint
+
+- Added paginated owner-scoped budget discovery and authenticated commitment creation. Operation keys are scoped to a period. Identical concurrent requests return one commitment and conflicting amounts return 409.
+- The isolated PostgreSQL integration passed for cross-owner denial, pagination without duplicate rows, exact commitments, budget summaries, and concurrent replay. All fifteen unit tests, scoped lint, and type checking passed.
+- Next independent task: integrate server budget discovery, creation, and summaries into the budget UI. Follow with planner commitment and settlement interactions. Real Supabase HTTP verification, reconciliation, and durable planner activity binding remain open.

@@ -66,3 +66,18 @@ export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, user
   `;
   return summary ?? null;
 }
+
+export async function listBudgetPeriods(db: Pick<PrismaClient, "budgetPeriod">, userId: string, after: string | null) {
+  const limit = 25;
+  const rows = await db.budgetPeriod.findMany({
+    where: { userId, ...(after && { id: { gt: after } }) },
+    orderBy: { id: "asc" },
+    take: limit + 1,
+    select: { id: true, currency: true, startsAt: true, endsAt: true, limitMinor: true },
+  });
+  const page = rows.slice(0, limit);
+  return {
+    budgets: page.map(row => ({ ...row, limitMinor: row.limitMinor.toString() })),
+    nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+  };
+}

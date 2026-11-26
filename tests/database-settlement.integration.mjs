@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { parseSettlement, settleBudgetCommitment } from '../src/lib/budget-settlement.ts';
 
-import { createBudgetPeriod, getBudgetSummary, parseBudgetPeriod } from '../src/lib/budget-period.ts';
+import { createBudgetPeriod, getBudgetSummary, listBudgetPeriods, parseBudgetPeriod } from '../src/lib/budget-period.ts';
+
+import { createBudgetCommitment, parseCommitment } from '../src/lib/budget-commitment.ts';
 
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
@@ -56,7 +58,37 @@ try {
   const settled = await getBudgetSummary(db, 'test-a', 'budget-a');
   assert.equal(settled.outstandingMinor, '0');
   assert.equal(settled.remainingMinor, '-9007199254740991');
-  console.log('Verified owner-scoped budget creation, exact summaries, settlement and concurrent replay.');
+  const operation = parseCommitment({ operationId: 'scheduled-activity', amountMinor: '9007199254740993' });
+  assert.ok(operation);
+  assert.equal(parseCommitment({ operationId: 'bad key', amountMinor: '1' }), null);
+  assert.equal(parseCommitment({ operationId: 'valid', amountMinor: '-1' }), null);
+  assert.deepEqual(await createBudgetCommitment(db, 'test-b', 'budget-a', operation), { outcome: 'missing' });
+  const reservations = await Promise.all([
+    createBudgetCommitment(db, 'test-a', budgets[0].budget.id, operation),
+    createBudgetCommitment(db, 'test-a', budgets[0].budget.id, operation),
+  ]);
+  assert.equal(reservations.filter(result => result.created).length, 1);
+  assert.deepEqual(reservations[0].commitment, reservations[1].commitment);
+  assert.equal(reservations[0].commitment.amountMinor, '9007199254740993');
+  assert.deepEqual(await createBudgetCommitment(db, 'test-a', budgets[0].budget.id, {
+    ...operation, amountMinor: BigInt(1),
+  }), { outcome: 'conflict' });
+  assert.equal((await getBudgetSummary(db, 'test-a', budgets[0].budget.id)).remainingMinor, '0');
+
+  await db.budgetPeriod.createMany({ data: Array.from({ length: 24 }, (_, index) => ({
+    id: 'page-' + String(index).padStart(2, '0'), userId: 'test-a', currency: 'USD', limitMinor: BigInt(0),
+    startsAt: new Date(Date.UTC(2027, 0, index + 1)), endsAt: new Date(Date.UTC(2027, 0, index + 2)),
+  })) });
+  const firstPage = await listBudgetPeriods(db, 'test-a', null);
+  const lastPage = await listBudgetPeriods(db, 'test-a', firstPage.nextCursor);
+  assert.equal(firstPage.budgets.length, 25);
+  assert.equal(lastPage.budgets.length, 1);
+  assert.equal(lastPage.nextCursor, null);
+  const ids = [...firstPage.budgets, ...lastPage.budgets].map(row => row.id);
+  assert.equal(new Set(ids).size, 26);
+  assert.ok(!ids.includes('budget-b'));
+  assert.equal((await listBudgetPeriods(db, 'test-b', null)).budgets[0].id, 'budget-b');
+  console.log('Verified owner-scoped budget creation, exact summaries, settlement, concurrent replay and pagination.');
 } finally {
   await db.$disconnect();
 }

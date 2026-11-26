@@ -28,3 +28,7 @@ POST /api/v1/budgets/{id}/expenses settles one existing commitment in an owned b
 POST /api/v1/budgets creates a period for the verified application account. Send currency as a three-letter uppercase code, limitMinor as a nonnegative decimal string, and startsAt and endsAt as UTC timestamps with milliseconds. The start must precede the end. An identical retry returns the same period with 200. A different limit for the same owner, time range, and currency returns 409.
 
 GET /api/v1/budgets/{id}/summary returns the period plus spentMinor, outstandingMinor, and remainingMinor as decimal strings. Remaining is the limit minus recorded expenses and unsettled commitments. It can be negative. Missing and foreign-owned budgets both return 404.
+
+GET /api/v1/budgets returns up to 25 owned periods in ID order. Pass the previous nextCursor as after to continue. Unmapped sessions receive an empty list.
+
+POST /api/v1/budgets/{id}/commitments accepts operationId (a client-generated key) and amountMinor (a nonnegative decimal string in the budget currency). Reusing a key within a period with the same amount returns the existing commitment. Changing that amount with the same key returns 409. Missing and foreign periods both return 404. The summary reflects an over-budget commitment as a negative balance, allowing the ledger to represent planned costs accurately.
