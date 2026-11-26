@@ -15,6 +15,8 @@ export interface EventForScoring {
   category: string | null;
   tags: string[];
   startDateTime: Date;
+  endDateTime?: Date | null;
+  currency?: string;
   cost: number;
   isFree: boolean;
   isVirtual: boolean;
@@ -55,27 +57,33 @@ function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number):
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function getTimeFitScore(event: EventForScoring, windows: AvailabilityWindow[]): number {
-  if (windows.length === 0) return 0.5; // no preference set — neutral
-  const eventDay = event.startDateTime.getDay();
-  const eventHour = event.startDateTime.getHours();
-  const matchingWindow = windows.find(
-    w => w.dayOfWeek === eventDay && eventHour >= w.startHour && eventHour < w.endHour
-  );
-  return matchingWindow ? 1 : 0.1;
+function fitsAvailability(event: EventForScoring, windows: AvailabilityWindow[]): boolean {
+  const { startDateTime: start, endDateTime: end } = event;
+  if (!Number.isFinite(start.getTime())) return false;
+  if (end && (!Number.isFinite(end.getTime()) || end <= start)) return false;
+  if (windows.length === 0) return true;
+
+  return windows.some(({ dayOfWeek, startHour, endHour }) => {
+    if (start.getDay() !== dayOfWeek || startHour < 0 || endHour > 24 ||
+        !Number.isInteger(startHour) || !Number.isInteger(endHour) || startHour >= endHour) return false;
+    const opens = new Date(start);
+    opens.setHours(startHour, 0, 0, 0);
+    const closes = new Date(start);
+    closes.setHours(endHour, 0, 0, 0);
+    return start >= opens && start < closes && (!end || end <= closes);
+  });
 }
 
-function getBudgetScore(event: EventForScoring, remaining: number): number {
-  if (event.isFree || event.cost === 0) return 1;
-  if (remaining <= 0) return 0;
-  if (event.cost <= remaining) return 1;
-  // Partial fit — 50% budget remaining covers 50% of cost = 0.5 score
-  return Math.max(0, remaining / event.cost);
+function fitsBudget(event: EventForScoring, remaining: number): boolean {
+  const maximum = Math.max(event.cost, event.costMax ?? event.cost);
+  if (!Number.isFinite(event.cost) || event.cost < 0 || !Number.isFinite(maximum)) return false;
+  if (maximum === 0) return true;
+  return (event.currency ?? "USD") === "USD" && Number.isFinite(remaining) && maximum <= remaining;
 }
 
 function getDistanceScore(event: EventForScoring, userLat?: number, userLng?: number): number {
   if (event.isVirtual) return 0.8; // virtual events are always somewhat relevant
-  if (!userLat || !userLng || !event.lat || !event.lng) return 0.5;
+  if (userLat == null || userLng == null || event.lat == null || event.lng == null) return 0.5;
   const miles = haversineMiles(userLat, userLng, event.lat, event.lng);
   if (miles <= 5) return 1;
   if (miles <= 15) return 0.8;
@@ -87,12 +95,12 @@ function getInterestScore(event: EventForScoring, preferences: string[], vibes: 
   score: number;
   matched: string[];
 } {
-  const allPrefs = [...preferences, ...vibes].map(p => p.toLowerCase());
+  const allPrefs = [...preferences, ...vibes].map(p => p.trim().toLowerCase()).filter(Boolean);
   const eventTerms = [
     ...(event.tags || []),
     event.category || "",
     event.title,
-  ].map(t => t.toLowerCase());
+  ].map(t => t.trim().toLowerCase()).filter(Boolean);
 
   const matched: string[] = [];
   let score = 0;
@@ -115,23 +123,23 @@ export function scoreEvents(
   const { userLat, userLng, userPreferences, userVibes, weeklyBudgetRemaining, availabilityWindows } = context;
 
   return events
+    .filter(event => fitsBudget(event, weeklyBudgetRemaining) && fitsAvailability(event, availabilityWindows))
     .map(event => {
       const { score: interestScore, matched } = getInterestScore(event, userPreferences, userVibes);
-      const budgetScore = getBudgetScore(event, weeklyBudgetRemaining);
-      const timeScore = getTimeFitScore(event, availabilityWindows);
+      const timeScore = availabilityWindows.length ? 1 : 0.5;
       const distScore = getDistanceScore(event, userLat, userLng);
 
       // Weighted composite score
       const score =
         interestScore * 0.40 +
-        budgetScore   * 0.30 +
+        0.30 +
         timeScore     * 0.15 +
         distScore     * 0.15;
 
       const reasons: string[] = [];
       if (matched.length > 0) reasons.push(`matches your interest in ${matched.slice(0, 2).join(" & ")}`);
-      if (budgetScore >= 0.9) reasons.push(event.isFree ? "free to attend" : "fits your budget");
-      if (timeScore === 1) reasons.push("fits your schedule");
+      reasons.push(event.cost === 0 && !event.costMax ? "free to attend" : "fits your budget");
+      if (timeScore === 1) reasons.push(event.endDateTime ? "fits your schedule" : "starts during your availability");
       if (distScore >= 0.8 && !event.isVirtual) reasons.push("nearby");
       if (event.isVirtual) reasons.push("attend from home");
 
@@ -142,6 +150,7 @@ export function scoreEvents(
         matchedTags: matched,
       };
     })
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || a.startDateTime.getTime() - b.startDateTime.getTime() ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, topN);
 }

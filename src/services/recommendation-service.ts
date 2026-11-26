@@ -28,8 +28,8 @@ export async function fetchAndScoreRecommendations(
   try {
     const lat = params.userLat ?? 42.3314;
     const lng = params.userLng ?? -83.0458;
-    const maxCost = params.weeklyBudgetRemaining > 0
-      ? params.weeklyBudgetRemaining
+    const maxCost = Number.isFinite(params.weeklyBudgetRemaining)
+      ? Math.max(0, params.weeklyBudgetRemaining)
       : undefined;
 
     const query = new URLSearchParams({
@@ -47,6 +47,7 @@ export async function fetchAndScoreRecommendations(
     const events = (data.events || []).map((e) => ({
       ...e,
       startDateTime: new Date(e.startDateTime),
+      endDateTime: e.endDateTime == null ? null : new Date(e.endDateTime),
     }));
 
     const context: RecommendationContext = {

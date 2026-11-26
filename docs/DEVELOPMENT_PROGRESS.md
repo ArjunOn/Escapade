@@ -76,3 +76,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added pure request parsers for goal create, goal patch and profile patch. The authenticated handlers reject malformed JSON or invalid fields with HTTP 400 before querying or mutating application records.
 - Added three unit tests for payload validation, date handling, supported partial updates and exclusion of client ownership fields. npm test passed all six cases and the TypeScript check passed.
 - Still open: authenticated HTTP verification, legacy account linking, goal progress invariants under concurrent writes, and versioned API contracts. Next independent task: implement deterministic planning constraints and exercise them with unit tests.
+
+## Catalog recommendation checkpoint
+
+- The home recommendation feed now filters candidates before ranking. It checks the quoted maximum cost against the current USD budget, rejects paid events in another currency, and checks known durations against the user's browser-local availability. Unknown duration is shown as a start-time match only.
+- Ties use event start time and ID. Empty event terms no longer match every interest. Two failing-before-change regressions cover hard filters, zero budget and stable ties. All eight unit tests passed.
+- Remaining M1.06 work includes explicit scheduling timezone, durable minor-unit budgets, occupied itinerary checks, accessibility and age eligibility, travel and provenance constraints. AI itinerary retrieval remains a separate path and is not covered by these tests.
+- Next independent task: implement and integrate deterministic overlap checks in the planner, including an explicit policy for missing durations and adjacent activities.
