@@ -256,3 +256,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Insights now shows an owner-scoped 30-day completion count. New check-in goals can explicitly count synced completions. Manual goals keep their existing behavior.
 - Goal progress is derived on read starting at its creation instant and stops at its configured UTC deadline. The isolated database caught a legacy timestamp conversion error in the first run; explicit UTC conversion fixed it. The rerun verified deadline filtering, owner isolation, migration replay and restore.
 - All twenty-seven unit tests, type checking and scoped lint passed. Live authenticated UI verification remains open. Next independent task: verify the latest integrated journey against a disposable authenticated HTTP fixture.
+
+## Two-session HTTP verification checkpoint
+
+- Added an opt-in disposable HTTP fixture that builds and starts production Next.js on loopback and uses the installed Supabase SSR client with a local Auth protocol stub to establish two synthetic sessions.
+- The production HTTP fixture verified owner-scoped private activity, scheduling and replay, exact budget settlement, reflection protection, and synced goal and progress reporting. All migrations, restore, and database integration checks ran successfully in the same fixture. All twenty-seven unit tests and scoped lint also passed.
+- Actual Supabase Auth deployment behavior and authenticated browser interactions remain unverified. No production service or credentials were used. Next independent task: add an authenticated browser fixture or continue portable offline sync where it does not depend on the browser fixture.

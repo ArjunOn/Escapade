@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServerClient } from '@supabase/ssr';
+
+const database = new URL(process.env.DATABASE_URL);
+assert.equal(database.hostname, '127.0.0.1');
+assert.equal(database.username, 'escapade_test');
+assert.equal(database.pathname, '/escapade_m0');
+
+const users = [1, 2].map(number => ({
+  id: '00000000-0000-4000-8000-' + String(number + 10).padStart(12, '0'),
+  email: 'http-fixture-' + number + '@example.test', aud: 'authenticated', role: 'authenticated',
+  email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {},
+}));
+const byToken = new Map(users.map((user, index) => ['synthetic-fixture-token-' + index, user]));
+
+const auth = createServer(async (request, response) => {
+  response.setHeader('Content-Type', 'application/json');
+  const send = (status, body) => {
+    response.statusCode = status;
+    response.end(JSON.stringify(body));
+  };
+  if (request.url === '/auth/v1/token?grant_type=password' && request.method === 'POST') {
+    try {
+      let raw = '';
+      for await (const chunk of request) raw += chunk;
+      const { email, password } = JSON.parse(raw);
+      const entry = [...byToken].find(([, user]) => user.email === email);
+      if (entry && password === 'fixture-password') {
+        send(200, { access_token: entry[0], refresh_token: 'fixture-refresh', token_type: 'bearer',
+          expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: entry[1] });
+        return;
+      }
+    } catch { /* Return fixture denial below. */ }
+  }
+  if (request.url === '/auth/v1/user' && request.method === 'GET') {
+    const user = byToken.get(request.headers.authorization?.replace(/^Bearer /, ''));
+    if (user) { send(200, user); return; }
+  }
+  send(401, { code: 'invalid_credentials', msg: 'Fixture credentials rejected' });
+});
+auth.listen(0, '127.0.0.1');
+await once(auth, 'listening');
+
+const authUrl = 'http://127.0.0.1:' + auth.address().port;
+const key = 'fixture-anon-key';
+const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+  NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key };
+const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
+const origin = 'http://127.0.0.1:' + port;
+const next = 'node_modules/next/dist/bin/next';
+
+async function signIn(user) {
+  const jar = new Map();
+  const client = createServerClient(authUrl, key, { cookies: {
+    getAll: () => Array.from(jar, ([name, value]) => ({ name, value })),
+    setAll: updates => updates.forEach(({ name, value }) => jar.set(name, value)),
+  } });
+  const { error } = await client.auth.signInWithPassword({ email: user.email, password: 'fixture-password' });
+  assert.equal(error, null);
+  assert.ok(jar.size > 0);
+  return Array.from(jar, ([name, value]) => name + '=' + encodeURIComponent(value)).join('; ');
+}
+
+async function request(cookie, method, path, expected, body) {
+  const response = await fetch(origin + path, {
+    method, redirect: 'manual', headers: {
+      ...(cookie && { Cookie: cookie }), ...(body && { 'Content-Type': 'application/json' }),
+    },
+    ...(body && { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15000),
+  });
+  const raw = await response.text();
+  assert.equal(response.status, expected, method + ' ' + path + ': ' + raw.slice(0, 500));
+  return raw && JSON.parse(raw);
+}
+
+let app;
+try {
+  const build = spawn(process.execPath, [next, 'build'], { env, stdio: 'inherit', windowsHide: true });
+  const [exit] = await once(build, 'exit');
+  assert.equal(exit, 0, 'Production build');
+  app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
+    env, stdio: 'inherit', windowsHide: true,
+  });
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Local app did not become ready')), 20000);
+    app.once('exit', code => { clearTimeout(timeout); reject(new Error('Local app exited: ' + code)); });
+    async function poll() {
+      try {
+        const response = await fetch(origin + '/api/v1/budgets', { signal: AbortSignal.timeout(1000) });
+        if (response.status === 401) { clearTimeout(timeout); resolve(); return; }
+      } catch { /* Retry while the local server starts. */ }
+      if (app.exitCode === null) setTimeout(poll, 250);
+    }
+    poll();
+  });
+
+  const [owner, other] = await Promise.all(users.map(signIn));
+  const budget = { currency: 'USD', limitMinor: '10000',
+    startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString() };
+  const created = await request(owner, 'POST', '/api/v1/budgets', 201, budget);
+  await request(other, 'POST', '/api/v1/budgets', 201, budget);
+  const path = '/api/v1/budgets/' + created.budget.id;
+
+  const { activity } = await request(owner, 'POST', '/api/v1/activities', 201, {
+    operationId: 'http-activity', title: 'Private activity', category: 'Art', costMinor: '1250',
+  });
+  assert.equal((await request(other, 'GET', '/api/v1/activities', 200)).activities.length, 0);
+
+  const { goal } = await request(owner, 'POST', '/api/goals', 201, {
+    title: 'One synced completion', type: 'short_term', unit: 'check-ins', targetValue: 1, syncedCompletion: true,
+  });
+  const slot = { operationId: 'http-slot', title: 'Private activity', timeZone: 'UTC', customActivityId: activity.id,
+    startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 60_000).toISOString() };
+  await request(other, 'POST', '/api/v1/planner/slots', 404, slot);
+  const { slot: scheduled } = await request(owner, 'POST', '/api/v1/planner/slots', 201, slot);
+  await request(owner, 'POST', '/api/v1/planner/slots', 200, slot);
+  await request(other, 'GET', path + '/summary', 404);
+  const commitment = { operationId: 'http-commitment', plannerSlotId: scheduled.id, amountMinor: '1250' };
+  await request(other, 'POST', path + '/commitments', 404, commitment);
+  const linked = await request(owner, 'POST', path + '/commitments', 201, commitment);
+  assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1250');
+  const payment = { commitmentId: linked.commitment.id, amountMinor: '1199', occurredAt: new Date().toISOString() };
+  await request(owner, 'POST', path + '/expenses', 201, payment);
+  const summary = (await request(owner, 'GET', path + '/summary', 200)).budget;
+  assert.equal(summary.remainingMinor, '8801');
+  assert.equal(summary.outstandingMinor, '0');
+
+  const completion = '/api/v1/planner/slots/' + scheduled.id + '/completion';
+  await request(other, 'PUT', completion, 404, { reflection: 'Denied' });
+  await request(owner, 'PUT', completion, 200, { reflection: 'Fixture-only private reflection' });
+  await request(other, 'GET', completion, 404);
+  assert.equal((await request(owner, 'GET', completion, 200)).completion.reflection, 'Fixture-only private reflection');
+  const goals = (await request(owner, 'GET', '/api/goals', 200)).goals;
+  assert.equal(goals.find(row => row.id === goal.id).status, 'completed');
+  assert.equal((await request(owner, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 1);
+  assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
+  console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
+} finally {
+  if (app && app.exitCode === null) {
+    app.kill();
+    await once(app, 'exit');
+  }
+  auth.closeAllConnections();
+  await new Promise(resolve => auth.close(resolve));
+}

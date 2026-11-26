@@ -22,3 +22,7 @@
 | Full M1 journey | Persisted and consistent from onboarding to reflection |
 
 M0/M1 required: lint, type check, unit/domain, DB integration, authorization, E2E and production build once scripts exist. Review actual commands in package.json; no `--if-present` for required checks. Use disposable test DB, synthetic fixtures and no production secrets. Later marketplace/AI/social/offline cases are gates for those capabilities, not claims of current coverage. Capture command, exit code, commit, environment, relevant output and failures. Do not skip failing tests or claim pass based on code inspection. Verify restore before production.
+
+## Local authenticated HTTP fixture
+
+Run the disposable PostgreSQL verification script with `-WithHttp` to build and start the production app on loopback. The fixture uses the installed Supabase SSR client to create two synthetic sessions through a local Auth protocol stub. It exercises the real application HTTP routes and local PostgreSQL. It does not validate a real GoTrue deployment, JWT verification, Supabase configuration, or browser interactions. Port 37613 can be overridden with ESCAPADE_HTTP_FIXTURE_PORT.
