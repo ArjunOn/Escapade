@@ -158,6 +158,15 @@ try {
   const filter = { category: 'art', text: 'WATERCOLOR', after: null };
   assert.deepEqual((await listCustomActivities(db, 'test-a', filter)).activities, [edits[0].activity]);
   assert.deepEqual((await listCustomActivities(db, 'test-b', filter)).activities, []);
+  const customSlot = parsePlannerSlot({ operationId: 'schedule-custom', title: 'Client title',
+    startsAt: '2026-12-05T20:00:00.000Z', endsAt: '2026-12-05T21:00:00.000Z',
+    timeZone: 'UTC', customActivityId: edits[0].activity.id });
+  assert.deepEqual(await createPlannerSlot(db, 'test-b', customSlot), { outcome: 'activity_missing' });
+  const scheduled = await createPlannerSlot(db, 'test-a', customSlot);
+  assert.equal(scheduled.outcome, 'saved');
+  assert.equal(scheduled.slot.title, 'Studio session');
+  assert.equal(scheduled.slot.customActivityId, edits[0].activity.id);
+  assert.equal((await createPlannerSlot(db, 'test-a', customSlot)).created, false);
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

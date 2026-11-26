@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { LinkSlotBudget } from "./LinkSlotBudget";
@@ -13,6 +14,11 @@ const field = "w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5
 const endpoint = "/api/v1/planner/slots";
 
 export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
+  const search = useSearchParams();
+  const requestedActivity = search.get("activity");
+  const [customActivities, setCustomActivities] = useState<{ id: string; title: string }[]>([]);
+  const [customId, setCustomId] = useState(requestedActivity ?? "");
+  const custom = customActivities.find(activity => activity.id === customId);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -34,6 +40,26 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
     try { return localSlotInstants(date, time, timeZone.trim()); }
     catch { return null; }
   }, [date, time, timeZone]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadActivities() {
+      let after: string | null = null;
+      const rows: { id: string; title: string }[] = [];
+      do {
+        const query: string = after ? "?after=" + encodeURIComponent(after) : "";
+        const response = await fetch("/api/v1/activities" + query, { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Activities unavailable");
+        const page: { activities: typeof rows; nextCursor: string | null } = await response.json();
+        rows.push(...page.activities); after = page.nextCursor;
+      } while (after && !controller.signal.aborted);
+      if (!controller.signal.aborted) setCustomActivities(rows);
+    }
+    loadActivities().catch(() => {
+      if (!controller.signal.aborted) setError("Could not load private activities. You can still enter a title.");
+    });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,12 +96,13 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
     if (busy) return;
     const startsAt = matches?.length === 1 ? matches[0] : matches?.find(value => value === occurrence);
     const minutes = Number(duration);
-    if (!startsAt || !title.trim() || !Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) {
+    const chosenTitle = custom?.title ?? title.trim();
+    if ((customId && !custom) || !startsAt || !chosenTitle || !Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) {
       setError("Enter a valid time, title and duration, and choose an occurrence if the time repeats.");
       return;
     }
     const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
-    const data = { title: title.trim(), startsAt, endsAt, timeZone: timeZone.trim() };
+    const data = { title: chosenTitle, startsAt, endsAt, timeZone: timeZone.trim(), customActivityId: custom?.id };
     const payload = JSON.stringify(data);
     const operationId = retry.current?.payload === payload ? retry.current.id : crypto.randomUUID();
     retry.current = { payload, id: operationId };
@@ -91,6 +118,7 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
       }
       retry.current = null;
       setTitle("");
+      setCustomId("");
       setNotice(startsAt >= to || endsAt <= from ? "Activity saved outside the displayed week." : "Synced activity saved.");
       setLoading(true); setVersion(value => value + 1);
     } catch { setError("Connection interrupted. Retry with the same details."); }
@@ -111,7 +139,7 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
   }
 
   return (
-    <section className="card space-y-4 p-4" aria-label="Synced schedule">
+    <section id="synced-schedule" className="card space-y-4 p-4" aria-label="Synced schedule">
       <h2 className="text-sm font-semibold">Synced schedule</h2>
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
       {!loading && !error && slots.length === 0 && <p className="text-sm">No synced activities this week.</p>}
@@ -142,7 +170,14 @@ export function SyncedPlannerSlots({ from, to }: { from: string; to: string }) {
       <form className="space-y-3 border-t border-[var(--color-border)] pt-4" onSubmit={createSlot}>
         <h3 className="text-sm font-semibold">Add synced activity</h3>
         <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm">Title<input className={field} required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} /></label>
+          {(customActivities.length > 0 || customId) && <label className="text-sm">Private activity
+            <select className={field} value={customId} onChange={event => setCustomId(event.target.value)}>
+              <option value="">Enter a title</option>
+              {customId && !custom && <option value={customId}>Selected activity unavailable</option>}
+              {customActivities.map(activity => <option key={activity.id} value={activity.id}>{activity.title}</option>)}
+            </select>
+          </label>}
+          <label className="text-sm">Title<input className={field} required={!customId} disabled={Boolean(customId)} maxLength={160} value={custom?.title ?? title} onChange={e => setTitle(e.target.value)} /></label>
           <label className="text-sm">Date<input className={field} type="date" required value={date} onChange={e => { setDate(e.target.value); setOccurrence(""); }} /></label>
           <label className="text-sm">Start time<input className={field} type="time" required value={time} onChange={e => { setTime(e.target.value); setOccurrence(""); }} /></label>
           <label className="text-sm">Duration (minutes)<input className={field} required type="number" min={1} max={1440} step={1} value={duration} onChange={e => setDuration(e.target.value)} /></label>

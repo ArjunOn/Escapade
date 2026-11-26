@@ -1,6 +1,8 @@
 "use client";
 
 import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
+import { useAuth } from "@/contexts/AuthContext";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store";
@@ -122,6 +124,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
 }
 
 export default function DiscoverPage() {
+  const { user } = useAuth();
   const { weeklySavingsGoal, expenses, userProfile, savedEventIds, toggleSavedEvent } = useAppStore();
   const { toast } = useToast();
 
@@ -306,6 +309,8 @@ export default function DiscoverPage() {
           </button>
         </div>
       )}
+
+      {user && <PrivateActivities key={user.id} />}
 
       {/* Add to Planner modal */}
       {plannerEvent && (

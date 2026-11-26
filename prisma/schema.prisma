@@ -157,6 +157,7 @@ model Activity {
 
   user        User     @relation(fields: [userId], references: [id])
   planned     PlannedActivity[]
+  plannerSlots PlannerSlot[]
 
   @@unique([userId, operationId])
   @@index([userId, id])
@@ -267,6 +268,8 @@ model PlannerSlot {
   startsAt    DateTime @db.Timestamptz(3)
   endsAt      DateTime @db.Timestamptz(3)
   timeZone    String
+  customActivityId String?
+  customActivity Activity? @relation(fields: [customActivityId], references: [id], onDelete: SetNull)
   cancelledAt DateTime? @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

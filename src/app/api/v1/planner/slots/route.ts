@@ -14,6 +14,7 @@ export async function POST(request: Request) {
     const actor = await resolveAppUser(db.user, user, true);
     if (!actor) return NextResponse.json({ code: "profile_unavailable" }, { status: 409 });
     const result = await createPlannerSlot(db, actor.id, input);
+    if (result.outcome === "activity_missing") return NextResponse.json({ code: "activity_not_found" }, { status: 404 });
     if (result.outcome === "overlap") return NextResponse.json({ code: "slot_overlaps" }, { status: 409 });
     if (result.outcome === "cancelled") return NextResponse.json({ code: "slot_cancelled" }, { status: 409 });
     if (result.outcome === "conflict") return NextResponse.json({ code: "slot_key_conflict" }, { status: 409 });

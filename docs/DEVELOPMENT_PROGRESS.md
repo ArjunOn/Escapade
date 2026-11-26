@@ -237,3 +237,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added authenticated creation and paginated search of private custom activities with exact USD minor units. Existing Activity rows are preserved. Only records created through the custom catalog contract appear in its list.
 - Isolated PostgreSQL verified owner isolation, case-insensitive search and category filtering, exact amounts, duplicate retry behavior, and successful migration replay and restore. All twenty-seven unit tests, scoped lint and type checking passed.
 - Next independent task: expose private custom activities on Discover and support scheduling them from the planner. Live authenticated HTTP and UI verification remains open.
+
+## Private catalog scheduling UI checkpoint
+
+- Signed-in Discover now lists, searches and creates private catalog activities. A Schedule shortcut opens the existing synced planner with the private activity selected. The synced planner also supports selecting a private activity directly.
+- The API verifies ownership, preserves the durable reference, and uses the catalog title. Isolated PostgreSQL verified foreign-activity rejection, title authority, replay, and migration and restore. Estimated catalog cost remains available in Discover and can be linked to a budget separately.
+- Next independent task: add synced completion and reflection so an approved or custom slot can be checked off and tracked. Live authenticated HTTP and browser verification remain open.
+- All twenty-seven unit tests, type checking, and the default production build passed. Scoped lint reported zero errors and two existing page warnings.

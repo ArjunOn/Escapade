@@ -9,16 +9,17 @@ function parseInstant(value: unknown) {
 
 export function parsePlannerSlot(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const { operationId, title, startsAt, endsAt, timeZone } = value as Record<string, unknown>;
+  const { operationId, title, startsAt, endsAt, timeZone, customActivityId } = value as Record<string, unknown>;
   if (typeof operationId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(operationId) ||
       typeof title !== "string" || !title.trim() || title.trim().length > 160 ||
       typeof timeZone !== "string" || !/^[A-Za-z][A-Za-z0-9_+/\-]{0,79}$/.test(timeZone)) return null;
+  if (customActivityId !== undefined && (typeof customActivityId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(customActivityId))) return null;
   const start = parseInstant(startsAt);
   const end = parseInstant(endsAt);
   if (!start || !end || start >= end) return null;
   try {
     const canonicalZone = new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
-    return { operationId, title: title.trim(), startsAt: start, endsAt: end, timeZone: canonicalZone };
+    return { operationId, title: title.trim(), startsAt: start, endsAt: end, timeZone: canonicalZone, customActivityId: typeof customActivityId === "string" ? customActivityId : null };
   } catch {
     return null;
   }
@@ -31,10 +32,18 @@ export async function createPlannerSlot(
 ) {
   try {
     return await db.$transaction(async tx => {
-      const { operationId, title, startsAt, endsAt, timeZone } = input;
+      const { operationId, startsAt, endsAt, timeZone, customActivityId } = input;
+      let title = input.title;
+      if (customActivityId) {
+        const activity = await tx.activity.findFirst({
+          where: { id: customActivityId, userId, operationId: { not: null } }, select: { title: true },
+        });
+        if (!activity) return { outcome: "activity_missing" } as const;
+        title = activity.title;
+      }
       const inserted = await tx.$executeRaw`
-        INSERT INTO "PlannerSlot" (id, "userId", "operationId", title, "startsAt", "endsAt", "timeZone")
-        VALUES (${randomUUID()}, ${userId}, ${operationId}, ${title}, ${startsAt}, ${endsAt}, ${timeZone})
+        INSERT INTO "PlannerSlot" (id, "userId", "operationId", title, "startsAt", "endsAt", "timeZone", "customActivityId")
+        VALUES (${randomUUID()}, ${userId}, ${operationId}, ${title}, ${startsAt}, ${endsAt}, ${timeZone}, ${customActivityId})
         ON CONFLICT ("userId", "operationId") DO NOTHING
       `;
       const slot = await tx.plannerSlot.findUniqueOrThrow({
@@ -42,7 +51,7 @@ export async function createPlannerSlot(
         omit: { userId: true },
       });
       if (slot.cancelledAt) return { outcome: "cancelled" } as const;
-      if (slot.title !== title || slot.startsAt.getTime() !== startsAt.getTime() ||
+      if (slot.customActivityId !== customActivityId || slot.title !== title || slot.startsAt.getTime() !== startsAt.getTime() ||
           slot.endsAt.getTime() !== endsAt.getTime() || slot.timeZone !== timeZone) {
         return { outcome: "conflict" } as const;
       }

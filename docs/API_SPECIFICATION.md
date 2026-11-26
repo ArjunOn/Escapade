@@ -54,3 +54,5 @@ POST /api/v1/planner/itineraries applies an explicitly approved draft to an owne
 GET /api/v1/planner/availability returns the verified user's weekly availability. PUT replaces it atomically with a named IANA timeZone and windows containing dayOfWeek (Sunday 0), startHour, and endHour. Hours are half-open, with 24 allowed for midnight. An empty list clears scheduling restrictions. Itinerary drafting and approval check that each event fits within an available window.
 
 GET /api/v1/activities lists private custom catalog entries for the verified account. It supports q for title and description, category, and after pagination. POST creates a private item with operationId, title, category, optional description, and a nonnegative USD costMinor decimal string. Identical retries return the same item. Changing the payload for the same operationId returns 409. Public event discovery never reads these private records.
+
+POST /api/v1/planner/slots optionally accepts customActivityId. The server verifies that the private catalog activity belongs to the slot owner and uses the stored title. The slot stores the durable reference. An unknown or foreign activity returns 404.
