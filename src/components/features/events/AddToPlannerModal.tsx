@@ -30,7 +30,7 @@ function guessCategoryFromEvent(event: CatalogEvent): Category {
 }
 
 export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
-  const { addActivity, addExpense } = useAppStore();
+  const { addActivity } = useAppStore();
   const { toast } = useToast();
 
   const eventDate = event.startDateTime
@@ -50,7 +50,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
   const [added, setAdded] = useState(false);
 
   const handleAdd = () => {
-    const costVal = parseFloat(cost) || 0;
+    const costVal = cost.trim() === "" ? 0 : Number(cost);
     const category = guessCategoryFromEvent(event);
 
     const problem = addActivity({
@@ -64,20 +64,11 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
       completed: false,
       location: event.locationName || event.city || undefined,
       originalEventId: event.id,
-    });
+    }, event.title);
 
     if (problem) {
       toast(problem, "error");
       return;
-    }
-
-    if (costVal > 0) {
-      addExpense({
-        amount: costVal,
-        category,
-        description: event.title,
-        date: new Date().toISOString(),
-      });
     }
 
     setAdded(true);

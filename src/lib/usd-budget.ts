@@ -34,3 +34,19 @@ export function summarizeUsdBudget(limit: number, expenses: readonly { amount: n
     remaining: Number(balance > zero ? balance : zero) / 100,
   };
 }
+
+export function summarizePlannerBudget(
+  limit: number,
+  expenses: readonly { id: string; amount: number }[],
+  activities: readonly { cost: number; expenseId?: string }[],
+) {
+  const recordedExpenses = new Set(expenses.map(({ id }) => id));
+  const outstanding = sumCents(activities.filter(({ expenseId }) =>
+    expenseId === undefined || !recordedExpenses.has(expenseId)).map(({ cost }) => cost));
+  const balance = legacyCents(limit) - sumCents(expenses.map(({ amount }) => amount)) - outstanding;
+  return {
+    outstanding: Number(outstanding) / 100,
+    remaining: Number(balance > zero ? balance : zero) / 100,
+    overBudget: balance < zero,
+  };
+}

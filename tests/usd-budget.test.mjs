@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sumUsd, summarizeUsdBudget } from '../src/lib/usd-budget.ts';
+import { sumUsd, summarizeUsdBudget, summarizePlannerBudget } from '../src/lib/usd-budget.ts';
 
 test('expense sums and remaining budget are calculated before converting back to dollars', () => {
   assert.equal(sumUsd([0.1, 0.2]), 0.3);
@@ -13,4 +13,16 @@ test('expense sums and remaining budget are calculated before converting back to
 test('legacy sub-cent values round per entry and signed historical amounts are retained', () => {
   assert.equal(sumUsd([1.005, 1.005, -0.005, 0.0000001]), 2.01);
   assert.equal(sumUsd([10000000.01, 0.02, -10000000]), 0.03);
+});
+
+test('planner balance counts recorded expenses and outstanding commitments once', () => {
+  const expenses = [{ id: 'paid', amount: 0.1 }];
+  const activities = [{ cost: 0.1, expenseId: 'paid' }, { cost: 0.2 }];
+  assert.deepEqual(summarizePlannerBudget(0.3, expenses, activities), {
+    outstanding: 0.2, remaining: 0, overBudget: false,
+  });
+  assert.deepEqual(summarizePlannerBudget(0.29, expenses, activities), {
+    outstanding: 0.2, remaining: 0, overBudget: true,
+  });
+  assert.equal(summarizePlannerBudget(0.8, [], activities).outstanding, 0.3);
 });

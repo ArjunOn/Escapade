@@ -93,19 +93,27 @@ export const useAppStore = create<AppState>()(
             },
 
             // Data Actions (These update both active state AND the account record)
-            addActivity: (activity: Activity) => {
+            addActivity: (activity: Activity, expenseDescription?: string) => {
                 const { currentUserEmail: email, activities } = get();
                 if (!email) return "Sign in to add an activity.";
                 const problem = validateActivitySlot(activity, activities);
                 if (problem) return problem;
+                if (!Number.isFinite(activity.cost) || activity.cost < 0) return "Enter a valid activity cost.";
+
+                const expense: Expense | undefined = expenseDescription !== undefined && activity.cost > 0
+                    ? { id: crypto.randomUUID(), amount: activity.cost, category: activity.category,
+                        description: expenseDescription, date: new Date().toISOString() }
+                    : undefined;
 
                 set((state) => {
-                    const nextActivities = [...state.activities, activity];
+                    const nextActivities = [...state.activities, expense ? { ...activity, expenseId: expense.id } : activity];
+                    const nextExpenses = expense ? [...state.expenses, expense] : state.expenses;
                     return {
                         activities: nextActivities,
+                        expenses: nextExpenses,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], activities: nextActivities }
+                            [email]: { ...state.accounts[email], activities: nextActivities, expenses: nextExpenses }
                         }
                     };
                 });
@@ -127,21 +135,14 @@ export const useAppStore = create<AppState>()(
                         ? state.initializedEventIds.filter(eid => eid !== activityToRemove.originalEventId)
                         : state.initializedEventIds;
 
-                    // Revert Budget
-                    const nextExpenses = activityToRemove.expenseId
-                        ? state.expenses.filter(exp => exp.id !== activityToRemove.expenseId)
-                        : state.expenses;
-
                     return {
                         activities: nextActivities,
-                        expenses: nextExpenses,
                         initializedEventIds: nextIds,
                         accounts: {
                             ...state.accounts,
                             [email]: {
                                 ...state.accounts[email],
                                 activities: nextActivities,
-                                expenses: nextExpenses,
                                 initializedEventIds: nextIds
                             }
                         }
@@ -287,7 +288,6 @@ export const useAppStore = create<AppState>()(
                 const email = get().currentUserEmail;
                 if (!email) return;
 
-                const expenseId = event.cost > 0 ? crypto.randomUUID() : undefined;
                 const activity: Activity = {
                     id: crypto.randomUUID(),
                     title: event.title,
@@ -298,32 +298,10 @@ export const useAppStore = create<AppState>()(
                     completed: false,
                     location: event.location,
                     matched: true,
-                    originalEventId: event.id,
-                    expenseId
+                    originalEventId: event.id
                 };
 
-                if (get().addActivity(activity)) return;
-
-                if (expenseId) {
-                    const expense: Expense = {
-                        id: expenseId,
-                        amount: event.cost,
-                        description: `Mission: ${event.title}`,
-                        category: event.category,
-                        date: new Date().toISOString()
-                    };
-
-                    set((state) => {
-                        const nextExpenses = [...state.expenses, expense];
-                        return {
-                            expenses: nextExpenses,
-                            accounts: {
-                                ...state.accounts,
-                                [email]: { ...state.accounts[email], expenses: nextExpenses }
-                            }
-                        };
-                    });
-                }
+                if (get().addActivity(activity, "Mission: " + event.title)) return;
 
                 set((state) => {
                     const nextIds = [...(state.initializedEventIds || []), event.id];

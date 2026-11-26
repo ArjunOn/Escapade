@@ -1,6 +1,6 @@
 "use client";
 
-import { sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
+import { summarizePlannerBudget } from "@/lib/usd-budget";
 import { useState, useMemo, useEffect } from "react";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
@@ -48,8 +48,10 @@ export default function PlannerPage() {
       return d >= weekStart && d <= addDays(weekStart, 6);
     }), [activities, weekStart]);
 
-  const totalCost = useMemo(() => sumUsd(activitiesInWeek.map(a => a.cost)), [activitiesInWeek]);
-  const budgetRemaining = summarizeUsdBudget(weeklySavingsGoal, expenses).remaining;
+  const { outstanding, remaining, overBudget } = useMemo(
+    () => summarizePlannerBudget(weeklySavingsGoal, expenses, activitiesInWeek),
+    [weeklySavingsGoal, expenses, activitiesInWeek],
+  );
 
   const submit = () => {
     if (!form.title) return;
@@ -105,14 +107,14 @@ export default function PlannerPage() {
           <p className="text-xs text-[var(--color-text-secondary)]">activities</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">${totalCost.toFixed(2)}</p>
-          <p className="text-xs text-[var(--color-text-secondary)]">planned spend</p>
+          <p className="text-lg font-medium text-[var(--color-text-primary)]">${outstanding.toFixed(2)}</p>
+          <p className="text-xs text-[var(--color-text-secondary)]">unpaid planned spend</p>
         </div>
         <div className="card p-3 text-center">
-          <p className={cn("text-lg font-medium", budgetRemaining < totalCost ? "text-[var(--color-error)]" : "text-[var(--color-success)]")}>
-            ${budgetRemaining.toFixed(2)}
+          <p className={cn("text-lg font-medium", overBudget ? "text-[var(--color-error)]" : "text-[var(--color-success)]")}>
+            ${remaining.toFixed(2)}
           </p>
-          <p className="text-xs text-[var(--color-text-secondary)]">budget left</p>
+          <p className="text-xs text-[var(--color-text-secondary)]">budget left after plans</p>
         </div>
       </div>
 

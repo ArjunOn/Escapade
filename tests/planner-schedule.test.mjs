@@ -35,3 +35,26 @@ test('rejected catalog activity leaves the planner and expense list untouched', 
     delete globalThis.localStorage;
   }
 });
+
+test('booking records a linked expense in one store update and removing the slot preserves the expense', async () => {
+  const { useAppStore } = await import('../src/lib/store.ts');
+  const store = useAppStore.getState();
+  store.setAuthUser('settlement@example.test');
+  const activity = { id: 'booking', title: 'Show', category: 'Events', cost: 12.34,
+    date: '2026-12-03', startTime: '12:00', completed: false };
+  let updates = 0;
+  const unsubscribe = useAppStore.subscribe(() => { updates += 1; });
+  try {
+    assert.equal(store.addActivity(activity, activity.title), null);
+    const { activities, expenses, accounts } = useAppStore.getState();
+    assert.equal(updates, 1);
+    assert.equal(expenses[0].amount, 12.34);
+    assert.equal(activities[0].expenseId, expenses[0].id);
+    assert.deepEqual(accounts['settlement@example.test'].expenses, expenses);
+    store.removeActivity(activity.id);
+    assert.equal(useAppStore.getState().activities.length, 0);
+    assert.deepEqual(useAppStore.getState().expenses, expenses);
+  } finally {
+    unsubscribe();
+  }
+});

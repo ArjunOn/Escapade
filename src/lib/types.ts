@@ -114,7 +114,7 @@ export interface AppState {
   logout: () => void;
   setAuthUser: (email: string, username?: string | null) => void;
 
-  addActivity: (activity: Activity) => string | null;
+  addActivity: (activity: Activity, expenseDescription?: string) => string | null;
   removeActivity: (id: string) => void;
   toggleActivity: (id: string) => void;
 

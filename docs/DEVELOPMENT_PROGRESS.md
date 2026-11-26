@@ -97,3 +97,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Budget totals and category subtotals show cents. Thirteen unit tests passed, including two new monetary cases. Type checking and repository lint passed with warnings.
 - M1.05 remains open for durable minor-unit records, currency-aware server contracts, and atomic settlement of commitments into expenses. Current browser numeric storage and imported event price representations are transitional.
 - Next independent task: prevent double counting when a scheduled catalog cost has already been recorded as an expense, then add durable budget and expense invariants.
+
+## Local planner settlement checkpoint
+
+- Catalog additions record the activity and related expense in one store update. The legacy event initialization path uses the same write. Invalid or overlapping activities do not create an expense. Removing a schedule item preserves the expense ledger entry.
+- Planner budget left subtracts recorded spending and unpaid commitments for the visible week using cents. A commitment is settled when its expense ID still points to a ledger entry. Older unlinked catalog expenses remain ambiguous and are left as recorded. No automatic title or amount matching was used.
+- Fifteen unit tests passed. The new cases verify one-update persistence, retained expenses on planner removal, and exact handling of settled, unpaid, and over-budget totals.
+- Remaining M1.05 work includes durable server-side settlement, consistent weekly expense boundaries and trusted legacy reconciliation. Continue with the persisted ledger and ownership-scoped invariants independently of the real Supabase HTTP fixture.
