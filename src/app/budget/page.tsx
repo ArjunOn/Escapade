@@ -1,5 +1,6 @@
 "use client";
 
+import { sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
@@ -25,21 +26,26 @@ export default function BudgetPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ amount: "", category: "Events" as Category, description: "", date: format(new Date(), "yyyy-MM-dd") });
 
-  const totalSpent = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
-  const remaining = Math.max((weeklySavingsGoal || 0) - totalSpent, 0);
+  const { totalSpent, remaining } = useMemo(
+    () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
   const pct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
 
   const byCategory = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const e of expenses) { map[e.category] = (map[e.category] || 0) + e.amount; }
-    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+    const groups = new Map<Category, number[]>();
+    for (const { category, amount } of expenses) {
+      const values = groups.get(category) ?? [];
+      values.push(amount);
+      groups.set(category, values);
+    }
+    return Array.from(groups, ([category, values]) => [category, sumUsd(values)] as const)
+      .sort((a, b) => b[1] - a[1]);
   }, [expenses]);
 
   const submit = () => {
     const amt = parseFloat(form.amount);
     if (!amt || amt <= 0) return;
     addExpense({ amount: amt, category: form.category, description: form.description, date: form.date });
-    toast(`$${amt.toFixed(0)} expense added`);
+    toast(`$${amt.toFixed(2)} expense added`);
     setShowAdd(false);
     setForm({ amount: "", category: "Events", description: "", date: format(new Date(), "yyyy-MM-dd") });
   };
@@ -72,12 +78,12 @@ export default function BudgetPage() {
         {/* Big numbers */}
         <div className="grid grid-cols-3 gap-4">
           <div className="text-center">
-            <p className="text-2xl font-medium text-[var(--color-text-primary)]">${totalSpent.toFixed(0)}</p>
+            <p className="text-2xl font-medium text-[var(--color-text-primary)]">${totalSpent.toFixed(2)}</p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
             <p className={cn("text-2xl font-medium", remaining === 0 ? "text-[var(--color-error)]" : "text-[var(--color-success)]")}>
-              ${remaining.toFixed(0)}
+              ${remaining.toFixed(2)}
             </p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">remaining</p>
           </div>
@@ -103,7 +109,7 @@ export default function BudgetPage() {
               <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: CAT_COLORS[cat] || "#9aa0a6" }} />
               <div className="flex-1">
                 <div className="flex justify-between text-xs font-medium text-[var(--color-text-primary)] mb-1">
-                  <span>{cat}</span><span>${amt.toFixed(0)}</span>
+                  <span>{cat}</span><span>${amt.toFixed(2)}</span>
                 </div>
                 <div className="h-1.5 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${(amt / totalSpent) * 100}%`, background: CAT_COLORS[cat] || "#9aa0a6" }} />
@@ -137,7 +143,7 @@ export default function BudgetPage() {
                   <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{exp.description || exp.category}</p>
                   <p className="text-xs text-[var(--color-text-secondary)]">{exp.category} · {exp.date}</p>
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-error)]">-${exp.amount.toFixed(0)}</span>
+                <span className="text-sm font-semibold text-[var(--color-error)]">-${exp.amount.toFixed(2)}</span>
                 <button onClick={() => { removeExpense(exp.id); toast("Expense removed", "info"); }} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-[var(--color-error)] hover:bg-red-50">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

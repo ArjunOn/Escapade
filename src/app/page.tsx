@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeUsdBudget } from "@/lib/usd-budget";
 import type { ScoredEvent } from "@/lib/recommendation-engine";
 import type { Activity } from "@/lib/types";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -221,11 +222,11 @@ export default function Dashboard() {
     if (!userProfile) return;
     try {
       const { fetchAndScoreRecommendations } = await import("@/services/recommendation-service");
-      const totalSpentNow = expenses.reduce((s, e) => s + e.amount, 0);
+      const { remaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
       const results = await fetchAndScoreRecommendations({
         userPreferences: userProfile.preferences || [],
         userVibes: userProfile.vibes || [],
-        weeklyBudgetRemaining: Math.max((weeklySavingsGoal || 0) - totalSpentNow, 0),
+        weeklyBudgetRemaining: remaining,
         userLat: userProfile?.lat ?? DEFAULT_LAT,
         userLng: userProfile?.lng ?? DEFAULT_LNG,
         availabilityWindows: availabilityWindows || [],
@@ -237,8 +238,8 @@ export default function Dashboard() {
   useEffect(() => { if (user) fetchNearby(); }, [user, fetchNearby]);
   useEffect(() => { if (user && userProfile?.onboardingCompleted) fetchRecommendations(); }, [user, userProfile, fetchRecommendations]);
 
-  const totalSpent = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
-  const budgetRemaining = Math.max((weeklySavingsGoal || 0) - totalSpent, 0);
+  const { totalSpent, remaining: budgetRemaining } = useMemo(
+    () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
   const budgetPct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
   const upcomingActivities = useMemo(() =>
     activities.filter(a => !a.completed).slice(0, 5), [activities]);

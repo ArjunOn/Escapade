@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeUsdBudget } from "@/lib/usd-budget";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store";
@@ -134,7 +135,7 @@ export default function DiscoverPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
 
-  const budgetRemaining = Math.max((weeklySavingsGoal || 0) - expenses.reduce((s,e) => s + e.amount, 0), 0);
+  const budgetRemaining = summarizeUsdBudget(weeklySavingsGoal, expenses).remaining;
 
   // Use location from profile, fall back to Detroit
   const lat = userProfile?.lat ?? 42.3314;

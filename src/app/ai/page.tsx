@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeUsdBudget } from "@/lib/usd-budget";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useRef } from "react";
 import { useAppStore } from "@/store";
@@ -105,8 +106,7 @@ export default function AIPage() {
   const [loading, setLoading] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
-  const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
-  const budgetRemaining = Math.max((weeklySavingsGoal || 0) - totalSpent, 0);
+  const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
 
   const send = async (text: string) => {
     if (!text.trim() || loading) return;

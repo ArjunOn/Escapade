@@ -1,5 +1,6 @@
 "use client";
 
+import { sumUsd } from "./usd-budget.ts";
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { validateActivitySlot } from './planner-schedule.ts';
@@ -341,7 +342,7 @@ export const useAppStore = create<AppState>()(
                 if (!email) return;
 
                 const state = get();
-                const totalSpent = state.expenses.reduce((s, e) => s + e.amount, 0);
+                const totalSpent = sumUsd(state.expenses.map(e => e.amount));
                 const mission = {
                     id: crypto.randomUUID(),
                     weekLabel: `Week of ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,

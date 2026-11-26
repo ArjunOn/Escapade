@@ -1,5 +1,6 @@
 "use client";
 
+import { sumUsd } from "@/lib/usd-budget";
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
@@ -284,7 +285,7 @@ export default function GoalsPage() {
       return { ...g, currentValue: Math.min(g.currentValue, g.targetValue) };
     }
     if (g.category === "budget" && g.unit === "dollars") {
-      const spent = expenses.reduce((s, e) => s + e.amount, 0);
+      const spent = sumUsd(expenses.map(e => e.amount));
       // For budget goals: remaining = target - spent (invert for display)
       return { ...g, currentValue: Math.min(spent, g.targetValue) };
     }

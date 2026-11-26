@@ -90,3 +90,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The current planner uses wall-clock date and minute fields. Intervals are half-open and can cross midnight. Missing legacy durations use 60 minutes. New activities expose duration, with a known catalog duration used as the initial value. Malformed historical slots remain readable and cannot supply a usable interval.
 - npm test passed all eleven cases, type checking passed, and scoped lint returned zero errors with one existing unused-import warning. Tests cover adjacency, cross-midnight overlap, invalid input and store side effects.
 - M1.04 remains open for timezone-aware persistence, DST validation, cross-session concurrency and HTTP verification. Continue with persisted scheduling constraints or exact expense calculations independently of the unresolved Supabase HTTP fixture.
+
+## Local USD arithmetic checkpoint
+
+- Budget summaries, planner totals, recommendations, dashboard, AI client context, insights, budget goals and weekend archives now aggregate legacy dollar amounts in integer cents before converting totals for display. Existing numeric records remain readable. Legacy values with fractions of a cent round per entry, with half cents away from zero.
+- Budget totals and category subtotals show cents. Thirteen unit tests passed, including two new monetary cases. Type checking and repository lint passed with warnings.
+- M1.05 remains open for durable minor-unit records, currency-aware server contracts, and atomic settlement of commitments into expenses. Current browser numeric storage and imported event price representations are transitional.
+- Next independent task: prevent double counting when a scheduled catalog cost has already been recorded as an expense, then add durable budget and expense invariants.

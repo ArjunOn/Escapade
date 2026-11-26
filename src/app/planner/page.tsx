@@ -1,5 +1,6 @@
 "use client";
 
+import { sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState, useMemo, useEffect } from "react";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
@@ -47,8 +48,8 @@ export default function PlannerPage() {
       return d >= weekStart && d <= addDays(weekStart, 6);
     }), [activities, weekStart]);
 
-  const totalCost = useMemo(() => activitiesInWeek.reduce((s, a) => s + a.cost, 0), [activitiesInWeek]);
-  const budgetRemaining = Math.max((weeklySavingsGoal || 0) - expenses.reduce((s, e) => s + e.amount, 0), 0);
+  const totalCost = useMemo(() => sumUsd(activitiesInWeek.map(a => a.cost)), [activitiesInWeek]);
+  const budgetRemaining = summarizeUsdBudget(weeklySavingsGoal, expenses).remaining;
 
   const submit = () => {
     if (!form.title) return;
@@ -104,12 +105,12 @@ export default function PlannerPage() {
           <p className="text-xs text-[var(--color-text-secondary)]">activities</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">${totalCost}</p>
+          <p className="text-lg font-medium text-[var(--color-text-primary)]">${totalCost.toFixed(2)}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">planned spend</p>
         </div>
         <div className="card p-3 text-center">
           <p className={cn("text-lg font-medium", budgetRemaining < totalCost ? "text-[var(--color-error)]" : "text-[var(--color-success)]")}>
-            ${budgetRemaining}
+            ${budgetRemaining.toFixed(2)}
           </p>
           <p className="text-xs text-[var(--color-text-secondary)]">budget left</p>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
 import { useAppStore } from "@/store";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
@@ -29,8 +30,8 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalInput, setGoalInput]   = useState(String(weeklySavingsGoal || 0));
 
-  const totalSpent = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
-  const remaining  = Math.max(weeklySavingsGoal - totalSpent, 0);
+  const { totalSpent, remaining } = useMemo(
+    () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
 
   const chartData = [
     { name: "Spent",     value: totalSpent, color: "#ea4335" },
@@ -83,11 +84,11 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
         </div>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div className="text-center">
-            <p className="text-2xl font-semibold text-[var(--color-error)]">${totalSpent.toFixed(0)}</p>
+            <p className="text-2xl font-semibold text-[var(--color-error)]">${totalSpent.toFixed(2)}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-semibold text-[var(--color-success)]">${remaining.toFixed(0)}</p>
+            <p className="text-2xl font-semibold text-[var(--color-success)]">${remaining.toFixed(2)}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">remaining</p>
           </div>
         </div>
@@ -97,7 +98,7 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
               <Pie data={chartData} innerRadius={40} outerRadius={60} paddingAngle={4} dataKey="value" stroke="none">
                 {chartData.map((e, i) => <Cell key={i} fill={e.color} />)}
               </Pie>
-              <Tooltip formatter={(v: number) => [`$${v.toFixed(0)}`, ""]} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+              <Tooltip formatter={(v: number) => [`$${v.toFixed(2)}`, ""]} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
             </PieChart>
           </ResponsiveContainer>
         )}
@@ -150,7 +151,7 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
                     </>
                   )}
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-error)]">-${exp.amount.toFixed(0)}</span>
+                <span className="text-sm font-semibold text-[var(--color-error)]">-${exp.amount.toFixed(2)}</span>
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   {editingId === exp.id ? (
                     <>

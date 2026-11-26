@@ -1,3 +1,4 @@
+import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { Activity, Expense, MissionHistory } from "@/lib/types";
 
 export type WeekendSummary = {
@@ -30,8 +31,7 @@ export function calculateWeekendSummary(params: {
   const completionRate =
     totalActivities === 0 ? 0 : Math.round((completedActivities / totalActivities) * 100);
 
-  const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const remainingBudget = Math.max(weeklySavingsGoal - totalSpent, 0);
+  const { totalSpent, remaining: remainingBudget } = summarizeUsdBudget(weeklySavingsGoal, expenses);
 
   const budgetAccuracy =
     weeklySavingsGoal === 0

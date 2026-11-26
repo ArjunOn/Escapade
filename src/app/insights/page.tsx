@@ -1,5 +1,6 @@
 "use client";
 
+import { sumUsd } from "@/lib/usd-budget";
 import { useMemo } from "react";
 import { useAppStore } from "@/store";
 import {
@@ -44,7 +45,7 @@ export default function InsightsPage() {
     return Math.round((activities.filter(a => a.completed).length / activities.length) * 100);
   }, [activities]);
 
-  const totalSpent = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
+  const totalSpent = useMemo(() => sumUsd(expenses.map(e => e.amount)), [expenses]);
 
   const gamification = useMemo(
     () => getLocalGamificationSummary({ activities, history }),

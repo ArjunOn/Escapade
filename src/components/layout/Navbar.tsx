@@ -1,5 +1,6 @@
 "use client";
 
+import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -38,8 +39,7 @@ export function Navbar() {
     ? userProfile.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
     : "?";
 
-  const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
-  const budgetRemaining = Math.max((weeklySavingsGoal || 0) - totalSpent, 0);
+  const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
   const budgetPct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
 
   return (

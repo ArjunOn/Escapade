@@ -1,0 +1,36 @@
+const hundred = BigInt(100);
+const zero = BigInt(0);
+
+// Existing records are dollar numbers. Interpret their decimal representation
+// and round old sub-cent amounts away from zero at the half-cent boundary.
+function legacyCents(dollars: number): bigint {
+  if (!Number.isFinite(dollars)) return zero;
+  const absolute = Math.abs(dollars);
+  if (absolute < 0.005) return zero;
+  if (Number.isInteger(absolute)) return BigInt(dollars) * hundred;
+
+  const [whole, fraction = ""] = String(absolute).split(".");
+  const padded = fraction.padEnd(3, "0");
+  const cents = BigInt(whole) * hundred + BigInt(padded.slice(0, 2)) +
+    (padded[2] >= "5" ? BigInt(1) : zero);
+  return dollars < 0 ? -cents : cents;
+}
+
+function sumCents(values: Iterable<number>): bigint {
+  let total = zero;
+  for (const value of values) total += legacyCents(value);
+  return total;
+}
+
+export function sumUsd(values: Iterable<number>): number {
+  return Number(sumCents(values)) / 100;
+}
+
+export function summarizeUsdBudget(limit: number, expenses: readonly { amount: number }[]) {
+  const spent = sumCents(expenses.map(({ amount }) => amount));
+  const balance = legacyCents(limit) - spent;
+  return {
+    totalSpent: Number(spent) / 100,
+    remaining: Number(balance > zero ? balance : zero) / 100,
+  };
+}
