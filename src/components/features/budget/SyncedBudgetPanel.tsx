@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { formatLedgerAmount, usdInputToMinor } from "@/lib/budget-display";
+
+type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
+type Summary = Period & { spentMinor: string; outstandingMinor: string; remainingMinor: string };
+type BudgetPage = { budgets: Period[]; nextCursor: string | null };
+
+const inputClass = "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm";
+
+async function loadPeriods(cursor?: string, signal?: AbortSignal): Promise<BudgetPage> {
+  const query = cursor ? "?after=" + encodeURIComponent(cursor) : "";
+  const response = await fetch("/api/v1/budgets" + query, { signal, cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load synced budgets.");
+  return response.json();
+}
+
+function periodLabel(period: Period) {
+  return period.currency + " · " + period.startsAt.slice(0, 10) + " to " + period.endsAt.slice(0, 10);
+}
+
+export function SyncedBudgetPanel() {
+  const [periods, setPeriods] = useState<Period[]>([]);
+  const [selected, setSelected] = useState("");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [listError, setListError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [summaryState, setSummaryState] = useState<{ id: string; value?: Summary }>({ id: "" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadPeriods(undefined, controller.signal).then(page => {
+      if (controller.signal.aborted) return;
+      setPeriods(page.budgets);
+      setSelected(page.budgets[0]?.id ?? "");
+      setCursor(page.nextCursor);
+    }).catch(() => {
+      if (!controller.signal.aborted) setListError("Could not load synced budgets. Reload to try again.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!selected) return;
+    const controller = new AbortController();
+    fetch("/api/v1/budgets/" + encodeURIComponent(selected) + "/summary", {
+      signal: controller.signal, cache: "no-store",
+    }).then(async response => {
+      if (!response.ok) throw new Error("Could not load the balance.");
+      const { budget }: { budget: Summary } = await response.json();
+      if (!controller.signal.aborted) setSummaryState({ id: selected, value: budget });
+    }).catch(() => {
+      if (!controller.signal.aborted) setSummaryState({ id: selected });
+    });
+    return () => controller.abort();
+  }, [selected]);
+
+  async function morePeriods() {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    setListError("");
+    try {
+      const page = await loadPeriods(cursor);
+      setPeriods(items => [...items, ...page.budgets.filter(row => !items.some(item => item.id === row.id))]);
+      setCursor(page.nextCursor);
+    } catch {
+      setListError("Could not load more budgets. Try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  async function createPeriod(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const start = String(values.get("start") ?? "");
+    const end = String(values.get("end") ?? "");
+    const limitMinor = usdInputToMinor(String(values.get("limit") ?? ""));
+    if (limitMinor === null || !start || !end || start >= end) {
+      setFormError("Enter a valid dollar limit and an end date after the start date.");
+      return;
+    }
+
+    setSaving(true);
+    setFormError("");
+    try {
+      const response = await fetch("/api/v1/budgets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currency: "USD", limitMinor, startsAt: start + "T00:00:00.000Z", endsAt: end + "T00:00:00.000Z",
+        }),
+      });
+      const data: { code?: string; budget?: Period } = await response.json();
+      if (!response.ok || !data.budget) {
+        setFormError(data.code === "budget_already_exists"
+          ? "A budget with different limits already exists for these dates."
+          : "Could not save the budget. Try again.");
+        return;
+      }
+
+      const budget = data.budget;
+      setPeriods(items => items.some(item => item.id === budget.id) ? items : [...items, budget]);
+      setSelected(budget.id);
+      form.reset();
+    } catch {
+      setFormError("Could not save the budget. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const summary = summaryState.id === selected ? summaryState.value : undefined;
+
+  return (
+    <section className="card space-y-4 p-5" aria-labelledby="synced-budget-heading">
+      <h2 id="synced-budget-heading" className="text-sm font-semibold">Synced budgets</h2>
+      <p className="text-sm text-[var(--color-text-secondary)]">Synced balances include expenses and commitments saved to the selected budget. Your browser budget appears below.</p>
+
+      {loading && <p role="status" className="text-sm">Loading synced budgets…</p>}
+      {listError && <p role="alert" className="text-sm text-[var(--color-error)]">{listError}</p>}
+      {!loading && !listError && periods.length === 0 && <p className="text-sm">No synced budgets yet.</p>}
+      {periods.length > 0 && (
+        <label className="block space-y-1 text-sm">
+          <span>Budget period</span>
+          <select value={selected} onChange={event => setSelected(event.target.value)} className={inputClass}>
+            {periods.map(period => <option key={period.id} value={period.id}>{periodLabel(period)}</option>)}
+          </select>
+        </label>
+      )}
+      {cursor && <button type="button" className="btn-secondary" disabled={loadingMore} onClick={morePeriods}>
+        {loadingMore ? "Loading…" : "Load more periods"}
+      </button>}
+
+      {selected && !summary && (summaryState.id === selected
+        ? <p role="alert" className="text-sm text-[var(--color-error)]">Could not load this budget balance.</p>
+        : <p role="status" className="text-sm">Loading balance…</p>)}
+      {summary && (
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          {[
+            ["Limit", summary.limitMinor], ["Spent", summary.spentMinor],
+            ["Committed", summary.outstandingMinor], ["Remaining", summary.remainingMinor],
+          ].map(([label, amount]) => <div key={label} className="min-w-0">
+            <dt className="text-[var(--color-text-secondary)]">{label}</dt>
+            <dd className="break-words font-semibold">{formatLedgerAmount(amount, summary.currency)}</dd>
+          </div>)}
+        </dl>
+      )}
+
+      <form onSubmit={createPeriod} className="space-y-3 border-t border-[var(--color-border)] pt-4">
+        <h3 className="text-sm font-semibold">Create a USD budget</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="space-y-1 text-sm"><span>First date (UTC)</span><input required name="start" type="date" className={inputClass} /></label>
+          <label className="space-y-1 text-sm"><span>End date (exclusive, UTC)</span><input required name="end" type="date" className={inputClass} /></label>
+          <label className="space-y-1 text-sm"><span>Limit (USD)</span><input required name="limit" inputMode="decimal" className={inputClass} /></label>
+        </div>
+        {formError && <p role="alert" className="text-sm text-[var(--color-error)]">{formError}</p>}
+        <button type="submit" disabled={saving || loading} className="btn-primary">
+          {saving ? "Saving…" : "Create budget"}
+        </button>
+      </form>
+    </section>
+  );
+}

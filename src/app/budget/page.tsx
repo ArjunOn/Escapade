@@ -2,6 +2,8 @@
 
 import { sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
+import { SyncedBudgetPanel } from "@/components/features/budget/SyncedBudgetPanel";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
 import { Plus, Trash2, DollarSign, TrendingDown, Edit2, Check, X } from "lucide-react";
@@ -21,6 +23,7 @@ import { useToast } from "@/components/ui/Toast";
 export default function BudgetPage() {
   const { expenses, weeklySavingsGoal, setWeeklySavingsGoal, addExpense, removeExpense } = useAppStore();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(weeklySavingsGoal || 0));
   const [showAdd, setShowAdd] = useState(false);
@@ -53,11 +56,12 @@ export default function BudgetPage() {
   return (
     <div className="space-y-5 max-w-3xl">
       <h1 className="page-header">Budget</h1>
+      {user && <SyncedBudgetPanel key={user.id} />}
 
       {/* Budget Overview Card */}
       <div className="card p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Weekly Budget</h2>
+          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Browser budget</h2>
           {editingGoal ? (
             <div className="flex items-center gap-2">
               <span className="text-sm text-[var(--color-text-secondary)]">$</span>

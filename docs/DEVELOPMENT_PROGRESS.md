@@ -123,3 +123,11 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added paginated owner-scoped budget discovery and authenticated commitment creation. Operation keys are scoped to a period. Identical concurrent requests return one commitment and conflicting amounts return 409.
 - The isolated PostgreSQL integration passed for cross-owner denial, pagination without duplicate rows, exact commitments, budget summaries, and concurrent replay. All fifteen unit tests, scoped lint, and type checking passed.
 - Next independent task: integrate server budget discovery, creation, and summaries into the budget UI. Follow with planner commitment and settlement interactions. Real Supabase HTTP verification, reconciliation, and durable planner activity binding remain open.
+
+## Budget UI checkpoint
+
+- Signed-in users can create USD budget periods, browse owned periods, and see exact spent, committed, and remaining balances on the Budget page. Period dates use UTC boundaries. Above-safe-integer values never pass through JavaScript Number in the synced form or formatter.
+- Existing browser entries remain usable under Browser budget. No automatic import or account association was added. Other currencies remain readable in exact minor units.
+- All seventeen unit tests passed, including exact input and display regressions. Type checking passed. Scoped lint reported zero errors and one preexisting unused import warning.
+- Next independent task: connect the planner to the selected synced budget for durable commitments and settlement. Live authenticated UI verification and trusted legacy reconciliation remain open.
+- The default production build also passed with synthetic loopback settings.
