@@ -268,3 +268,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - New synced planner slots queue in IndexedDB by verified subject and operation ID. Reconnection, planner mount, or Retry sync sends the same payload. Accepted writes leave the queue and refresh the schedule. Server conflicts stay visible; transient failures retain the pending request.
 - The server refuses a queued request when its original subject differs from the verified session. The two-session production HTTP fixture verified this guard and same-account replay, with migrations and restore passing. The local fetch regression verified pending and conflict classification, and all twenty-eight unit tests and scoped lint passed.
 - The queue currently covers creation while the planner is open or reopened. Fresh offline page loading, browser-level IndexedDB verification, conflict resolution, and broader offline mutations remain open. Continue the conflict recovery UI or browser verification.
+
+## Offline planner conflict recovery checkpoint
+
+- Recognized overlap, invalid-slot, and missing private activity rejections offer revision in the planner. The form restores the original local time, timezone, elapsed duration, and selected occurrence. Confirmed rejected entries can also be discarded locally.
+- Revision atomically replaces the rejected entry with a new operation for the same account. Uncertain transport or session failures keep their original operation identity. The queue avoids recreating a removed entry when another tab reports an older rejection.
+- Unit coverage verifies response handling and restoration of a repeated local time. Browser-level IndexedDB verification and app-shell loading while already offline remain open. Next independent task: verify the queue in an authenticated browser fixture and add a portable offline entry point.
+- All twenty-nine unit tests, type checking, and scoped lint passed.

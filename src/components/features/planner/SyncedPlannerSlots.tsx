@@ -6,8 +6,8 @@ import type { FormEvent } from "react";
 import { SlotReflection } from "./SlotReflection";
 import { LinkSlotBudget } from "./LinkSlotBudget";
 import { formatLedgerAmount } from "@/lib/budget-display";
-import { pendingPlannerSlots, removePlannerSlot, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
-import type { QueuedPlannerSlot } from "@/lib/planner-offline";
+import { markPlannerConflict, pendingPlannerSlots, plannerConflictFields, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
+import type { PlannerQueueEntry, QueuedPlannerSlot } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
 
 type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string; completedAt: string | null;
@@ -41,6 +41,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const syncing = useRef(false);
   const rerun = useRef(false);
   const syncController = useRef<AbortController | null>(null);
+  const [editing, setEditing] = useState<PlannerQueueEntry | null>(null);
   const [queue, setQueue] = useState<Awaited<ReturnType<typeof pendingPlannerSlots>>>([]);
 
   const syncQueue = useCallback(async (): Promise<void> => {
@@ -64,7 +65,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
             setVersion(value => value + 1);
           }
         } else {
-          await storePlannerSlot({ ...entry, conflict: "Could not sync. Review the activity details or schedule." });
+          await markPlannerConflict(entry, result);
         }
       }
       if (!controller.signal.aborted) setQueue(await pendingPlannerSlots(subject));
@@ -158,7 +159,15 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     const entry: QueuedPlannerSlot = { ...data, subject, operationId: crypto.randomUUID() };
     setBusy(true); setError(""); setNotice("");
     try {
-      await storePlannerSlot(entry);
+      if (editing) {
+        if (!await resolvePlannerConflict(editing, entry)) {
+          setError("This conflict has already changed. Refresh the schedule.");
+          return;
+        }
+        setEditing(null);
+      } else {
+        await storePlannerSlot(entry);
+      }
       setQueue(await pendingPlannerSlots(subject));
       setTitle("");
       setCustomId("");
@@ -166,6 +175,24 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       void syncQueue();
     } catch { setError("Could not queue this activity on this device."); }
     finally { setBusy(false); }
+  }
+
+  function review(entry: PlannerQueueEntry) {
+    try {
+      const fields = plannerConflictFields(entry);
+      setTitle(entry.title); setCustomId(entry.customActivityId ?? "");
+      setDate(fields.date); setTime(fields.time); setDuration(fields.duration);
+      setTimeZone(entry.timeZone); setOccurrence(entry.startsAt);
+      setEditing(entry); setError(""); setNotice("");
+    } catch { setError("This activity has invalid dates. Discard it and create a new one."); }
+  }
+
+  async function discard(entry: PlannerQueueEntry) {
+    try {
+      await resolvePlannerConflict(entry);
+      if (editing?.operationId === entry.operationId) setEditing(null);
+      setQueue(await pendingPlannerSlots(subject));
+    } catch { setError("Could not discard the rejected activity."); }
   }
 
   async function cancelSlot(id: string) {
@@ -221,13 +248,15 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       {cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}
       {queue.length > 0 && <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
         <h3 className="text-sm font-semibold">Pending synced activities</h3>
-        {queue.map(entry => <p className="text-sm" key={entry.operationId}>
-          {entry.title} · {entry.conflict ?? "Waiting to sync"}
-        </p>)}
+        {queue.map(entry => <div className="flex flex-wrap items-center gap-2 text-sm" key={entry.operationId}>
+          <span>{entry.title} · {entry.conflict ?? "Waiting to sync"}</span>
+          {entry.canRevise && <button type="button" disabled={busy} className="btn-secondary" onClick={() => review(entry)}>Revise</button>}
+          {entry.conflict && <button type="button" disabled={busy} className="btn-secondary" onClick={() => void discard(entry)}>Discard rejected request</button>}
+        </div>)}
         <button type="button" className="btn-secondary" onClick={() => void syncQueue()}>Retry sync</button>
       </div>}
       <form className="space-y-3 border-t border-[var(--color-border)] pt-4" onSubmit={createSlot}>
-        <h3 className="text-sm font-semibold">Add synced activity</h3>
+        <h3 className="text-sm font-semibold">{editing ? "Revise rejected activity" : "Add synced activity"}</h3>
         <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">
           {(customActivities.length > 0 || customId) && <label className="text-sm">Private activity
             <select className={field} value={customId} onChange={event => setCustomId(event.target.value)}>
@@ -253,7 +282,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
             </select>
           </label>}
         </fieldset>
-        <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save synced activity"}</button>
+        <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Queue revised activity" : "Save synced activity"}</button>
+        {editing && <button type="button" disabled={busy} className="btn-secondary ml-2" onClick={() => {
+          setEditing(null); setTitle(""); setCustomId(""); setOccurrence("");
+        }}>Stop revising</button>}
       </form>
     </section>
   );

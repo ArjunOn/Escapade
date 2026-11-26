@@ -8,7 +8,7 @@ export type QueuedPlannerSlot = {
   customActivityId?: string;
 };
 
-type Entry = QueuedPlannerSlot & { conflict?: string };
+export type PlannerQueueEntry = QueuedPlannerSlot & { conflict?: string; canRevise?: boolean };
 
 function openQueue(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -34,10 +34,10 @@ async function queueOperation<T>(mode: IDBTransactionMode, run: (store: IDBObjec
 }
 
 export function pendingPlannerSlots(subject: string) {
-  return queueOperation("readonly", store => store.index("subject").getAll(subject) as IDBRequest<Entry[]>);
+  return queueOperation("readonly", store => store.index("subject").getAll(subject) as IDBRequest<PlannerQueueEntry[]>);
 }
 
-export function storePlannerSlot(entry: Entry) {
+export function storePlannerSlot(entry: PlannerQueueEntry) {
   return queueOperation("readwrite", store => store.put(entry));
 }
 
@@ -52,6 +52,73 @@ export async function submitQueuedPlannerSlot(entry: QueuedPlannerSlot, signal?:
     body: JSON.stringify({ expectedSubject: subject, operationId, title, startsAt, endsAt, timeZone, customActivityId }),
   });
   if (response.ok) return "saved";
-  if (response.status === 409 || response.status === 400 || response.status === 404) return "conflict";
+  if (response.status === 409 || response.status === 400 || response.status === 404) {
+    const body: { code?: string } | null = await response.json().catch(() => null);
+    const code = body?.code;
+    const details = {
+      slot_overlaps: "This time overlaps a synced activity.",
+      invalid_slot: "The server rejected the activity details.",
+      activity_not_found: "The linked private activity is no longer available.",
+    } as const;
+    const reason = code === "slot_overlaps" || code === "invalid_slot" || code === "activity_not_found"
+      ? details[code] : null;
+    return { conflict: reason ?? "The server rejected this request. Check the synced schedule before discarding.",
+      canRevise: reason !== null };
+  }
   return "pending";
+}
+
+
+export async function resolvePlannerConflict(entry: PlannerQueueEntry, replacement?: QueuedPlannerSlot) {
+  if (replacement && (replacement.subject !== entry.subject || replacement.operationId === entry.operationId)) {
+    throw new Error("A replacement must be a new operation for the same account");
+  }
+  const db = await openQueue();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction("pending", "readwrite");
+      const store = tx.objectStore("pending");
+      const key = [entry.subject, entry.operationId];
+      const request = store.get(key);
+      let changed = false;
+      request.onsuccess = () => {
+        const current: PlannerQueueEntry | undefined = request.result;
+        if (!current?.conflict || (replacement && !current.canRevise)) return;
+        if (replacement) store.add(replacement);
+        store.delete(key);
+        changed = true;
+      };
+      tx.oncomplete = () => resolve(changed);
+      tx.onabort = () => reject(tx.error ?? new Error("Could not resolve planner conflict"));
+    });
+  } finally { db.close(); }
+}
+
+export async function markPlannerConflict(entry: QueuedPlannerSlot, result: { conflict: string; canRevise: boolean }) {
+  const db = await openQueue();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("pending", "readwrite");
+      const store = tx.objectStore("pending");
+      const request = store.get([entry.subject, entry.operationId]);
+      request.onsuccess = () => {
+        const current: PlannerQueueEntry | undefined = request.result;
+        if (current && !current.conflict) store.put({ ...current, ...result });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error("Could not record planner conflict"));
+    });
+  } finally { db.close(); }
+}
+
+export function plannerConflictFields(entry: QueuedPlannerSlot) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: entry.timeZone, calendar: "iso8601", numberingSystem: "latn",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(entry.startsAt)).map(part => [part.type, part.value]));
+  return {
+    date: parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day,
+    time: parts.hour + ":" + parts.minute,
+    duration: String((Date.parse(entry.endsAt) - Date.parse(entry.startsAt)) / 60_000),
+  };
 }
