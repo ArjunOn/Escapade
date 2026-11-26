@@ -58,3 +58,20 @@ test('booking records a linked expense in one store update and removing the slot
     unsubscribe();
   }
 });
+
+test('planner ledger links survive account switches without appearing in another account', async () => {
+  const { useAppStore } = await import('../src/lib/store.ts');
+  const store = useAppStore.getState();
+  store.setAuthUser('link-a@example.test');
+  const activity = { id: 'link-item', title: 'Show', category: 'Events', cost: 5,
+    date: '2026-12-03', startTime: '12:00', completed: false };
+  assert.equal(store.addActivity(activity), null);
+  const link = { periodId: 'period', amountMinor: '500', commitmentId: 'commitment',
+    settlementAt: '2026-12-03T00:00:00.000Z' };
+  store.linkActivityBudget(activity.id, link);
+  store.setAuthUser('link-b@example.test');
+  assert.deepEqual(useAppStore.getState().activities, []);
+  store.linkActivityBudget(activity.id, { ...link, settled: true });
+  store.setAuthUser('link-a@example.test');
+  assert.deepEqual(useAppStore.getState().activities[0].budgetLink, link);
+});

@@ -35,6 +35,14 @@ export interface Goal {
   createdAt: string;
 }
 
+export type ActivityBudgetLink = {
+  periodId: string;
+  amountMinor: string;
+  commitmentId?: string;
+  settlementAt?: string;
+  settled?: boolean;
+};
+
 export interface Activity {
   id: string;
   title: string;
@@ -50,6 +58,7 @@ export interface Activity {
   matched?: boolean; // New: Matched for You badge
   originalEventId?: string; // ID of the source discovery event
   expenseId?: string; // ID of the associated expense
+  budgetLink?: ActivityBudgetLink;
 }
 
 export interface Expense {
@@ -115,6 +124,7 @@ export interface AppState {
   setAuthUser: (email: string, username?: string | null) => void;
 
   addActivity: (activity: Activity, expenseDescription?: string) => string | null;
+  linkActivityBudget: (id: string, link: ActivityBudgetLink) => void;
   removeActivity: (id: string) => void;
   toggleActivity: (id: string) => void;
 

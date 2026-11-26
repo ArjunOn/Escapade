@@ -2,6 +2,8 @@
 
 import { summarizePlannerBudget } from "@/lib/usd-budget";
 import { useState, useMemo, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { PlannerBudgetPanel } from "@/components/features/planner/PlannerBudgetPanel";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +31,7 @@ import { useToast } from "@/components/ui/Toast";
 export default function PlannerPage() {
   const { activities, addActivity, removeActivity, toggleActivity, weeklySavingsGoal, expenses, completeMission, userProfile } = useAppStore();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
@@ -272,6 +275,8 @@ export default function PlannerPage() {
           </div>
         </div>
       )}
+
+      {user && <PlannerBudgetPanel key={user.id} />}
 
       {/* Add Activity Modal */}
       {showForm && (

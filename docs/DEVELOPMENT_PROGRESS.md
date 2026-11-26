@@ -131,3 +131,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - All seventeen unit tests passed, including exact input and display regressions. Type checking passed. Scoped lint reported zero errors and one preexisting unused import warning.
 - Next independent task: connect the planner to the selected synced budget for durable commitments and settlement. Live authenticated UI verification and trusted legacy reconciliation remain open.
 - The default production build also passed with synthetic loopback settings.
+
+## Planner ledger UI checkpoint
+
+- Signed-in users can select a browser activity and synced USD period, save the planned cost as a commitment, and record a paid expense with a UTC date. The browser retains the selected period, exact amount, commitment ID, and submitted settlement date so a retry can reuse the same request.
+- No automatic browser-budget migration or shared activity record was added. A server commitment survives browser activity removal. Ledger cancellation, recovery when a browser link is lost, and settlement of an actual amount different from the planned amount remain open.
+- All eighteen unit tests passed, including local account isolation for ledger links. Type checking passed. Scoped lint returned zero errors and one existing planner import warning. Real authenticated UI testing remains open.
+- Next independent task: add server-side listing and cancellation of an owned unsettled commitment, with tests for cancellation racing settlement and a UI recovery path.

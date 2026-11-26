@@ -120,6 +120,20 @@ export const useAppStore = create<AppState>()(
                 return null;
             },
 
+            linkActivityBudget: (id, budgetLink) => {
+                const email = get().currentUserEmail;
+                if (!email) return;
+                set((state) => {
+                    if (!state.activities.some(activity => activity.id === id)) return state;
+                    const activities = state.activities.map(activity =>
+                        activity.id === id ? { ...activity, budgetLink } : activity);
+                    return {
+                        activities,
+                        accounts: { ...state.accounts, [email]: { ...state.accounts[email], activities } },
+                    };
+                });
+            },
+
             removeActivity: (id: string) => {
                 const email = get().currentUserEmail;
                 if (!email) return;
