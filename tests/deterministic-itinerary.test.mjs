@@ -40,3 +40,9 @@ test('zero budget includes only verified zero-cost slots and keeps their real ti
   assert.equal(result.totalMinor, '0');
   assert.match(renderItinerary(selectItinerary([], 0, [], now)), /No catalog events/);
 });
+
+test('synced remaining balances are exact minor units and overdrawn periods allow only free events', () => {
+  const events = [event('One cent', '11:00', '12:00', 0.01), event('Free', '12:00', '13:00', 0)];
+  assert.equal(selectItinerary(events, '1', [], now).totalMinor, '1');
+  assert.deepEqual(selectItinerary(events, '-1', [], now).items.map(item => item.title), ['Free']);
+});

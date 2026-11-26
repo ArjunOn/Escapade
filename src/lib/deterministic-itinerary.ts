@@ -17,13 +17,14 @@ function interval(start: Date | string, end: Date | string) {
 
 export function selectItinerary(
   candidates: readonly Event[],
-  budget: number,
+  budget: number | string,
   occupied: readonly { startsAt: string; endsAt: string }[],
   now: Date,
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
   const items: { title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
-  const limit = BigInt(usdInputToMinor(String(budget)) ?? "0");
+  const limit = BigInt(typeof budget === "string"
+    ? (/^\d+$/.test(budget) ? budget : "0") : usdInputToMinor(String(budget)) ?? "0");
   let total = BigInt(0);
   for (const event of candidates) {
     if (items.length === 6) break;

@@ -4,7 +4,8 @@ import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
 import type { CatalogEvent } from "@/lib/types/catalog";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { Sparkles, Send, User, RefreshCw, Calendar, DollarSign } from "lucide-react";
@@ -97,6 +98,11 @@ const STARTER_PROMPTS = [
 ];
 
 export default function AIPage() {
+  const { user } = useAuth();
+  return <AIChat key={user?.id ?? "guest"} signedIn={Boolean(user)} />;
+}
+
+function AIChat({ signedIn }: { signedIn: boolean }) {
   const { userProfile, weeklySavingsGoal, expenses, activities } = useAppStore();
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([{
@@ -107,6 +113,30 @@ export default function AIPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+
+  const [budgets, setBudgets] = useState<{ id: string; currency: string; startsAt: string; endsAt: string }[]>([]);
+  const [budgetId, setBudgetId] = useState("");
+  const [budgetError, setBudgetError] = useState(false);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const controller = new AbortController();
+    async function load() {
+      const results: typeof budgets = [];
+      let cursor: string | null = null;
+      do {
+        const query: string = cursor ? "?after=" + encodeURIComponent(cursor) : "";
+        const response = await fetch("/api/v1/budgets" + query, { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Budget list unavailable");
+        const page: { budgets: typeof budgets; nextCursor: string | null } = await response.json();
+        results.push(...page.budgets.filter(row => row.currency === "USD"));
+        cursor = page.nextCursor;
+      } while (cursor && !controller.signal.aborted);
+      if (!controller.signal.aborted) setBudgets(results);
+    }
+    load().catch(() => { if (!controller.signal.aborted) setBudgetError(true); });
+    return () => controller.abort();
+  }, [signedIn]);
 
   const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
 
@@ -134,6 +164,7 @@ export default function AIPage() {
           weeklyBudget: weeklySavingsGoal,
           totalSpent,
           budgetRemaining,
+          budgetId: budgetId || null,
           lat: userLat,
           lng: userLng,
           nearbyEvents: (evData.events || []).slice(0, 40).map((e: CatalogEvent) => ({
@@ -254,6 +285,17 @@ export default function AIPage() {
       )}
 
       {/* Input */}
+      {signedIn && <label className="block text-sm">
+        Budget for itinerary drafts
+        <select className="ml-2 rounded border border-[var(--color-border)] px-2 py-1"
+          value={budgetId} disabled={loading} onChange={event => setBudgetId(event.target.value)}>
+          <option value="">Browser budget</option>
+          {budgets.map(budget => <option key={budget.id} value={budget.id}>
+            USD · {budget.startsAt.slice(0, 10)} to {budget.endsAt.slice(0, 10)} UTC
+          </option>)}
+        </select>
+        {budgetError && <span role="status" className="ml-2">Synced budgets unavailable.</span>}
+      </label>}
       <div className="flex gap-2 mt-auto pt-3 border-t border-[var(--color-border)]">
         <input
           value={input} onChange={e => setInput(e.target.value)}

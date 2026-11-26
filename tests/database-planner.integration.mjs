@@ -5,6 +5,8 @@ import { cancelPlannerSlot, createPlannerSlot, listPlannerSlots, parsePlannerRan
 
 import { cancelBudgetCommitment, createBudgetCommitment, listBudgetCommitments, parseCommitment } from '../src/lib/budget-commitment.ts';
 
+import { loadItineraryConstraints } from '../src/lib/itinerary-constraints.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -84,6 +86,15 @@ try {
   const linked = (await listPlannerSlots(db, 'test-a', range)).slots.find(row => row.id === slot.id);
   assert.deepEqual(linked.budget, { amountMinor: '1234', currency: 'USD', settled: false });
   assert.ok((await listPlannerSlots(db, 'test-b', range)).slots.every(row => row.budget === null));
+  const constraints = await loadItineraryConstraints(db, 'test-a', 'budget-a', range.from, range.to);
+  assert.equal(typeof constraints.budget.remainingMinor, 'string');
+  assert.equal(constraints.occupied.length, 52);
+  assert.ok(constraints.occupied.every(item => typeof item.startsAt === 'string'));
+  assert.equal(await loadItineraryConstraints(db, 'test-b', 'budget-a', range.from, range.to), null);
+  assert.equal(await loadItineraryConstraints(db, 'test-b', 'budget-b', range.from, range.to), null);
+  const ownOnly = await loadItineraryConstraints(db, 'test-b', null, range.from, range.to);
+  assert.equal(ownOnly.occupied.length, 1);
+  assert.equal(ownOnly.budget, null);
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

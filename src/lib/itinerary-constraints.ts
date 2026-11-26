@@ -1,0 +1,22 @@
+import type { PrismaClient } from "@prisma/client";
+import { getBudgetSummary } from "./budget-period.ts";
+
+export async function loadItineraryConstraints(
+  db: Pick<PrismaClient, "$transaction">,
+  userId: string,
+  budgetId: string | null,
+  from: Date,
+  to: Date,
+) {
+  return db.$transaction(async tx => {
+    const budget = budgetId ? await getBudgetSummary(tx, userId, budgetId) : null;
+    if (budgetId && (!budget || budget.currency !== "USD")) return null;
+    const slots = await tx.plannerSlot.findMany({
+      where: { userId, cancelledAt: null, startsAt: { lt: to }, endsAt: { gt: from } },
+      select: { startsAt: true, endsAt: true },
+    });
+    return { budget, occupied: slots.map(slot => ({
+      startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(),
+    })) };
+  }, { isolationLevel: "RepeatableRead" });
+}

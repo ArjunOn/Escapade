@@ -1,3 +1,6 @@
+import { resolveAppUser } from "@/lib/app-identity";
+import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
 import { generateAIResponse } from "@/services/ai-provider";
@@ -179,13 +182,12 @@ export async function POST(request: NextRequest) {
 
     const { intent, categoryHint } = detectIntent(message);
 
+    const now = new Date();
+    const twoWeeksOut = new Date(now.getTime() + 14 * 86_400_000);
+
     // Fetch events from DB (falls back to client-provided events)
     let allEvents: PlannerEvent[] = [];
     try {
-      const now = new Date();
-      const twoWeeksOut = new Date();
-      twoWeeksOut.setDate(now.getDate() + 14);
-
       const radius   = 30;
       const latDelta = radius / 69;
       const lngDelta = radius / (69 * Math.cos((lat * Math.PI) / 180));
@@ -213,11 +215,31 @@ export async function POST(request: NextRequest) {
     );
 
     if (intent === "planning") {
+      const budgetId = body.budgetId ?? null;
+      if (budgetId !== null && (typeof budgetId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(budgetId))) {
+        return NextResponse.json({ error: "Invalid budget" }, { status: 400 });
+      }
+      const supabase = await createServerSupabaseClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError && authError.name !== "AuthSessionMissingError") {
+        return NextResponse.json({ error: "Could not verify planner session" }, { status: 503 });
+      }
+      const actor = user ? await resolveAppUser(prisma.user, user) : null;
+      const constraints = actor ? await loadItineraryConstraints(prisma, actor.id, budgetId, now, twoWeeksOut) : null;
+      if (budgetId && !constraints?.budget) {
+        return NextResponse.json({ error: "Synced USD budget unavailable" }, { status: 404 });
+      }
       const occupied = Array.isArray(body.occupied)
         ? body.occupied.filter((slot: unknown) => slot && typeof slot === "object" &&
           "startsAt" in slot && typeof slot.startsAt === "string" && "endsAt" in slot && typeof slot.endsAt === "string")
         : [];
-      const itinerary = selectItinerary(relevantEvents, budgetRemaining, occupied, new Date());
+      const budget = constraints?.budget;
+      const from = Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime());
+      const to = Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime());
+      const eligible = relevantEvents.filter(event => new Date(event.startDateTime).getTime() >= from &&
+        event.endDateTime && new Date(event.endDateTime).getTime() <= to);
+      const itinerary = selectItinerary(eligible, budget?.remainingMinor ?? budgetRemaining,
+        [...occupied, ...(constraints?.occupied ?? [])], now);
       return NextResponse.json({
         success: true, plan: renderItinerary(itinerary), itinerary, intent,
         eventsUsed: itinerary.items.length, totalEvents: allEvents.length,
