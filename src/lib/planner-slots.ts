@@ -41,6 +41,7 @@ export async function createPlannerSlot(
         where: { userId_operationId: { userId, operationId } },
         omit: { userId: true },
       });
+      if (slot.cancelledAt) return { outcome: "cancelled" } as const;
       if (slot.title !== title || slot.startsAt.getTime() !== startsAt.getTime() ||
           slot.endsAt.getTime() !== endsAt.getTime() || slot.timeZone !== timeZone) {
         return { outcome: "conflict" } as const;
@@ -54,4 +55,46 @@ export async function createPlannerSlot(
     }
     throw error;
   }
+}
+
+export function parsePlannerRange(search: URLSearchParams) {
+  const from = parseInstant(search.get("from"));
+  const to = parseInstant(search.get("to"));
+  const after = search.get("after");
+  if (!from || !to || from >= to || to.getTime() - from.getTime() > 31 * 86_400_000 ||
+      (after !== null && !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(after))) return null;
+  return { from, to, after };
+}
+
+export async function listPlannerSlots(
+  db: Pick<PrismaClient, "plannerSlot">,
+  userId: string,
+  range: NonNullable<ReturnType<typeof parsePlannerRange>>,
+) {
+  const { from, to, after } = range;
+  const filter = { userId, startsAt: { lt: to }, endsAt: { gt: from } };
+  const anchor = after ? await db.plannerSlot.findFirst({
+    where: { ...filter, id: after }, select: { id: true, startsAt: true },
+  }) : null;
+  if (after && !anchor) return null;
+  const limit = 50;
+  const rows = await db.plannerSlot.findMany({
+    where: { ...filter, cancelledAt: null, ...(anchor && { OR: [
+      { startsAt: { gt: anchor.startsAt } },
+      { startsAt: anchor.startsAt, id: { gt: anchor.id } },
+    ] }) },
+    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+    omit: { userId: true },
+    take: limit + 1,
+  });
+  const slots = rows.slice(0, limit);
+  return { slots, nextCursor: rows.length > limit ? slots[limit - 1].id : null };
+}
+
+export async function cancelPlannerSlot(db: Pick<PrismaClient, "plannerSlot">, userId: string, id: string) {
+  const cancelled = await db.plannerSlot.updateMany({
+    where: { id, userId, cancelledAt: null }, data: { cancelledAt: new Date() },
+  });
+  if (cancelled.count) return true;
+  return Boolean(await db.plannerSlot.findFirst({ where: { id, userId }, select: { id: true } }));
 }

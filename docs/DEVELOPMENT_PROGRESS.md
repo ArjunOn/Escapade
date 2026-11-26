@@ -157,3 +157,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added an owner-scoped planner slot model, an authenticated create route, replay-safe operation IDs, UTC interval validation, and a display timezone. PostgreSQL enforces range validity and exclusion for an owner even when writes arrive concurrently or outside the application service.
 - Five migrations applied and replayed, Prisma schema parity and restore passed, and the isolated planner integration verified concurrent overlap rejection, adjacency, different-owner coexistence, retry identity and conflict on changed data. All eighteen unit tests, scoped lint, and type checking passed.
 - Next independent task: expose owned planner listing and cancellation, then integrate the planner UI with explicit timezone and DST handling. Existing browser activities and real authenticated HTTP verification remain open. Shared database migration requires btree_gist availability.
+
+## Planner listing and cancellation checkpoint
+
+- Added authenticated chronological listing for bounded planner ranges and idempotent cancellation for owned slots. Cancelled slots release time but keep the original operation key reserved.
+- Six migrations applied and replayed. Isolated integration verified foreign cancellation and cursor denial, repeat cancellation, time reuse, replay protection, and pagination. All eighteen unit tests, scoped lint, and type checking passed.
+- Next independent task: integrate durable slots into the planner UI with explicit timezone and DST handling. Trusted legacy reconciliation and live authenticated HTTP verification remain open.

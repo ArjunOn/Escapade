@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
-import { createPlannerSlot, parsePlannerSlot } from "@/lib/planner-slots";
+import { createPlannerSlot, listPlannerSlots, parsePlannerRange, parsePlannerSlot } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -15,8 +15,26 @@ export async function POST(request: Request) {
     if (!actor) return NextResponse.json({ code: "profile_unavailable" }, { status: 409 });
     const result = await createPlannerSlot(db, actor.id, input);
     if (result.outcome === "overlap") return NextResponse.json({ code: "slot_overlaps" }, { status: 409 });
+    if (result.outcome === "cancelled") return NextResponse.json({ code: "slot_cancelled" }, { status: 409 });
     if (result.outcome === "conflict") return NextResponse.json({ code: "slot_key_conflict" }, { status: 409 });
     return NextResponse.json({ slot: result.slot }, { status: result.created ? 201 : 200 });
+  } catch {
+    return NextResponse.json({ code: "planner_unavailable" }, { status: 500 });
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
+    const range = parsePlannerRange(request.nextUrl.searchParams);
+    if (!range) return NextResponse.json({ code: "invalid_range" }, { status: 400 });
+
+    const actor = await resolveAppUser(db.user, user);
+    const page = actor ? await listPlannerSlots(db, actor.id, range) : { slots: [], nextCursor: null };
+    if (!page) return NextResponse.json({ code: "invalid_cursor" }, { status: 400 });
+    return NextResponse.json(page);
   } catch {
     return NextResponse.json({ code: "planner_unavailable" }, { status: 500 });
   }

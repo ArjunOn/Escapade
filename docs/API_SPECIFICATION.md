@@ -40,3 +40,7 @@ DELETE /api/v1/budgets/{id}/commitments/{commitmentId} cancels an outstanding co
 ## Durable planner slots
 
 POST /api/v1/planner/slots accepts operationId, title, startsAt, endsAt, and timeZone. The timestamps are UTC instants with milliseconds. timeZone is a named IANA timezone used for display and interpretation. Adjacent half-open intervals are allowed, and overlapping slots for one owner return 409. Replaying an identical operation returns 200 and the same slot ID. A changed request using the same operationId returns 409.
+
+GET /api/v1/planner/slots lists up to 50 active slots that overlap the requested owner-scoped range. Supply from and to as UTC timestamps with milliseconds, with a maximum span of 31 days. Results sort by start time and ID. Send nextCursor as after for the next page.
+
+DELETE /api/v1/planner/slots/{id} cancels an owned slot and releases its time. Repeated cancellation returns 204. Missing and foreign slots return 404. A cancelled slot is retained for replay protection. POST with its original operationId returns 409.

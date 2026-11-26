@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
-import { createPlannerSlot, parsePlannerSlot } from '../src/lib/planner-slots.ts';
+import { cancelPlannerSlot, createPlannerSlot, listPlannerSlots, parsePlannerRange, parsePlannerSlot } from '../src/lib/planner-slots.ts';
 
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
@@ -32,7 +33,31 @@ try {
   })).outcome, 'saved');
   await assert.rejects(db.plannerSlot.create({ data: { ...first, operationId: 'direct', userId: 'test-a' } }));
   assert.equal(await db.plannerSlot.count({ where: { userId: 'test-a' } }), 2);
-  console.log('Verified planner exclusion, owner isolation, adjacency and replay.');
+  const range = parsePlannerRange(new URLSearchParams({
+    from: '2026-12-05T15:00:00.000Z', to: '2026-12-06T00:00:00.000Z',
+  }));
+  assert.ok(range);
+  assert.equal(parsePlannerRange(new URLSearchParams({ from: '2026-12-05', to: '2026-12-06' })), null);
+  assert.equal(await cancelPlannerSlot(db, 'test-b', winner.id), false);
+  assert.equal(await cancelPlannerSlot(db, 'test-a', winner.id), true);
+  assert.equal(await cancelPlannerSlot(db, 'test-a', winner.id), true);
+  assert.equal((await listPlannerSlots(db, 'test-a', range)).slots.length, 1);
+  assert.equal(await listPlannerSlots(db, 'test-b', { ...range, after: winner.id }), null);
+  assert.equal((await createPlannerSlot(db, 'test-a', { ...first, operationId: winner.operationId })).outcome, 'cancelled');
+  assert.equal((await createPlannerSlot(db, 'test-a', { ...first, operationId: 'replacement' })).outcome, 'saved');
+
+  await db.plannerSlot.createMany({ data: Array.from({ length: 50 }, (_, index) => ({
+    ...first, operationId: 'page-' + index, id: randomUUID(), userId: 'test-a',
+    startsAt: new Date(Date.UTC(2026, 11, 5, 18, index)),
+    endsAt: new Date(Date.UTC(2026, 11, 5, 18, index + 1)),
+  })) });
+  const page = await listPlannerSlots(db, 'test-a', range);
+  const tail = await listPlannerSlots(db, 'test-a', { ...range, after: page.nextCursor });
+  assert.equal(page.slots.length, 50);
+  assert.equal(tail.slots.length, 2);
+  assert.equal(tail.nextCursor, null);
+  assert.equal(new Set([...page.slots, ...tail.slots].map(slot => slot.id)).size, 52);
+  console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();
 }

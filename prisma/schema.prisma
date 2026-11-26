@@ -258,6 +258,7 @@ model PlannerSlot {
   startsAt    DateTime @db.Timestamptz(3)
   endsAt      DateTime @db.Timestamptz(3)
   timeZone    String
+  cancelledAt DateTime? @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
