@@ -7,6 +7,8 @@ import { cancelBudgetCommitment, createBudgetCommitment, listBudgetCommitments, 
 
 import { loadItineraryConstraints } from '../src/lib/itinerary-constraints.ts';
 
+import { applyItinerary, parseItineraryApproval } from '../src/lib/itinerary-approval.ts';
+
 const target = new URL(process.env.DATABASE_URL);
 if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || target.pathname !== '/escapade_m0') {
   throw new Error('Planner integration requires the disposable migration fixture');
@@ -95,6 +97,33 @@ try {
   const ownOnly = await loadItineraryConstraints(db, 'test-b', null, range.from, range.to);
   assert.equal(ownOnly.occupied.length, 1);
   assert.equal(ownOnly.budget, null);
+  const day = new Date('2026-12-05T00:00:00Z');
+  await db.budgetPeriod.create({ data: {
+    id: 'approval-budget', userId: 'test-a', currency: 'USD', limitMinor: BigInt(2500),
+    startsAt: day, endsAt: new Date('2026-12-06T00:00:00Z'),
+  } });
+  const events = [12, 13, 15].map((hour, index) => ({
+    id: 'approval-event-' + index, title: 'Approval event ' + index, sourceName: 'fixture',
+    sourceId: String(index), startDateTime: new Date(Date.UTC(2026, 11, 5, hour)),
+    endDateTime: new Date(Date.UTC(2026, 11, 5, hour + 1)), cost: 10, url: 'https://example.test',
+  }));
+  await db.externalEvent.createMany({ data: events });
+  const item = row => ({ eventId: row.id, title: row.title,
+    startsAt: row.startDateTime.toISOString(), endsAt: row.endDateTime.toISOString(), amountMinor: '1000' });
+  const request = (indexes, operationId = randomUUID()) => parseItineraryApproval({
+    budgetId: 'approval-budget', operationId, items: indexes.map(index => item(events[index])),
+  });
+  const conflicting = request([0, 2]);
+  assert.deepEqual(await applyItinerary(db, 'test-a', conflicting, day), { outcome: 'conflict' });
+  assert.equal(await db.budgetCommitment.count({ where: { periodId: 'approval-budget' } }), 0);
+  assert.equal(await db.plannerSlot.count({ where: { operationId: { contains: conflicting.operationId } } }), 0);
+
+  const approved = request([0, 1]);
+  assert.deepEqual(await applyItinerary(db, 'test-b', approved, day), { outcome: 'missing' });
+  const writes = await Promise.all([applyItinerary(db, 'test-a', approved, day), applyItinerary(db, 'test-a', approved, day)]);
+  assert.deepEqual(writes.map(row => row.created).sort(), [false, true]);
+  assert.equal(await db.budgetCommitment.count({ where: { periodId: 'approval-budget' } }), 2);
+  assert.deepEqual(await applyItinerary(db, 'test-a', request([2]), day), { outcome: 'stale' });
   console.log('Verified planner exclusion, owner isolation, adjacency, replay, cancellation and chronological pagination.');
 } finally {
   await db.$disconnect();

@@ -12,7 +12,47 @@ import { Sparkles, Send, User, RefreshCw, Calendar, DollarSign } from "lucide-re
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
-interface Message { role: "user" | "assistant"; content: string; timestamp: Date; }
+type DraftApproval = {
+  budgetId: string;
+  operationId: string;
+  items: { eventId: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[];
+};
+
+interface Message { role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; }
+
+function ApproveItinerary({ draft }: { draft: DraftApproval }) {
+  const [status, setStatus] = useState<"ready" | "saving" | "saved">("ready");
+  const [error, setError] = useState("");
+  async function approve() {
+    if (status !== "ready") return;
+    setStatus("saving");
+    setError("");
+    try {
+      const response = await fetch("/api/v1/planner/itineraries", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      if (!response.ok) {
+        setError(response.status === 409 ? "The schedule, price, or budget changed. Generate a new draft."
+          : "Could not save the draft. Try again.");
+        setStatus("ready");
+        return;
+      }
+      setStatus("saved");
+    } catch {
+      setError("Connection interrupted. Retry to confirm the same save.");
+      setStatus("ready");
+    }
+  }
+
+  return <div className="mt-3 space-y-1">
+    {status === "saved" ? <p role="status">Saved to your synced planner and budget.</p>
+      : <button type="button" className="btn-primary" disabled={status === "saving"} onClick={approve}>
+        {status === "saving" ? "Saving…" : "Approve and save itinerary"}
+      </button>}
+    {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
+  </div>;
+}
 
 // ── Inline markdown: **bold**, *italic*, `code` ──────────────────────────────
 function renderInline(text: string): React.ReactNode {
@@ -168,6 +208,7 @@ function AIChat({ signedIn }: { signedIn: boolean }) {
           lat: userLat,
           lng: userLng,
           nearbyEvents: (evData.events || []).slice(0, 40).map((e: CatalogEvent) => ({
+            id: e.id,
             title: e.title,
             startDateTime: e.startDateTime,
             cost: e.cost,
@@ -199,7 +240,10 @@ function AIChat({ signedIn }: { signedIn: boolean }) {
 
       if (res.ok) {
         const data = await res.json();
-        setMessages(m => [...m, { role: "assistant", content: data.plan || data.message || "Sorry, I couldn't generate a plan.", timestamp: new Date() }]);
+        const approval = signedIn && data.approvalBudgetId && data.itinerary?.items?.length
+          ? { budgetId: data.approvalBudgetId, operationId: crypto.randomUUID(), items: data.itinerary.items }
+          : undefined;
+        setMessages(m => [...m, { role: "assistant", content: data.plan || data.message || "Sorry, I couldn't generate a plan.", timestamp: new Date(), approval }]);
       } else {
         setMessages(m => [...m, { role: "assistant", content: "Hmm, something went wrong. Try again in a moment.", timestamp: new Date() }]);
       }
@@ -251,6 +295,7 @@ function AIChat({ signedIn }: { signedIn: boolean }) {
                 ? <MarkdownContent content={msg.content} />
                 : <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
               }
+              {msg.approval && <ApproveItinerary draft={msg.approval} />}
               <p className={cn("text-[10px] mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "text-white/60")}>
                 {format(msg.timestamp, "h:mm a")}
               </p>

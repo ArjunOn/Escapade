@@ -1,3 +1,4 @@
+import { lockOwnedBudget } from "./budget-lock.ts";
 import type { PrismaClient } from "@prisma/client";
 import { lockOwnedCommitment } from "./budget-commitment.ts";
 
@@ -21,6 +22,7 @@ export async function settleBudgetCommitment(
   input: NonNullable<ReturnType<typeof parseSettlement>>,
 ) {
   return db.$transaction(async (tx) => {
+    if (!await lockOwnedBudget(tx, userId, periodId)) return { outcome: "missing" } as const;
     const commitment = await lockOwnedCommitment(tx, userId, periodId, input.commitmentId);
     if (!commitment) return { outcome: "missing" } as const;
     if (commitment.cancelledAt) return { outcome: "cancelled" } as const;

@@ -1,3 +1,4 @@
+import { lockOwnedBudget } from "./budget-lock.ts";
 import { createHash } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 
@@ -19,10 +20,7 @@ export async function createBudgetCommitment(
   input: NonNullable<ReturnType<typeof parseCommitment>>,
 ) {
   return db.$transaction(async (tx) => {
-    const period = await tx.budgetPeriod.findFirst({
-      where: { id: periodId, userId },
-      select: { id: true, startsAt: true, endsAt: true },
-    });
+    const period = await lockOwnedBudget(tx, userId, periodId);
     if (!period) return { outcome: "missing" } as const;
 
     if (input.plannerSlotId) {
@@ -75,6 +73,7 @@ export async function cancelBudgetCommitment(
   commitmentId: string,
 ) {
   return db.$transaction(async tx => {
+    if (!await lockOwnedBudget(tx, userId, periodId)) return "missing";
     const row = await lockOwnedCommitment(tx, userId, periodId, commitmentId);
     if (!row) return "missing";
     if (row.cancelledAt) return "cancelled";

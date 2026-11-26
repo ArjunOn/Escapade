@@ -197,3 +197,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The budget summary and occupied slots load from one repeatable-read snapshot. Foreign and non-USD budgets are rejected. Overdrawn periods allow only free events.
 - All twenty-three unit tests, type checking, scoped lint and isolated PostgreSQL integration passed. The integration checked owner isolation, inactive-slot exclusion and the exact ledger value.
 - Next independent task: build explicit draft approval and transactional application with fresh budget and conflict checks. The draft is advisory until that path exists. Live Supabase HTTP verification remains open.
+
+## Itinerary approval checkpoint
+
+- Signed-in users with a synced USD budget can explicitly approve a catalog draft. The server rechecks ownership, event times and current prices, total available funds, and time conflicts. Slots and related commitments commit or roll back together. The budget lock also serializes balance-changing commitment and settlement writes.
+- Isolated PostgreSQL tests passed for a foreign budget, rollback on the second overlapping slot, concurrent identical approval, and rejection after budget depletion. All twenty-three unit tests, scoped lint, and type checking passed.
+- Live authenticated HTTP verification, durable user availability, offline replay and shared reconciliation remain open. Next independent task: persist availability and use it as a hard drafting and approval constraint.

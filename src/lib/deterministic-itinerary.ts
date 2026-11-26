@@ -1,6 +1,7 @@
 import { formatLedgerAmount, usdInputToMinor } from "./budget-display.ts";
 
 type Event = {
+  id?: string;
   title: string;
   startDateTime: Date | string;
   endDateTime?: Date | string | null;
@@ -22,7 +23,7 @@ export function selectItinerary(
   now: Date,
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
-  const items: { title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
+  const items: { eventId?: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
   const limit = BigInt(typeof budget === "string"
     ? (/^\d+$/.test(budget) ? budget : "0") : usdInputToMinor(String(budget)) ?? "0");
   let total = BigInt(0);
@@ -41,7 +42,7 @@ export function selectItinerary(
 
     total += amount;
     blocked.push(slot);
-    items.push({ title: event.title, startsAt: new Date(slot.from).toISOString(),
+    items.push({ eventId: event.id, title: event.title, startsAt: new Date(slot.from).toISOString(),
       endsAt: new Date(slot.to).toISOString(), amountMinor });
   }
   items.sort((a, b) => a.startsAt.localeCompare(b.startsAt));

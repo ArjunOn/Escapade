@@ -43,6 +43,7 @@ function detectIntent(message: string): { intent: Intent; categoryHint?: string 
 }
 
 interface PlannerEvent {
+  id?: string;
   title: string;
   startDateTime: Date | string;
   endDateTime?: Date | string | null;
@@ -242,6 +243,7 @@ export async function POST(request: NextRequest) {
         [...occupied, ...(constraints?.occupied ?? [])], now);
       return NextResponse.json({
         success: true, plan: renderItinerary(itinerary), itinerary, intent,
+        approvalBudgetId: actor && budget && itinerary.items.length && itinerary.items.every(item => item.eventId) ? budget.id : null,
         eventsUsed: itinerary.items.length, totalEvents: allEvents.length,
         provider: "deterministic", timestamp: new Date().toISOString(),
       });

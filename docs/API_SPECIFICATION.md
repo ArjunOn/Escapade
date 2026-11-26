@@ -48,3 +48,5 @@ DELETE /api/v1/planner/slots/{id} cancels an owned slot and releases its time. R
 Budget commitment creation accepts an optional plannerSlotId. The active slot must belong to the same owner and fit entirely inside the selected budget period. One active commitment can link to a slot across all periods. Cancelling the commitment releases the link for a new operation. Listing commitments includes plannerSlotId when available.
 
 Each listed planner slot has a budget field. It is null when there is no active linked commitment. Otherwise it contains exact planned amountMinor, currency, and a settled boolean derived from the owner's ledger.
+
+POST /api/v1/planner/itineraries applies an explicitly approved draft to an owned synced USD budget. Send budgetId, operationId (UUID), and up to six draft items with eventId, title, startsAt, endsAt, and amountMinor. The server reloads current catalog records and the exact budget, and PostgreSQL rechecks overlaps at insertion. The whole set of slots and commitments is saved together or rolled back. An identical retry returns 200 after the first 201. Changed catalog details, insufficient budget, or conflicts return 409.
