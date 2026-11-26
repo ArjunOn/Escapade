@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
-import { AuthUser, AuthState } from '@/lib/types/auth'
+import type { AuthUser, AuthState } from '@/lib/types/auth'
 import { authService } from '@/lib/auth-service'
 import { useAppStore } from '@/lib/store'
 
@@ -12,6 +12,13 @@ interface AuthContextType extends AuthState {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+function getDisplayName(user: AuthUser): string | undefined {
+  const username: unknown = user.user_metadata?.username
+  if (typeof username === 'string' && username.trim()) return username
+  const fullName: unknown = user.user_metadata?.full_name
+  return typeof fullName === 'string' ? fullName : undefined
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const setAuthUser = useAppStore((state) => state.setAuthUser)
@@ -30,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.email, (user.user_metadata as any)?.username || (user.user_metadata as any)?.full_name)
+        setAuthUser(user.email, getDisplayName(user))
       } else {
         clearStore()
       }
@@ -47,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_UP' && !user) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.email, (user.user_metadata as any)?.username || (user.user_metadata as any)?.full_name)
+        setAuthUser(user.email, getDisplayName(user))
       } else {
         clearStore()
       }
@@ -72,8 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // No session (email confirmation required) — leave state unchanged; show verify-email UI
       return { hasSession: result.hasSession }
-    } catch (error: any) {
-      setState(s => ({ ...s, error: error.message }))
+    } catch (error) {
+      setState(s => ({ ...s, error: error instanceof Error ? error.message : "Authentication failed" }))
       throw error
     }
   }
@@ -84,8 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const user = await authService.signIn({ email, password })
       setState(s => ({ ...s, user, error: null }))
-    } catch (error: any) {
-      setState(s => ({ ...s, error: error.message }))
+    } catch (error) {
+      setState(s => ({ ...s, error: error instanceof Error ? error.message : "Authentication failed" }))
       throw error
     }
   }

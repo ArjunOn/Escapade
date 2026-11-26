@@ -15,8 +15,8 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:seed": "prisma db seed",
-    "ingest": "curl -X POST http://localhost:3000/api/events/ingest -H 'Content-Type: application/json' -d '{\"lat\":42.3314,\"lng\":-83.0458,\"city\":\"Detroit\",\"radiusMiles\":30,\"daysAhead\":14}'",
-    "health": "curl http://localhost:3000/api/health"
+    "health": "curl http://localhost:3000/api/health",
+    "test": "node --experimental-strip-types --test"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",

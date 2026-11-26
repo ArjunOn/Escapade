@@ -23,7 +23,7 @@ export class AuthService {
       })
       data = res.data
       error = res.error
-    } catch (fetchErr: any) {
+    } catch {
       // Network-level failure (503, offline, etc.) — SDK throws instead of returning {error}
       throw new AuthError(
         'Unable to reach the server. Please check your connection and try again.',
@@ -83,7 +83,7 @@ export class AuthService {
       const res = await this.supabase.auth.signInWithPassword({ email, password })
       data = res.data
       error = res.error
-    } catch (fetchErr: any) {
+    } catch {
       throw new AuthError(
         'Unable to reach the server. Please check your connection and try again.',
         'network_error',

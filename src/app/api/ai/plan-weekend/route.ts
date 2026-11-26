@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
 
     const eventsBlock = relevantEvents.length > 0
       ? `\n\nEvents retrieved (${relevantEvents.length} most relevant of ${allEvents.length} nearby):\n${relevantEvents.map(formatEvent).join("\n")}`
-      : `\n\nNo nearby events in DB. Advise the user: Discover -> Sync Events to load real local events, then offer general ideas.`;
+      : `\n\nNo nearby events in DB. Tell the user the catalog has no nearby events, then offer general ideas.`;
 
     const currentPlanned = (body.currentActivities || [])
       .map((a: any) => `- ${a.title} (${a.date}, $${a.cost})`)

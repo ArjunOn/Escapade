@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { AppState, UserData, UserProfile, Activity, Expense, JournalEntry, AvailabilityWindow } from './types';
+import type { AppState, UserData, UserProfile, Activity, Expense, JournalEntry, AvailabilityWindow } from './types';
 
 export const useAppStore = create<AppState>()(
     persist(
@@ -22,52 +22,7 @@ export const useAppStore = create<AppState>()(
             availabilityWindows: [],
             savedEventIds: [],
 
-            // Authentication Actions
-            signup: (profile: UserProfile) => {
-                const accounts = { ...get().accounts };
-                if (accounts[profile.email]) return; // Account exists
-
-                const newUserContent: UserData = {
-                    activities: [],
-                    expenses: [],
-                    journalEntries: [],
-                    weeklySavingsGoal: 0,
-                    userProfile: profile,
-                    history: [],
-                    initializedEventIds: [],
-                    availabilityWindows: [],
-                    savedEventIds: [],
-                };
-
-                set((state) => ({
-                    accounts: { ...state.accounts, [profile.email]: newUserContent },
-                    currentUserEmail: profile.email,
-                    ...newUserContent // Set active state to new user
-                }));
-            },
-
-            login: (email: string, password: string) => {
-                const accounts = get().accounts;
-                const user = accounts[email];
-
-                if (user && user.userProfile.password === password) {
-                    set({
-                        currentUserEmail: email,
-                        activities: user.activities || [],
-                        expenses: user.expenses || [],
-                        journalEntries: user.journalEntries || [],
-                        weeklySavingsGoal: user.weeklySavingsGoal || 0,
-                        userProfile: user.userProfile,
-                        history: user.history || [],
-                        initializedEventIds: user.initializedEventIds || [],
-                        availabilityWindows: user.availabilityWindows || [],
-                        savedEventIds: user.savedEventIds || [],
-                    });
-                    return true;
-                }
-                return false;
-            },
-
+            // Session actions
             logout: () => {
                 set({
                     currentUserEmail: null,
@@ -94,7 +49,6 @@ export const useAppStore = create<AppState>()(
                     const newProfile: UserProfile = {
                         name: safeName,
                         email,
-                        password: undefined,
                         preferences: [],
                         vibes: [],
                         budgetTier: 'moderate',
@@ -509,6 +463,23 @@ export const useAppStore = create<AppState>()(
         {
             name: 'escapade-v2-auth-storage',
             storage: createJSONStorage(() => localStorage),
+            version: 1,
+            partialize: (state) => ({ accounts: state.accounts }),
+            migrate: (persisted) => {
+                const legacy = persisted as Partial<Pick<AppState, 'accounts'>> | undefined;
+                const accounts = Object.fromEntries(
+                    Object.entries(legacy?.accounts ?? {}).map(([email, data]) => {
+                        const userProfile: UserProfile & { password?: unknown } = { ...data.userProfile };
+                        delete userProfile.password;
+                        return [email, { ...data, userProfile }];
+                    })
+                );
+                return { accounts };
+            },
+            merge: (persisted, current) => ({
+                ...current,
+                accounts: (persisted as Partial<Pick<AppState, 'accounts'>> | undefined)?.accounts ?? {},
+            }),
         }
     )
 );

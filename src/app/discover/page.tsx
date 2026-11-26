@@ -131,8 +131,6 @@ export default function DiscoverPage() {
   const [maxCost, setMaxCost] = useState<number | "">("");
   const [sortBy, setSortBy] = useState("date");
   const [showFilters, setShowFilters] = useState(false);
-  const [ingesting, setIngesting] = useState(false);
-  const [ingestStatus, setIngestStatus] = useState<string | null>(null);
   const [plannerEvent, setPlannerEvent] = useState<any | null>(null);
 
   const budgetRemaining = Math.max((weeklySavingsGoal || 0) - expenses.reduce((s,e) => s + e.amount, 0), 0);
@@ -156,31 +154,6 @@ export default function DiscoverPage() {
   }, [freeOnly, maxCost, category, lat, lng]);
 
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
-
-  const triggerIngest = async () => {
-    setIngesting(true);
-    setIngestStatus("Connecting to Eventbrite & Ticketmaster…");
-    try {
-      const res = await fetch("/api/events/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lat, lng, city: userProfile?.location || "Detroit", radiusMiles: 30, daysAhead: 14 }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const total = data.total || 0;
-        setIngestStatus(null);
-        toast(`Synced ${total} events near ${cityLabel}`, "success");
-        await fetchEvents();
-      } else {
-        setIngestStatus(null);
-        toast("Sync failed — check API keys in .env.local", "error");
-      }
-    } catch (_) {
-      setIngestStatus(null);
-      toast("Could not reach event APIs", "error");
-    } finally { setIngesting(false); }
-  };
 
   const filtered = events
     .filter(e => {
@@ -209,21 +182,13 @@ export default function DiscoverPage() {
             {cityLabel} · Next 14 days
           </p>
         </div>
-        <button onClick={triggerIngest} disabled={ingesting}
+        <button onClick={fetchEvents} disabled={loading}
           className="hidden md:flex items-center gap-2 btn-primary text-sm rounded-full px-4 py-2 disabled:opacity-60">
-          {ingesting
-            ? <><Loader2 className="w-4 h-4 animate-spin" /> Syncing…</>
-            : <><RefreshCw className="w-4 h-4" /> Sync Events</>}
+          {loading
+            ? <><Loader2 className="w-4 h-4 animate-spin" /> Refreshing…</>
+            : <><RefreshCw className="w-4 h-4" /> Refresh events</>}
         </button>
       </div>
-
-      {/* Ingest progress */}
-      {ingestStatus && (
-        <div className="card p-3 flex items-center gap-3 border-[var(--color-primary)] bg-[var(--color-primary-light)]">
-          <Loader2 className="w-4 h-4 text-[var(--color-primary)] animate-spin flex-shrink-0" />
-          <span className="text-sm text-[var(--color-primary)]">{ingestStatus}</span>
-        </div>
-      )}
 
       {/* Search + Filters */}
       <div className="card p-3 space-y-3">
@@ -292,17 +257,17 @@ export default function DiscoverPage() {
         )}
       </div>
 
-      {/* Count + mobile sync */}
+      {/* Count + mobile refresh */}
       <div className="flex items-center justify-between">
         <span className="text-sm text-[var(--color-text-secondary)]">
           {loading ? "Loading…" : `${filtered.length} event${filtered.length !== 1 ? "s" : ""} found`}
         </span>
-        <button onClick={triggerIngest} disabled={ingesting}
+        <button onClick={fetchEvents} disabled={loading}
           className="md:hidden flex items-center gap-1 text-xs text-[var(--color-primary)] font-medium">
-          {ingesting
+          {loading
             ? <Loader2 className="w-3 h-3 animate-spin" />
             : <RefreshCw className="w-3 h-3" />}
-          Sync
+          Refresh
         </button>
       </div>
 
@@ -331,11 +296,11 @@ export default function DiscoverPage() {
           <Compass className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
           <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">No events yet</h3>
           <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-            Click "Sync Events" to pull real events from Eventbrite and Ticketmaster.
+            No catalog events match these filters.
           </p>
-          <button onClick={triggerIngest} disabled={ingesting}
+          <button onClick={fetchEvents} disabled={loading}
             className="btn-primary rounded-full px-5 py-2 text-sm flex items-center gap-2 mx-auto">
-            {ingesting ? <><Loader2 className="w-4 h-4 animate-spin" /> Syncing…</> : "Sync Now"}
+            {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Refreshing…</> : "Refresh events"}
           </button>
         </div>
       )}

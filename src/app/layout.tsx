@@ -1,16 +1,9 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { ShellWrapper } from "@/components/layout/ShellWrapper";
 import { RouteGuard } from "@/components/layout/RouteGuard";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/components/ui/Toast";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Escapade · Your Weekend Companion",
@@ -33,7 +26,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body suppressHydrationWarning className={`${inter.variable} antialiased`}>
+      <body suppressHydrationWarning className="antialiased">
         <AuthProvider>
           <ToastProvider>
             <RouteGuard>

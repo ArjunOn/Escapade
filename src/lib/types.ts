@@ -11,7 +11,6 @@ export interface AvailabilityWindow {
 export interface UserProfile {
   name: string;
   email: string;
-  password?: string; // Stored locally for simulation
   preferences: string[];
   vibes: string[];
   budgetTier: 'frugal' | 'moderate' | 'luxury';
@@ -111,8 +110,6 @@ export interface AppState {
   availabilityWindows: AvailabilityWindow[];
 
   // Actions
-  signup: (profile: UserProfile) => void;
-  login: (email: string, password: string) => boolean;
   logout: () => void;
   setAuthUser: (email: string, username?: string | null) => void;
 
