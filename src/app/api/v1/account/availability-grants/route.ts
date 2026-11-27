@@ -2,19 +2,13 @@ import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
 import {
-  configuredAvailabilityConsumers, createPsAiaAvailabilityGrant, listPsAiaAvailabilityAccess,
-  listPsAiaAvailabilityGrants, revokePsAiaAvailabilityGrant,
+  availabilityGrantId, configuredAvailabilityConsumers, createPsAiaAvailabilityGrant, listPsAiaAvailabilityAccess,
+  listPsAiaAvailabilityGrants, parseAvailabilityUtc, revokePsAiaAvailabilityGrant,
 } from "@/lib/ps-aia-availability";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
-const grantId = /^[a-zA-Z0-9_-]{1,120}$/;
 const respond = (body: object, status = 200) => NextResponse.json(body, { status, headers });
-function parseUtc(value: unknown) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
-  const date = new Date(value);
-  return Number.isFinite(+date) && date.toISOString() === value ? date : null;
-}
 
 async function handle(request: Request) {
   try {
@@ -29,9 +23,9 @@ async function handle(request: Request) {
     if (request.method === "POST") {
       if (query.size) return respond({ code: "invalid_grant_query" }, 400);
       const input = await request.json().catch(() => null);
-      const from = parseUtc(input?.from);
-      const to = parseUtc(input?.to);
-      const expiresAt = parseUtc(input?.expiresAt);
+      const from = parseAvailabilityUtc(input?.from);
+      const to = parseAvailabilityUtc(input?.to);
+      const expiresAt = parseAvailabilityUtc(input?.expiresAt);
       if (input?.confirmed !== true || !from || !to || !expiresAt) return respond({ code: "invalid_consent" }, 400);
       if (!consumers.includes(input.consumerId)) return respond({ code: "consumer_unavailable" }, 403);
       const grant = await createPsAiaAvailabilityGrant(db, owner.id, input.consumerId, { from, to }, expiresAt);
@@ -40,7 +34,7 @@ async function handle(request: Request) {
     if (request.method === "GET" && query.size === 1 && query.get("options") === "1") return respond({ consumers });
     const id = query.get("id");
     const after = query.get("after");
-    if ((id !== null && !grantId.test(id)) || (after !== null && !grantId.test(after)) ||
+    if ((id !== null && !availabilityGrantId.test(id)) || (after !== null && !availabilityGrantId.test(after)) ||
         (id !== null && after !== null) || query.getAll("id").length > 1 || query.getAll("after").length > 1) {
       return respond({ code: "invalid_grant_query" }, 400);
     }

@@ -10,6 +10,14 @@ export function configuredAvailabilityConsumers(value: string | undefined) {
   return names.every(name => consumerIdentifier.test(name)) ? [...new Set(names)] : [];
 }
 
+export const availabilityGrantId = /^[a-zA-Z0-9_-]{1,120}$/;
+
+export function parseAvailabilityUtc(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
+  const date = new Date(value);
+  return Number.isFinite(+date) && date.toISOString() === value ? date : null;
+}
+
 type Window = { from: Date; to: Date };
 function boundedWindow(from: Date, to: Date) {
   return +from < +to && +to - +from <= maxWindowMs;
@@ -129,6 +137,16 @@ export async function listPsAiaAvailabilityAccess(
     } },
   });
   return grant ? { consumerId: grant.consumerId, accessedAt: grant.accesses.map(access => access.accessedAt.toISOString()) } : null;
+}
+
+export async function readConsumerPsAiaAvailability(
+  db: Pick<PrismaClient, "$transaction" | "psAiaAvailabilityGrant">, consumerId: string, grantId: string, range: Window,
+) {
+  const grant = await db.psAiaAvailabilityGrant.findFirst({
+    where: { id: grantId, consumerId, revokedAt: null, user: { authUserId: { not: null } } },
+    select: { userId: true },
+  });
+  return grant ? readGrantedPsAiaAvailability(db, { applicationUserId: grant.userId, consumerId }, grantId, range) : null;
 }
 
 export async function listPsAiaAvailabilityGrants(

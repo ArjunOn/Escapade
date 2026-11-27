@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createHash, randomBytes } from 'node:crypto';
 import { verifyOfflineBrowser } from './offline-browser.integration.mjs';
 import { createServerClient } from '@supabase/ssr';
 import { PrismaClient } from '@prisma/client';
@@ -54,9 +55,17 @@ await once(auth, 'listening');
 
 const authUrl = 'http://127.0.0.1:' + auth.address().port;
 const key = 'fixture-anon-key';
+const consumerToken = randomBytes(32).toString('base64url');
+const foreignConsumerToken = randomBytes(32).toString('base64url');
+const consumerHashes = JSON.stringify({
+  'fixture-consumer': createHash('sha256').update(consumerToken).digest('hex'),
+  'foreign-consumer': createHash('sha256').update(foreignConsumerToken).digest('hex'),
+});
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   CRON_SECRET: 'synthetic-ingestion-token',
-  ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer',
+  ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
+  ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
+  ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
   ESCAPADE_EVENT_INGESTION_SOURCES: '',
   EVENTBRITE_API_KEY: 'synthetic-disabled-eventbrite',
   TICKETMASTER_API_KEY: 'synthetic-disabled-ticketmaster',
@@ -101,9 +110,10 @@ async function stopApp() {
   }
 }
 
-async function startApp(databaseUrl = env.DATABASE_URL) {
+async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
-    env: { ...env, DATABASE_URL: databaseUrl }, stdio: 'inherit', windowsHide: true,
+    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport },
+    stdio: 'inherit', windowsHide: true,
   });
   await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Local app did not become ready')), 20000);
@@ -132,7 +142,9 @@ try {
   assert.equal(exit, 0, 'Production build');
   const missingDatabase = new URL(env.DATABASE_URL);
   missingDatabase.pathname = '/missing_health_fixture_' + crypto.randomUUID().replaceAll('-', '');
-  await startApp(missingDatabase.toString());
+  const transportPath = '/api/v1/integrations/availability';
+  await startApp(missingDatabase.toString(), 'false');
+  await request('', 'POST', transportPath, 404, {});
   await verifyHealth(503, 'unhealthy');
   await stopApp();
   await startApp();
@@ -445,10 +457,10 @@ try {
     await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: seededGrant.id } });
   }
   assert.deepEqual(await request(owner, 'GET', grantsPath + '?options=1', 200, undefined, ownerSubject),
-    { consumers: ['fixture-consumer'] });
+    { consumers: ['fixture-consumer', 'foreign-consumer'] });
   const consent = {
-    consumerId: 'fixture-consumer', confirmed: true, from: accessTime.toISOString(),
-    to: new Date(+accessTime + 3600_000).toISOString(), expiresAt: new Date(+accessTime + 7200_000).toISOString(),
+    consumerId: 'fixture-consumer', confirmed: true, from: scheduled.startsAt,
+    to: scheduled.endsAt, expiresAt: new Date(+accessTime + 7200_000).toISOString(),
   };
   await request(owner, 'POST', grantsPath, 400, { ...consent, confirmed: false }, ownerSubject);
   await request(owner, 'POST', grantsPath, 403, { ...consent, consumerId: 'unconfigured' }, ownerSubject);
@@ -457,7 +469,18 @@ try {
   assert.deepEqual(consentResults[0], consentResults[1]);
   const issued = consentResults[0].grant.id;
   try {
+    const read = { grantId: issued, from: consent.from, to: consent.to };
+    const auth = { 'X-Escapade-Consumer': 'fixture-consumer', Authorization: 'Bearer ' + consumerToken };
+    const foreign = { 'X-Escapade-Consumer': 'foreign-consumer', Authorization: 'Bearer ' + foreignConsumerToken };
+    await request(owner, 'POST', transportPath, 401, read);
+    await request('', 'POST', transportPath, 401, read, { ...auth, Authorization: foreign.Authorization });
+    await request('', 'POST', transportPath, 404, read, foreign);
+    await request('', 'POST', transportPath, 404, { ...read, from: new Date(Date.parse(read.from) - 1000).toISOString() }, auth);
+    assert.deepEqual(await request('', 'POST', transportPath, 200, read, auth),
+      { version: 1, busy: [{ startsAt: scheduled.startsAt, endsAt: scheduled.endsAt }] });
+    assert.equal((await request(owner, 'GET', grantsPath + '?id=' + issued, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
     await request(owner, 'DELETE', grantsPath + '?id=' + issued, 204, undefined, ownerSubject);
+    await request('', 'POST', transportPath, 404, read, auth);
     await request(owner, 'POST', grantsPath, 409, consent, ownerSubject);
   } finally {
     await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: issued } });
