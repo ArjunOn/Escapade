@@ -56,7 +56,7 @@ const authUrl = 'http://127.0.0.1:' + auth.address().port;
 const key = 'fixture-anon-key';
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key,
-  NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true' };
+  NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true', ESCAPADE_REQUIRE_SYNC_DEVICE: 'true' };
 const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
 const origin = 'http://127.0.0.1:' + port;
 const next = 'node_modules/next/dist/bin/next';
@@ -338,6 +338,8 @@ try {
     }
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
+      revokeDevice: async id => request(owner, 'DELETE', '/api/v1/planner/devices', 204, { id },
+        { 'X-Escapade-Subject': users[0].id }),
       itineraryBudgetId: created.budget.id,
       verifyEditedItinerary: async () => {
         const { slots } = await request(owner, 'GET', approvedPath, 200);

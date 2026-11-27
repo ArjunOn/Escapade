@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
+import { permitsPlannerReplay, plannerSyncDeviceRequired } from "@/lib/planner-sync-request";
 import { db } from "@/lib/db";
 import { createPlannerSlot, listPlannerSlots, parsePlannerRange, parsePlannerSlot } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -15,7 +16,11 @@ export async function POST(request: Request) {
     }
     const input = parsePlannerSlot(body);
     if (!input) return NextResponse.json({ code: "invalid_slot" }, { status: 400 });
-    const actor = await resolveAppUser(db.user, user, true);
+    const actor = await resolveAppUser(db.user, user,
+      !plannerSyncDeviceRequired() || request.headers.get("X-Escapade-Planner-Replay") !== "1");
+    if (!await permitsPlannerReplay(request, user.id, actor?.id)) {
+      return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
+    }
     if (!actor) return NextResponse.json({ code: "profile_unavailable" }, { status: 409 });
     const result = await createPlannerSlot(db, actor.id, input);
     if (result.outcome === "activity_missing") return NextResponse.json({ code: "activity_not_found" }, { status: 404 });

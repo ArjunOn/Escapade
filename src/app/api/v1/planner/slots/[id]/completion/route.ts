@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
+import { permitsPlannerReplay } from "@/lib/planner-sync-request";
 import { db } from "@/lib/db";
 import { completePlannerSlot, markPlannerSlotComplete, parseReflection, readSlotCompletion } from "@/lib/planner-completion";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -41,6 +42,9 @@ export async function PUT(request: Request, { params }: Context) {
     const body = await request.json().catch(() => null);
     const { id } = await params;
     if (body?.completeOnly === true) {
+      if (!await permitsPlannerReplay(request, session.subject, session.actor?.id)) {
+        return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
+      }
       const completion = session.actor ? await markPlannerSlotComplete(db, session.actor.id, id, new Date()) : null;
       return completion ? NextResponse.json({ completion }) : NextResponse.json({ code: "slot_unavailable" }, { status: 404 });
     }

@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { SlotReflection } from "./SlotReflection";
 import { LinkSlotBudget } from "./LinkSlotBudget";
 import { PlannerCalendarImport } from "./PlannerCalendarImport";
+import { PlannerSyncDevices } from "./PlannerSyncDevices";
 import { formatLedgerAmount } from "@/lib/budget-display";
 import { markPlannerConflict, pendingPlannerSlots, plannerConflictFields, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot } from "@/lib/planner-offline";
@@ -61,6 +62,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         if (controller.signal.aborted) break;
         if (entry.conflict) continue;
         const result = await submitQueuedPlannerSlot(entry, controller.signal);
+        if (result === "device_required") {
+          if (!controller.signal.aborted) setNotice("Authorize this browser in Planner sync devices to retry queued changes.");
+          break;
+        }
         if (result === "pending") break;
         if (result === "saved") {
           await removePlannerSlot(entry);
@@ -333,6 +338,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         <button type="button" className="btn-secondary" onClick={() => void syncQueue()}>Retry sync</button>
       </div>}
       <PlannerCalendarImport subject={subject} onQueued={() => void syncQueue()} />
+      <PlannerSyncDevices subject={subject} onEnrolled={() => void syncQueue()} />
       <form className="space-y-3 border-t border-[var(--color-border)] pt-4" onSubmit={createSlot}>
         <h3 className="text-sm font-semibold">{editing ? "Revise rejected activity" : "Add synced activity"}</h3>
         <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">

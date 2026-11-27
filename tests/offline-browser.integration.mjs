@@ -150,6 +150,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     assert.equal(weatherNetworkRequests, 0);
     const title = 'Browser offline fixture activity';
+    async function authorizeBrowser() {
+      const panel = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Planner sync devices")';
+      await until(() => evaluate(`Boolean(${panel})`), 'sync device controls');
+      await evaluate(`(${panel}).open = true`);
+      await clickButton('Authorize this browser');
+      await until(() => evaluate(`(${panel}).textContent.includes("This browser can sync queued changes.")`), 'browser enrolled');
+      return evaluate(`fetch("/api/v1/planner/devices", {
+        headers: { "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)} },
+      }).then(response => response.json()).then(data => data.currentDeviceId)`);
+    }
+    const firstDevice = await authorizeBrowser();
+    assert.ok(firstDevice);
+    const deviceCookies = await send('Network.getCookies', { urls: [origin + '/api/v1/planner/devices'] });
+    const deviceCookie = deviceCookies.cookies.find(cookie => cookie.name.startsWith('escapade-sync-'));
+    assert.ok(deviceCookie?.httpOnly && deviceCookie.secure && deviceCookie.sameSite === 'Strict');
     const midweek = new Date();
     midweek.setDate(midweek.getDate() - ((midweek.getDay() + 6) % 7) + 2);
     const day = midweek.toLocaleDateString('en-CA');
@@ -204,6 +219,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const queued = await until(async () => (await queue())?.find(row => row.title === title), 'queue entry');
     assert.equal(queued.subject, fixture.users[0].id);
     assert.ok(queued.operationId);
+    await fixture.revokeDevice(firstDevice);
 
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await openPlannerAs(1);
@@ -212,6 +228,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.deepEqual(await fixture.verify(title, day), []);
 
     await openPlannerAs(0);
+    await until(() => evaluate('document.querySelector("#synced-schedule").textContent.includes("Authorize this browser in Planner sync devices")'),
+      'revoked browser cannot replay after reload');
+    assert.deepEqual(await fixture.verify(title, day), []);
+    assert.equal((await queue()).find(row => row.title === title).operationId, queued.operationId);
+    assert.notEqual(await authorizeBrowser(), firstDevice);
     const [saved] = await until(async () => {
       const rows = await fixture.verify(title, day);
       return rows.length ? rows : null;

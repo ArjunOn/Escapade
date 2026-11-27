@@ -81,11 +81,13 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: 
     const path = "/api/v1/planner/slots/" + encodeURIComponent(entry.slotId);
     const response = await fetch(path + (complete ? "/completion" : ""), {
       method: complete ? "PUT" : "DELETE",
-      headers: { "X-Escapade-Subject": entry.subject, ...(complete && { "Content-Type": "application/json" }) },
+      headers: { "X-Escapade-Subject": entry.subject, "X-Escapade-Planner-Replay": "1",
+        ...(complete && { "Content-Type": "application/json" }) },
       body: complete ? JSON.stringify({ completeOnly: true }) : undefined,
       signal,
     });
     if (response.ok) return "saved";
+    if (response.status === 403 && (await response.json().catch(() => null))?.code === "sync_device_required") return "device_required";
     if (response.status === 409 || response.status === 404) {
       return { conflict: complete ? "Completion was rejected. Check the synced schedule."
         : "Cancellation was rejected. Check the synced schedule.", canRevise: false };
@@ -94,10 +96,11 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: 
   }
   const { subject, operationId, title, startsAt, endsAt, timeZone, customActivityId } = entry;
   const response = await fetch("/api/v1/planner/slots", {
-    method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    method: "POST", headers: { "Content-Type": "application/json", "X-Escapade-Planner-Replay": "1" }, signal,
     body: JSON.stringify({ expectedSubject: subject, operationId, title, startsAt, endsAt, timeZone, customActivityId }),
   });
   if (response.ok) return "saved";
+  if (response.status === 403 && (await response.json().catch(() => null))?.code === "sync_device_required") return "device_required";
   if (response.status === 409 || response.status === 400 || response.status === 404) {
     const body: { code?: string } | null = await response.json().catch(() => null);
     const code = body?.code;
