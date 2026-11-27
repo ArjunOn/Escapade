@@ -657,6 +657,25 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });
     await until(() => evaluate(`${goal}?.textContent.includes("1 / 1 check-ins")`), 'persisted synced goal progress');
+    for (const part of fixture.cookies[0].split('; ')) {
+      await send('Network.deleteCookies', { url: origin, name: part.slice(0, part.indexOf('=')) });
+    }
+    await send('Page.navigate', { url: origin + '/budget?fixture=signed-out' });
+    await until(() => evaluate(`location.pathname === "/login" &&
+      Boolean(document.querySelector('input[type="email"]'))`), 'protected budget directs signed-out browser to login');
+    assert.equal(await evaluate(`document.body.textContent.includes("Synthetic direct expense")`), false);
+    assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+    await openPlannerAs(0);
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate(`[...document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? []]
+      .some(option => option.value === ${JSON.stringify(yenBudgetId)})`), 'owned budget available after session restoration');
+    await evaluate(`(() => {
+      const select = document.querySelector(${JSON.stringify(selectPeriod)});
+      select.value = ${JSON.stringify(yenBudgetId)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await until(() => evaluate(`${budgetMetric('Spent')} === "¥150"`), 'owned balance restored with session');
+
     await openPlannerAs(1);
     await send('Page.navigate', { url: origin + '/goals' });
     await until(() => evaluate('location.pathname === "/goals" && document.body?.textContent.includes("No active goals yet")'), 'second account goals loaded');

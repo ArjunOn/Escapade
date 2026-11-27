@@ -754,3 +754,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Synced budget and planner settlement forms accept an optional expense category. Settlement retries preserve the original category for replay validation, including after the expense category is revised. Existing uncategorized settlements remain supported.
 - All 52 unit tests, scoped lint, production build with TypeScript checking, local two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified normalized categories, edits followed by original-request replay, and conflict on an altered retry. Chromium verified the settlement category in the JPY spending breakdown.
+
+## M1.12 budget session-boundary verification
+
+- Chromium verified that entering the budget page without the synthetic Auth cookies redirects to login, that the budget API returns 401, and that restoring the owner's fixture session restores the exact JPY balance. The second fixture account then saw only its own empty budget.
+- Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. This browser check restores fixture cookies directly. The interactive sign-out and sign-in flow remains open.
