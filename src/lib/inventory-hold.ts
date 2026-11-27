@@ -1,16 +1,21 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 const holdLifetimeMs = 10 * 60_000;
-const holdFields = { id: true, quantity: true, expiresAt: true, releasedAt: true } as const;
-const reservationFields = { id: true, quantity: true, confirmedAt: true, cancelledAt: true } as const;
+const quoteFields = { quoteCurrency: true, quoteTotalMinor: true } as const;
+const holdFields = { id: true, quantity: true, expiresAt: true, releasedAt: true, ...quoteFields } as const;
+const reservationFields = { id: true, quantity: true, confirmedAt: true, cancelledAt: true, ...quoteFields } as const;
+
+function serializeQuote<T extends { quoteTotalMinor: bigint | null }>(row: T) {
+  return { ...row, quoteTotalMinor: row.quoteTotalMinor?.toString() ?? null };
+}
 
 function ownedHold(inventoryId: string, actorId: string, holdId: string) {
   return { id: holdId, inventoryId, userId: actorId, user: { authUserId: { not: null } } };
 }
 
 async function lockInventory(tx: Prisma.TransactionClient, inventoryId: string) {
-  const [inventory] = await tx.$queryRaw<{ capacity: number; active: boolean }[]>`
-    SELECT capacity, active FROM "MarketplaceInventory" WHERE id = ${inventoryId} FOR UPDATE
+  const [inventory] = await tx.$queryRaw<{ capacity: number; active: boolean; currency: string | null; unitPriceMinor: bigint | null }[]>`
+    SELECT capacity, active, currency, "unitPriceMinor" FROM "MarketplaceInventory" WHERE id = ${inventoryId} FOR UPDATE
   `;
   return inventory;
 }
@@ -36,10 +41,14 @@ export async function createInventoryHold(
     if (existing) {
       if (existing.quantity !== quantity) return { outcome: "conflict" } as const;
       const { confirmedAt, ...hold } = existing;
-      if (confirmedAt || hold.releasedAt || hold.expiresAt <= now) return { outcome: "closed" } as const;
-      return { outcome: "held", created: false, hold } as const;
+      if (confirmedAt || hold.releasedAt || hold.expiresAt <= now || hold.quoteTotalMinor === null) return { outcome: "closed" } as const;
+      return { outcome: "held", created: false, hold: serializeQuote(hold) } as const;
     }
-    if (!inventory.active) return { outcome: "unavailable" } as const;
+    if (!inventory.active || inventory.currency === null || inventory.unitPriceMinor === null) {
+      return { outcome: "unavailable" } as const;
+    }
+    const quoteTotalMinor = inventory.unitPriceMinor * BigInt(quantity);
+    if (quoteTotalMinor > BigInt("9223372036854775807")) return { outcome: "unavailable" } as const;
     const reserved = await tx.inventoryHold.aggregate({
       where: { inventoryId, releasedAt: null, cancelledAt: null, OR: [
         { confirmedAt: { not: null } }, { expiresAt: { gt: now } },
@@ -47,9 +56,10 @@ export async function createInventoryHold(
     });
     if ((reserved._sum.quantity ?? 0) + quantity > inventory.capacity) return { outcome: "capacity" } as const;
     const hold = await tx.inventoryHold.create({
-      data: { ...key, quantity, expiresAt: new Date(now.getTime() + holdLifetimeMs) }, select: holdFields,
+      data: { ...key, quantity, expiresAt: new Date(now.getTime() + holdLifetimeMs),
+        quoteCurrency: inventory.currency, quoteTotalMinor }, select: holdFields,
     });
-    return { outcome: "held", created: true, hold } as const;
+    return { outcome: "held", created: true, hold: serializeQuote(hold) } as const;
   }, { isolationLevel: "ReadCommitted" });
 }
 
@@ -70,7 +80,8 @@ export async function releaseInventoryHold(
 }
 
 export async function confirmInventoryReservation(
-  db: Pick<PrismaClient, "$transaction">, inventoryId: string, actorId: string, holdId: string, asOf?: Date,
+  db: Pick<PrismaClient, "$transaction">, inventoryId: string, actorId: string, holdId: string,
+  acceptedQuote: { currency: string; totalMinor: string }, asOf?: Date,
 ) {
   return db.$transaction(async tx => {
     const inventory = await lockInventory(tx, inventoryId);
@@ -82,12 +93,16 @@ export async function confirmInventoryReservation(
     const { expiresAt, releasedAt, ...reservation } = hold;
     const now = asOf ?? new Date();
     if (releasedAt || reservation.cancelledAt) return { outcome: "closed" } as const;
-    if (reservation.confirmedAt) return { outcome: "confirmed", created: false, reservation } as const;
+    if (reservation.quoteCurrency === null || reservation.quoteTotalMinor === null ||
+        reservation.quoteCurrency !== acceptedQuote.currency || reservation.quoteTotalMinor.toString() !== acceptedQuote.totalMinor) {
+      return { outcome: "quote_mismatch" } as const;
+    }
+    if (reservation.confirmedAt) return { outcome: "confirmed", created: false, reservation: serializeQuote(reservation) } as const;
     if (!inventory.active || expiresAt <= now) return { outcome: "closed" } as const;
     const confirmed = await tx.inventoryHold.update({
       where: { id: holdId }, data: { confirmedAt: now }, select: reservationFields,
     });
-    return { outcome: "confirmed", created: true, reservation: confirmed } as const;
+    return { outcome: "confirmed", created: true, reservation: serializeQuote(confirmed) } as const;
   });
 }
 

@@ -467,3 +467,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - An explicit confirmation converts an owned, unexpired hold into a reservation under the inventory lock. Concurrent confirmations reuse the single reservation. A reservation retains stock after the hold deadline, and owner cancellation returns it. Cancelled reservations cannot be reconfirmed.
 - All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified expired confirmation denial, concurrent replay, continued capacity consumption, foreign cancellation denial, and reuse after cancellation.
 - No reservation route or payment integration has been activated. Next independent M6 work can establish exact price snapshots and explicit quote acceptance using the same synthetic inventory.
+## M6 exact reservation quote checkpoint
+
+- New holds store an exact currency and total snapshot. Confirmation requires the matching currency and decimal-string total. Inventory repricing affects new holds only. Older rows retain unknown quotes and require an explicitly priced new hold for confirmation.
+- All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified totals above JavaScript's safe integer range, quantity multiplication, wrong-price and wrong-currency denial, repricing, and exact replay.
+- No payment rails or external inventory were activated. Next independent roadmap work can advance M7 device-bound sync authorization and revocation while merchant activation remains gated.

@@ -135,7 +135,7 @@ try {
   assert.deepEqual(protectedTables, [{ relname: 'GroupItineraryItem' }, { relname: 'PlanningGroup' }, { relname: 'PlanningGroupMember' }]);
   await db.planningGroup.delete({ where: { id: group.id } });
   await db.plannerSlot.deleteMany({ where: { id: { in: [ownerSlot.id, editorSlot.id] } } });
-  const inventory = await db.marketplaceInventory.create({ data: { capacity: 1 } });
+  const inventory = await db.marketplaceInventory.create({ data: { capacity: 1, currency: 'JPY', unitPriceMinor: 9007199254740993n } });
   const now = new Date('2031-03-01T12:00:00.000Z');
   const operation = { operationId: crypto.randomUUID(), quantity: 1 };
   assert.deepEqual(await createInventoryHold(db, inventory.id, owner.id, operation, now), { outcome: 'unavailable' });
@@ -153,7 +153,9 @@ try {
   assert.deepEqual(await createInventoryHold(db, inventory.id, winnerId, { ...operation, quantity: 2 }, now),
     { outcome: 'conflict' });
   assert.equal(await releaseInventoryHold(db, inventory.id, otherId, held.id, now), false);
-  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, held.id, held.expiresAt),
+  const acceptedQuote = { currency: 'JPY', totalMinor: '9007199254740993' };
+  assert.equal(held.quoteTotalMinor, acceptedQuote.totalMinor);
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, held.id, acceptedQuote, held.expiresAt),
     { outcome: 'closed' });
   assert.deepEqual(await createInventoryHold(db, inventory.id, winnerId, operation, held.expiresAt), { outcome: 'closed' });
   const replacement = await createInventoryHold(db, inventory.id, otherId, operation, held.expiresAt);
@@ -165,12 +167,20 @@ try {
     ...operation, operationId: crypto.randomUUID(),
   }, held.expiresAt);
   assert.equal(finalHold.outcome, 'held');
-  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, otherId, finalHold.hold.id, held.expiresAt),
+  await db.marketplaceInventory.update({
+    where: { id: inventory.id }, data: { unitPriceMinor: 500n },
+  });
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, otherId, finalHold.hold.id, acceptedQuote, held.expiresAt),
     { outcome: 'unavailable' });
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id,
+    { ...acceptedQuote, totalMinor: '500' }, held.expiresAt), { outcome: 'quote_mismatch' });
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id,
+    { ...acceptedQuote, currency: 'USD' }, held.expiresAt), { outcome: 'quote_mismatch' });
   const confirmations = await Promise.all([1, 2].map(() =>
-    confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, held.expiresAt)));
+    confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, acceptedQuote, held.expiresAt)));
   assert.deepEqual(confirmations.map(result => result.created).sort(), [false, true]);
   assert.equal(confirmations[0].reservation.id, confirmations[1].reservation.id);
+  assert.equal(confirmations[0].reservation.quoteTotalMinor, acceptedQuote.totalMinor);
   assert.equal(await releaseInventoryHold(db, inventory.id, winnerId, finalHold.hold.id, held.expiresAt), false);
   const another = { operationId: crypto.randomUUID(), quantity: 1 };
   const afterExpiry = finalHold.hold.expiresAt;
@@ -178,9 +188,16 @@ try {
   assert.equal(await cancelInventoryReservation(db, inventory.id, otherId, finalHold.hold.id, afterExpiry), false);
   assert.equal(await cancelInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), true);
   assert.equal(await cancelInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), true);
-  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), { outcome: 'closed' });
-  assert.equal((await createInventoryHold(db, inventory.id, otherId, another, afterExpiry)).outcome, 'held');
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, acceptedQuote, afterExpiry),
+    { outcome: 'closed' });
+  assert.equal((await createInventoryHold(db, inventory.id, otherId, another, afterExpiry)).hold.quoteTotalMinor, '500');
   await db.marketplaceInventory.delete({ where: { id: inventory.id } });
+  const multiple = await db.marketplaceInventory.create({
+    data: { capacity: 2, active: true, currency: 'JPY', unitPriceMinor: 9007199254740993n },
+  });
+  assert.equal((await createInventoryHold(db, multiple.id, owner.id, { ...operation, quantity: 2 }, now)).hold.quoteTotalMinor,
+    '18014398509481986');
+  await db.marketplaceInventory.delete({ where: { id: multiple.id } });
   console.log('Verified inventory capacity under concurrent requests, replay, expiry and owner-only release.');
   console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');
   console.log('Verified private group invitations, role separation, revocation and stale-invite denial.');

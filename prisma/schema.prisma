@@ -49,6 +49,8 @@ model MarketplaceInventory {
   id       String @id @default(cuid())
   capacity Int
   active   Boolean @default(false)
+  currency String? @db.Char(3)
+  unitPriceMinor BigInt?
   holds    InventoryHold[]
 }
 
@@ -62,6 +64,8 @@ model InventoryHold {
   releasedAt  DateTime? @db.Timestamptz(3)
   confirmedAt DateTime? @db.Timestamptz(3)
   cancelledAt DateTime? @db.Timestamptz(3)
+  quoteCurrency String? @db.Char(3)
+  quoteTotalMinor BigInt?
   inventory   MarketplaceInventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
