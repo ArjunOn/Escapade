@@ -457,3 +457,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - A reader sees only their own share, currency, and allocation ID. Removing a participant retracts the allocation in the same transaction. The source ledger stays intact and this path has no payment effect.
 - All 40 unit tests, type checking, scoped lint, the production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified role and participant boundaries, exact sums beyond JavaScript's safe integer range, replay, and revocation.
 - This path remains internal. The next independent roadmap work can establish an isolated M6 inventory-hold model with transaction and expiry checks. Public collaboration, merchant onboarding, and payment processing remain gated.
+## M6 inventory hold checkpoint
+
+- Internal inventory records start inactive. Mapped accounts can create ten-minute holds against active inventory. Inventory row locks serialize capacity checks, and exact retries reuse the same hold without extending its expiry. Released and expired holds stop consuming capacity.
+- All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified two competing requests for one unit, foreign-release denial, repeat release, expiry, and capacity reuse.
+- The next independent M6 slice can add explicit hold-to-reservation confirmation and cancellation using synthetic inventory. Merchant onboarding, public availability, and payment processing remain gated.

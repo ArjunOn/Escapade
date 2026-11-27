@@ -42,6 +42,30 @@ model User {
   ownedGroups  PlanningGroup[]
   groupMemberships PlanningGroupMember[]
   groupExpenseShares GroupExpenseShare[]
+  inventoryHolds InventoryHold[]
+}
+
+model MarketplaceInventory {
+  id       String @id @default(cuid())
+  capacity Int
+  active   Boolean @default(false)
+  holds    InventoryHold[]
+}
+
+model InventoryHold {
+  id          String @id @default(cuid())
+  inventoryId String
+  userId      String
+  operationId String @db.Uuid
+  quantity    Int
+  expiresAt   DateTime @db.Timestamptz(3)
+  releasedAt  DateTime? @db.Timestamptz(3)
+  inventory   MarketplaceInventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([inventoryId, userId, operationId])
+  @@index([inventoryId, expiresAt])
+  @@index([userId])
 }
 
 enum PlanningGroupRole {
