@@ -183,10 +183,10 @@ try {
   assert.equal((await request(other, 'GET', availabilityPath, 200)).availability, null);
 
   const fixtureDb = new PrismaClient();
-  const catalogEvent = (name, startTime) => ({
+  const catalogEvent = (name, startTime, minutes = 30) => ({
     id: 'http-itinerary-' + name, sourceId: name, sourceName: 'local-test-fixture',
     title: 'Synthetic art itinerary ' + name, category: 'Arts', tags: [],
-    startDateTime: new Date(startTime), endDateTime: new Date(startTime + 30 * 60_000),
+    startDateTime: new Date(startTime), endDateTime: new Date(startTime + minutes * 60_000),
     cost: 7.25, currency: 'USD', lat: 42.3314, lng: -83.0458,
     url: 'https://example.test/' + name,
   });
@@ -229,8 +229,21 @@ try {
   assert.equal((await request(other, 'GET', approvedPath, 200)).slots.length, 0);
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
   if (process.env.ESCAPADE_BROWSER_PATH) {
+    try {
+      await fixtureDb.externalEvent.createMany({
+        data: [catalogEvent('keep', hour + 30 * 60_000, 15), catalogEvent('omit', hour + 45 * 60_000, 15)],
+      });
+    } finally {
+      await fixtureDb.$disconnect();
+    }
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
+      itineraryBudgetId: created.budget.id,
+      verifyEditedItinerary: async () => {
+        const { slots } = await request(owner, 'GET', approvedPath, 200);
+        assert.deepEqual(slots.map(slot => slot.title), ['Synthetic art itinerary available', 'Synthetic art itinerary keep']);
+        assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1450');
+      },
       completionFixtureEnd: scheduled.startsAt,
       createSlot: async input => (await request(owner, 'POST', '/api/v1/planner/slots', 201, input)).slot,
       readCompletion: async id => (await request(owner, 'GET', '/api/v1/planner/slots/' + id + '/completion', 200)).completion,

@@ -273,6 +273,31 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Save reflection');
     await press('Enter', 'Enter', 13);
     await until(async () => (await fixture.readCompletion(completionSlot.id)).reflection === draft, 'draft persisted after reconnection');
+    await send('Page.navigate', { url: origin + '/ai' });
+    await until(() => evaluate(`Boolean([...document.querySelectorAll("select option")]
+      .find(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}))`), 'itinerary budget loaded');
+    await evaluate(`(() => {
+      const select = [...document.querySelectorAll("select")].find(node => [...node.options]
+        .some(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}));
+      select.value = ${JSON.stringify(fixture.itineraryBudgetId)};
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await evaluate('document.querySelector(\'input[aria-label="Planner message"]\').focus()');
+    await send('Input.insertText', { text: 'Plan an art itinerary' });
+    await press('Enter', 'Enter', 13);
+    const options = 'document.querySelectorAll("fieldset input[type=checkbox]")';
+    await until(() => evaluate(`${options}.length === 2`), 'editable itinerary draft');
+    await evaluate(`[...${options}].find(input => input.parentElement.textContent.includes("itinerary omit")).click()`);
+    await until(() => evaluate('document.body.textContent.includes("Selected total $7.25")'), 'edited itinerary total');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/itineraries'] });
+    await clickButton('Approve and save itinerary');
+    await until(() => evaluate('document.body.textContent.includes("Retry to confirm the same save.")'), 'itinerary retry notice');
+    assert.equal(await evaluate(`[...${options}].every(input => input.matches(":disabled"))`), true);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await clickButton('Approve and save itinerary');
+    await until(() => evaluate('document.body.textContent.includes("Saved to your synced planner and budget.")'), 'edited itinerary saved');
+    await fixture.verifyEditedItinerary();
+    console.log('Verified Chromium edited itinerary approval and exact selected commitment.');
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {
     socket?.close();

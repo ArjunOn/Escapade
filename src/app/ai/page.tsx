@@ -1,6 +1,7 @@
 "use client";
 
 import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { formatLedgerAmount } from "@/lib/budget-display";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -23,14 +24,19 @@ interface Message { role: "user" | "assistant"; content: string; timestamp: Date
 function ApproveItinerary({ draft }: { draft: DraftApproval }) {
   const [status, setStatus] = useState<"ready" | "saving" | "saved">("ready");
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState(() => draft.items.map(item => item.eventId));
+  const [attempted, setAttempted] = useState(false);
+  const items = draft.items.filter(item => selected.includes(item.eventId));
+  const total = items.reduce((sum, item) => sum + BigInt(item.amountMinor), BigInt(0));
   async function approve() {
-    if (status !== "ready") return;
+    if (status !== "ready" || items.length === 0) return;
+    setAttempted(true);
     setStatus("saving");
     setError("");
     try {
       const response = await fetch("/api/v1/planner/itineraries", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, items }),
       });
       if (!response.ok) {
         setError(response.status === 409 ? "The schedule, price, or budget changed. Generate a new draft."
@@ -47,9 +53,22 @@ function ApproveItinerary({ draft }: { draft: DraftApproval }) {
 
   return <div className="mt-3 space-y-1">
     {status === "saved" ? <p role="status">Saved to your synced planner and budget.</p>
-      : <button type="button" className="btn-primary" disabled={status === "saving"} onClick={approve}>
-        {status === "saving" ? "Saving…" : "Approve and save itinerary"}
-      </button>}
+      : <>
+        <fieldset disabled={attempted} className="space-y-1">
+          <legend className="font-medium">Activities to save</legend>
+          {draft.items.map(item => <label key={item.eventId} className="flex items-center gap-2">
+            <input type="checkbox" checked={selected.includes(item.eventId)} onChange={event => {
+              const checked = event.target.checked;
+              setSelected(ids => checked ? [...ids, item.eventId] : ids.filter(id => id !== item.eventId));
+            }} />
+            <span>{item.title} · {formatLedgerAmount(item.amountMinor, "USD")}</span>
+          </label>)}
+        </fieldset>
+        <p role="status">Selected total {formatLedgerAmount(total.toString(), "USD")}</p>
+        <button type="button" className="btn-primary" disabled={status === "saving" || items.length === 0} onClick={approve}>
+          {status === "saving" ? "Saving…" : "Approve and save itinerary"}
+        </button>
+      </>}
     {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
   </div>;
 }
@@ -343,6 +362,7 @@ function AIChat({ signedIn }: { signedIn: boolean }) {
       </label>}
       <div className="flex gap-2 mt-auto pt-3 border-t border-[var(--color-border)]">
         <input
+          aria-label="Planner message"
           value={input} onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); }}}
           placeholder="Ask me to plan your weekend, find events, or check your budget..."
@@ -350,6 +370,7 @@ function AIChat({ signedIn }: { signedIn: boolean }) {
           disabled={loading}
         />
         <button
+          aria-label="Send planner message"
           onClick={() => send(input)} disabled={loading || !input.trim()}
           className="w-12 h-12 rounded-2xl bg-[var(--color-primary)] text-white flex items-center justify-center hover:bg-[var(--color-primary-dark)] transition-colors disabled:opacity-50"
         >
