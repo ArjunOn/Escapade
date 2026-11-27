@@ -37,9 +37,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       socket.addEventListener('error', reject, { once: true });
     });
     let nextId = 0;
+    let weatherNetworkRequests = 0;
     const commands = new Map();
     socket.addEventListener('message', event => {
       const message = JSON.parse(event.data);
+      if (message.method === 'Network.requestWillBeSent' &&
+          message.params.request.url.startsWith('https://api.open-meteo.com/')) weatherNetworkRequests++;
       const command = commands.get(message.id);
       if (!command) return;
       commands.delete(message.id);
@@ -61,6 +64,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
 
     await send('Network.enable');
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    const installWeatherFixture = `(() => {
+      window.plannerWeatherRequests = [];
+      const original = window.fetch.bind(window);
+      window.fetch = (input, options) => {
+        if (!String(input).startsWith("https://api.open-meteo.com/")) return original(input, options);
+        const url = new URL(input);
+        window.plannerWeatherRequests.push({
+          latitude: url.searchParams.get("latitude"), longitude: url.searchParams.get("longitude"),
+          credentials: options?.credentials, referrerPolicy: options?.referrerPolicy,
+          cache: options?.cache, redirect: options?.redirect,
+        });
+        return Promise.resolve(Response.json({daily: {
+          time: ["2026-11-26"], weather_code: [63], temperature_2m_max: [10], temperature_2m_min: [3],
+          precipitation_probability_max: [75],
+        }}));
+      };
+    })()`;
     await send('Page.navigate', { url: origin + '/login' });
     await until(() => evaluate('Boolean(navigator.serviceWorker?.controller)'));
     const cached = await evaluate('caches.open("escapade-offline-v1").then(c => c.keys()).then(rows => rows.map(r => new URL(r.url).pathname))');
@@ -113,6 +133,22 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         Boolean(document.querySelector("#synced-schedule form"))`), "planner for fixture account " + index);
     }
     await openPlannerAs(0);
+    assert.equal(weatherNetworkRequests, 0);
+    await evaluate(installWeatherFixture);
+    await clickButton('Load local forecast');
+    await until(() => evaluate('document.body.textContent.includes("7-Day Forecast")'), 'synthetic weather forecast rendered');
+    const [weatherRequest] = await evaluate('window.plannerWeatherRequests');
+    assert.match(weatherRequest.latitude, /^-?\d+\.\d$/);
+    assert.match(weatherRequest.longitude, /^-?\d+\.\d$/);
+    assert.equal(weatherRequest.credentials, 'omit');
+    assert.equal(weatherRequest.referrerPolicy, 'no-referrer');
+    assert.equal(weatherRequest.cache, 'no-store');
+    assert.equal(weatherRequest.redirect, 'error');
+    await clickButton('Hide forecast');
+    await until(() => evaluate('!document.body.textContent.includes("7-Day Forecast")'), 'forecast dismissed');
+    assert.equal(await evaluate('window.plannerWeatherRequests.length'), 1);
+    await openPlannerAs(0);
+    assert.equal(weatherNetworkRequests, 0);
     const title = 'Browser offline fixture activity';
     const midweek = new Date();
     midweek.setDate(midweek.getDate() - ((midweek.getDay() + 6) % 7) + 2);

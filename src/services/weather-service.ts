@@ -1,12 +1,11 @@
-// Open-Meteo weather service — completely free, no API key required
-// https://open-meteo.com/
+export const plannerWeatherEnabled = process.env.NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED === "true";
 
 export interface WeatherDay {
   date: string; // YYYY-MM-DD
   weatherCode: number;
   precipitationProbability: number; // 0–100
-  temperatureMax: number; // Celsius
-  temperatureMin: number;
+  temperatureMax: number; // Fahrenheit
+  temperatureMin: number; // Fahrenheit
   description: string;
   icon: string; // emoji
 }
@@ -38,15 +37,17 @@ function celsiusToFahrenheit(c: number): number {
   return Math.round((c * 9) / 5 + 32);
 }
 
-export async function getWeatherForecast(lat: number, lng: number, days = 7): Promise<WeatherDay[]> {
+export async function getWeatherForecast(lat: number, lng: number, signal: AbortSignal): Promise<WeatherDay[]> {
+  if (!plannerWeatherEnabled || signal.aborted || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
   try {
     const url =
       `https://api.open-meteo.com/v1/forecast` +
-      `?latitude=${lat}&longitude=${lng}` +
+      `?latitude=${lat.toFixed(1)}&longitude=${lng.toFixed(1)}` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
-      `&forecast_days=${Math.min(days, 16)}&timezone=auto`;
+      `&forecast_days=7&timezone=auto`;
 
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetch(url, { signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
     if (!res.ok) return [];
 
     const data = await res.json();
@@ -58,18 +59,24 @@ export async function getWeatherForecast(lat: number, lng: number, days = 7): Pr
       precipitation_probability_max: number[];
     };
 
-    return d.time.map((date, i) => {
-      const code = d.weather_code[i] ?? 0;
+    return d.time.slice(0, 7).flatMap((date, i) => {
+      const code = d.weather_code?.[i];
+      const maximum = d.temperature_2m_max?.[i];
+      const minimum = d.temperature_2m_min?.[i];
+      const rain = d.precipitation_probability_max?.[i];
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          !Number.isFinite(code) || !Number.isFinite(maximum) || !Number.isFinite(minimum) ||
+          !Number.isFinite(rain) || rain < 0 || rain > 100) return [];
       const wmo = WMO[code] ?? { desc: "Unknown", icon: "🌡️" };
-      return {
+      return [{
         date,
         weatherCode: code,
-        precipitationProbability: d.precipitation_probability_max[i] ?? 0,
-        temperatureMax: celsiusToFahrenheit(d.temperature_2m_max[i] ?? 0),
-        temperatureMin: celsiusToFahrenheit(d.temperature_2m_min[i] ?? 0),
+        precipitationProbability: rain,
+        temperatureMax: celsiusToFahrenheit(maximum),
+        temperatureMin: celsiusToFahrenheit(minimum),
         description: wmo.desc,
         icon: wmo.icon,
-      };
+      }];
     });
   } catch {
     return [];

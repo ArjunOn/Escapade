@@ -1,7 +1,7 @@
 "use client";
 
 import { summarizePlannerBudget } from "@/lib/usd-budget";
-import { Suspense, useState, useMemo, useEffect } from "react";
+import { Suspense, useState, useMemo, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { SyncedPreferences } from "@/components/features/planner/SyncedPreferences";
 import { SyncedAvailability } from "@/components/features/planner/SyncedAvailability";
@@ -13,7 +13,7 @@ import {
   Plus, Trash2, CheckCircle2, Circle, Clock, MapPin,
   ChevronLeft, ChevronRight, DollarSign, CloudRain
 } from "lucide-react";
-import { getWeatherForecast, isRainy, isOutdoorEvent, type WeatherDay } from "@/services/weather-service";
+import { getWeatherForecast, isRainy, isOutdoorEvent, plannerWeatherEnabled, type WeatherDay } from "@/services/weather-service";
 import {
   format, startOfWeek, addDays, isSameDay, parseISO, addWeeks, subWeeks
 } from "date-fns";
@@ -38,13 +38,40 @@ export default function PlannerPage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
-  const [weather, setWeather] = useState<WeatherDay[]>([]);
+  const forecastRequest = useRef<AbortController | null>(null);
+  const [forecast, setForecast] = useState<{ scope: string; days: WeatherDay[] } | null>(null);
+  const [loadingForecast, setLoadingForecast] = useState<string | null>(null);
+  const location = userProfile?.lat != null && userProfile.lng != null ? userProfile : null;
+  const latitude = location?.lat ?? 42.3314;
+  const longitude = location?.lng ?? -83.0458;
+  const scope = JSON.stringify([user?.id, latitude, longitude]);
+  const currentForecast = forecast?.scope === scope ? forecast : null;
+  const weather = currentForecast?.days ?? [];
+  const forecastLoading = loadingForecast === scope;
 
-  useEffect(() => {
-    const lat = userProfile?.lat ?? 42.3314;
-    const lng = userProfile?.lng ?? -83.0458;
-    getWeatherForecast(lat, lng, 7).then(setWeather).catch(() => {});
-  }, [userProfile?.lat, userProfile?.lng]);
+  useEffect(() => () => {
+    forecastRequest.current?.abort();
+    forecastRequest.current = null;
+  }, [scope]);
+
+  async function loadForecast() {
+    if (forecastRequest.current) return;
+    const controller = new AbortController();
+    forecastRequest.current = controller;
+    setLoadingForecast(scope);
+    const days = await getWeatherForecast(latitude, longitude, controller.signal);
+    if (controller.signal.aborted) return;
+    forecastRequest.current = null;
+    setLoadingForecast(null);
+    setForecast({ scope, days });
+  }
+
+  function hideForecast() {
+    forecastRequest.current?.abort();
+    forecastRequest.current = null;
+    setLoadingForecast(null);
+    setForecast(null);
+  }
 
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
 
@@ -126,6 +153,14 @@ export default function PlannerPage() {
         </div>
       </div>
 
+      {plannerWeatherEnabled && <section className="card space-y-2 p-3" aria-label="Planner forecast">
+        <p className="text-sm">Loading a forecast sends {location ? "your approximate saved location" : "approximate Detroit coordinates"} to Open-Meteo.</p>
+        {forecastLoading || weather.length > 0
+          ? <button type="button" className="btn-secondary" onClick={hideForecast}>Hide forecast</button>
+          : <button type="button" className="btn-secondary" onClick={() => void loadForecast()}>Load local forecast</button>}
+        {forecastLoading && <p role="status">Loading forecast…</p>}
+        {!forecastLoading && currentForecast && !weather.length && <p role="status">Forecast unavailable.</p>}
+      </section>}
       {/* Weather Strip */}
       {weather.length > 0 && (
         <div className="card p-3">

@@ -41,6 +41,8 @@ Calendar export coverage includes iCalendar escaping and UTF-8 folding, owner-on
 
 Calendar import coverage includes UTC and named time zones, rejection of ambiguous local times and malformed files, and skipping recurring or duplicate events. Chromium previews a file before any save, selects one of two events, and checks that importing it again returns the existing slot. The unselected event remains absent.
 
+Weather verification checks the disabled default in a unit test. The Chromium fixture enables the interface only for its local build and intercepts the forecast call before it reaches the network. It checks that opening or reloading the planner makes no forecast request, confirms the user-triggered coarse coordinates and request privacy settings, then dismisses the synthetic forecast.
+
 ## Hosted verification
 
 The Escapade verification workflow is configured for manual dispatch. It installs from the lockfile, runs lint, type checking and unit tests, and invokes the same disposable PostgreSQL, production HTTP and Chromium verifier on the Ubuntu runner. The first hosted run and any change to required checks remain separate release decisions.

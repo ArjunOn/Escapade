@@ -55,7 +55,8 @@ await once(auth, 'listening');
 const authUrl = 'http://127.0.0.1:' + auth.address().port;
 const key = 'fixture-anon-key';
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
-  NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key };
+  NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key,
+  NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true' };
 const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
 const origin = 'http://127.0.0.1:' + port;
 const next = 'node_modules/next/dist/bin/next';
