@@ -623,6 +623,29 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Withdraw deletion request');
     await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'request withdrawn');
     console.log('Verified Chromium deletion request confirmation, account isolation and withdrawal.');
+    const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    await evaluate(`new Promise((resolve, reject) => {
+      const open = indexedDB.open("escapade-planner", 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction("pending", "readwrite");
+        for (const row of ${JSON.stringify(discarded)}) tx.objectStore("pending").put(row);
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    })`);
+    await openPlannerAs(0);
+    await clickButton('Discard all pending planner changes');
+    await clickButton('Keep pending changes');
+    assert.ok((await queue()).some(row => row.operationId === discarded[0].operationId));
+    await clickButton('Discard all pending planner changes');
+    await clickButton('Confirm discard pending changes');
+    await until(async () => !(await queue()).some(row => row.operationId === discarded[0].operationId), 'owner queue cleared');
+    assert.ok((await queue()).some(row => row.operationId === discarded[1].operationId));
+    assert.deepEqual(await fixture.verify(title, day), []);
+    console.log('Verified Chromium account-scoped pending queue removal.');
     console.log('Verified Chromium expense settlement, reload persistence, synced goal progress and second-account isolation.');
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {

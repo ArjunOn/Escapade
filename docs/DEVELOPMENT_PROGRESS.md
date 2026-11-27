@@ -576,3 +576,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added an internal application-data deletion transaction. It requires an exact pending request and matching mapped identity, serializes with withdrawal, removes dependent legacy rows and affected shared allocations, and deletes the account with its cascading records.
 - All 43 unit tests, type checking, scoped lint, and isolated PostgreSQL migration and restore passed. The database fixture verified that cancelled and mismatched requests preserve data, and that fulfillment removes the target account and linked records while preserving another account and its ledger. HTTP and Chromium were not rerun.
 - Identity-provider deactivation, operator authorization and recovery across systems, backup retention, and browser data removal remain open. No production entry point was activated.
+
+## NFR browser planner queue removal checkpoint
+
+- The synced planner lets a user explicitly discard all pending operations for their account in this browser. The IndexedDB deletion is atomic and account-scoped. Replay rereads entries before sending, and requests already underway can still complete.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that backing out preserves queued changes, confirmation removes the owner's entries only, and the discarded activity stays absent on the server.
+- Browser profile and legacy local data cleanup remain open alongside identity-provider and backup deletion operations.

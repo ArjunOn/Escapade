@@ -46,6 +46,23 @@ export function pendingPlannerSlots(subject: string) {
   return queueOperation("readonly", store => store.index("subject").getAll(subject) as IDBRequest<PlannerQueueEntry[]>);
 }
 
+export function readPendingPlannerSlot(entry: PlannerOperation) {
+  return queueOperation("readonly", store => store.get([entry.subject, entry.operationId]) as IDBRequest<PlannerQueueEntry | undefined>);
+}
+
+export function clearPendingPlannerSlots(subject: string) {
+  return queueOperation("readwrite", store => {
+    const request = store.index("subject").openCursor(IDBKeyRange.only(subject));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.delete();
+      cursor.continue();
+    };
+    return request;
+  });
+}
+
 export function storePlannerSlot(entry: PlannerQueueEntry) {
   return queueOperation("readwrite", store => store.put(entry));
 }

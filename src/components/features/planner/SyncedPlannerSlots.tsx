@@ -10,7 +10,7 @@ import { LinkSlotBudget } from "./LinkSlotBudget";
 import { PlannerCalendarImport } from "./PlannerCalendarImport";
 import { PlannerSyncDevices } from "./PlannerSyncDevices";
 import { PlannerSlotEditor } from "./PlannerSlotEditor";
-import { markPlannerConflict, pendingPlannerSlots, plannerConflictFields, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
+import { clearPendingPlannerSlots, markPlannerConflict, pendingPlannerSlots, plannerConflictFields, readPendingPlannerSlot, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot, QueuedSlotEdit } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
 
@@ -47,6 +47,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [duration, setDuration] = useState("60");
   const [occurrence, setOccurrence] = useState("");
   const syncing = useRef(false);
+  const clearingQueue = useRef(false);
+  const [confirmQueueClear, setConfirmQueueClear] = useState(false);
   const rerun = useRef(false);
   const syncController = useRef<AbortController | null>(null);
   const [editing, setEditing] = useState<PlannerQueueEntry | null>(null);
@@ -55,16 +57,18 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
 
   const syncQueue = useCallback(async (): Promise<void> => {
     const controller = syncController.current;
-    if (!controller || controller.signal.aborted) return;
+    if (!controller || controller.signal.aborted || clearingQueue.current) return;
     if (syncing.current) { rerun.current = true; return; }
     syncing.current = true;
     try {
       const entries = await pendingPlannerSlots(subject);
       if (!controller.signal.aborted) setQueue(entries);
       if (!navigator.onLine) return;
-      for (const entry of entries) {
+      for (const candidate of entries) {
         if (controller.signal.aborted) break;
-        if (entry.conflict) continue;
+        const entry = await readPendingPlannerSlot(candidate);
+        if (controller.signal.aborted) break;
+        if (!entry || entry.conflict) continue;
         const result = await submitQueuedPlannerSlot(entry, controller.signal);
         if (result === "device_required") {
           if (!controller.signal.aborted) setNotice("Authorize this browser in Planner sync devices to retry queued changes.");
@@ -91,6 +95,31 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       if (rerun.current) { rerun.current = false; void syncQueue(); }
     }
   }, [subject]);
+
+  async function clearBrowserQueue() {
+    if (busy || clearingQueue.current) return;
+    if (syncing.current) {
+      setError("An update is syncing. Wait for it to finish before discarding pending changes.");
+      return;
+    }
+    clearingQueue.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await clearPendingPlannerSlots(subject);
+      setQueue([]);
+      setEditing(null);
+      setSlotEdit(null);
+      setConfirmQueueClear(false);
+      setNotice("Pending planner changes removed from this browser.");
+    } catch {
+      setError("Could not remove pending planner changes from this browser.");
+    } finally {
+      clearingQueue.current = false;
+      setBusy(false);
+      void syncQueue();
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -384,6 +413,14 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           {entry.conflict && <button type="button" disabled={busy} className="btn-secondary" onClick={() => void discard(entry)}>Discard rejected request</button>}
         </div>; })}
         <button type="button" className="btn-secondary" onClick={() => void syncQueue()}>Retry sync</button>
+        {confirmQueueClear ? <div>
+          <p>This removes all pending planner changes for your account from this browser. Changes already sent may be saved.</p>
+          <button type="button" className="btn-secondary" disabled={busy}
+            onClick={() => void clearBrowserQueue()}>Confirm discard pending changes</button>
+          <button type="button" className="btn-secondary" disabled={busy}
+            onClick={() => setConfirmQueueClear(false)}>Keep pending changes</button>
+        </div> : <button type="button" className="btn-secondary" disabled={busy}
+          onClick={() => setConfirmQueueClear(true)}>Discard all pending planner changes</button>}
       </div>}
       <PlannerCalendarImport subject={subject} onQueued={() => void syncQueue()} />
       <PlannerSyncDevices subject={subject} onEnrolled={() => void syncQueue()} />
