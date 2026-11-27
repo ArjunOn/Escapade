@@ -6,17 +6,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
-async function until(check) {
+async function until(check, label = "condition") {
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
     const result = await check();
     if (result) return result;
     await wait(250);
   }
-  throw new Error('Browser fixture timed out');
+  throw new Error('Browser fixture timed out: ' + label);
 }
 
-export async function verifyOfflineBrowser(browserPath, origin, stopApp, startApp) {
+export async function verifyOfflineBrowser(browserPath, origin, stopApp, startApp, fixture) {
   const profile = await mkdtemp(join(tmpdir(), 'escapade-browser-'));
   const browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--no-first-run',
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], {
@@ -55,10 +55,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     });
     async function evaluate(expression) {
       const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
       return result.result?.value;
     }
 
     await send('Network.enable');
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await send('Page.navigate', { url: origin + '/login' });
     await until(() => evaluate('Boolean(navigator.serviceWorker?.controller)'));
     const cached = await evaluate('caches.open("escapade-offline-v1").then(c => c.keys()).then(rows => rows.map(r => new URL(r.url).pathname))');
@@ -72,9 +74,118 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/login' });
     await until(() => evaluate('location.pathname === "/login" && document.readyState === "complete" && document.title !== "Escapade is offline"'));
     console.log('Verified Chromium offline navigation, a public-only cache, and online recovery.');
+
+    async function clickButton(text) {
+      await until(() => evaluate(`(() => {
+        const button = [...document.querySelectorAll('button')].find(node =>
+          !node.disabled && node.textContent.trim().startsWith(${JSON.stringify(text)}));
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`), 'button ' + text);
+    }
+
+    const onboarded = new Set();
+    let navigation = 0;
+    async function openPlannerAs(index) {
+      for (const part of fixture.cookies[index].split('; ')) {
+        const separator = part.indexOf('=');
+        const result = await send('Network.setCookie', { url: origin, name: part.slice(0, separator),
+          value: decodeURIComponent(part.slice(separator + 1)), path: '/' });
+        assert.equal(result.success, true);
+      }
+      if (!onboarded.has(index)) {
+        await send('Page.navigate', { url: origin + '/onboarding' });
+        await until(() => evaluate('location.pathname === "/onboarding" && document.body.textContent.includes("Step 1 of 4")'),
+          'onboarding for account ' + index);
+        await clickButton('Outdoor');
+        for (const step of [2, 3, 4]) {
+          await clickButton('Continue');
+          await until(() => evaluate('document.body.textContent.includes("Step ' + step + ' of 4")'), 'onboarding step ' + step);
+        }
+        await clickButton("Let's go");
+        await until(() => evaluate('location.pathname === "/"'), 'onboarding completion');
+        onboarded.add(index);
+      }
+      const query = '?fixture=' + ++navigation;
+      await send('Page.navigate', { url: origin + '/planner' + query });
+      await until(() => evaluate(`location.search === ${JSON.stringify(query)} &&
+        Boolean(document.querySelector("#synced-schedule form"))`), "planner for fixture account " + index);
+    }
+    await openPlannerAs(0);
+    const title = 'Browser offline fixture activity';
+    const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const field = label => `[...document.querySelectorAll("#synced-schedule form label")]
+      .find(node => node.firstChild.textContent === ${JSON.stringify(label)}).querySelector("input")`;
+    await evaluate(field('Title') + '.focus()');
+    await send('Input.insertText', { text: title });
+    for (const [label, value] of [['Date', day], ['Start time', '12:00']]) {
+      await evaluate(`(() => {
+        const input = ${field(label)};
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    }
+    const submit = await evaluate(`(() => {
+      const form = document.querySelector("#synced-schedule form");
+      const button = form.querySelector('button[type=submit]');
+      form.addEventListener('submit', () => { form.dataset.fixtureSubmitted = 'true'; });
+      button.scrollIntoView({ block: 'center' });
+      const box = button.getBoundingClientRect();
+      return { valid: form.checkValidity(), disabled: button.disabled, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+    assert.equal(submit.valid, true, 'Planner form validity');
+    assert.equal(submit.disabled, false, 'Planner submit enabled');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots'] });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: submit.x, y: submit.y, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: submit.x, y: submit.y, button: 'left', clickCount: 1 });
+    try {
+      await until(() => evaluate('document.querySelector("#synced-schedule")?.textContent.includes("Waiting to sync")'),
+        'queued activity in planner');
+    } catch (error) {
+      const details = await evaluate(`(() => {
+        const schedule = document.querySelector('#synced-schedule');
+        return { path: location.pathname, title: document.title, submitted: schedule?.querySelector('form')?.dataset.fixtureSubmitted,
+          alerts: [...(schedule?.querySelectorAll('[role=alert], [role=status]') ?? [])].map(node => node.textContent),
+          fields: [...(schedule?.querySelectorAll('input') ?? [])].map(node => [node.type, node.value]) };
+      })()`);
+      throw new Error(error.message + ': ' + JSON.stringify(details));
+    }
+
+    const queue = () => evaluate(`new Promise((resolve, reject) => {
+      const db = indexedDB.open('escapade-planner', 1);
+      db.onerror = () => reject(db.error);
+      db.onsuccess = () => {
+        const handle = db.result;
+        const request = handle.transaction('pending').objectStore('pending').getAll();
+        request.onsuccess = () => { resolve(request.result); handle.close(); };
+        request.onerror = () => { reject(request.error); handle.close(); };
+      };
+    })`);
+    const queued = await until(async () => (await queue())?.find(row => row.title === title), 'queue entry');
+    assert.equal(queued.subject, fixture.users[0].id);
+    assert.ok(queued.operationId);
+
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await openPlannerAs(1);
+    assert.equal((await queue()).find(row => row.title === title).operationId, queued.operationId);
+    assert.equal(await evaluate(`document.body.innerText.includes(${JSON.stringify(title)})`), false);
+    assert.deepEqual(await fixture.verify(title, day), []);
+
+    await openPlannerAs(0);
+    const [saved] = await until(async () => {
+      const rows = await fixture.verify(title, day);
+      return rows.length ? rows : null;
+    });
+    assert.equal(saved.operationId, queued.operationId);
+    await until(async () => !(await queue())?.some(row => row.title === title));
+    await openPlannerAs(0);
+    assert.equal((await fixture.verify(title, day)).length, 1);
+    console.log('Verified authenticated Chromium IndexedDB creation, account isolation and replay after reconnecting.');
   } finally {
     socket?.close();
-    if (browser.exitCode === null) {
+    if (browser.exitCode === null && browser.signalCode === null) {
       browser.kill();
       await once(browser, 'exit');
     }

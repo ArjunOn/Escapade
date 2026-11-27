@@ -19,6 +19,12 @@ const byToken = new Map(users.map((user, index) => ['synthetic-fixture-token-' +
 
 const auth = createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json');
+  if (request.headers.origin === origin) {
+    response.setHeader('Access-Control-Allow-Origin', origin);
+    response.setHeader('Access-Control-Allow-Headers', request.headers['access-control-request-headers'] ?? 'authorization, apikey');
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  }
+  if (request.method === 'OPTIONS') { response.writeHead(204); response.end(); return; }
   const send = (status, body) => {
     response.statusCode = status;
     response.end(JSON.stringify(body));
@@ -79,7 +85,7 @@ async function request(cookie, method, path, expected, body) {
 
 let app;
 async function stopApp() {
-  if (app && app.exitCode === null) {
+  if (app && app.exitCode === null && app.signalCode === null) {
     const exited = once(app, 'exit');
     app.kill();
     await exited;
@@ -98,7 +104,7 @@ async function startApp() {
         const response = await fetch(origin + '/api/v1/budgets', { signal: AbortSignal.timeout(1000) });
         if (response.status === 401) { clearTimeout(timeout); resolve(); return; }
       } catch { /* Retry while the local server starts. */ }
-      if (app.exitCode === null) setTimeout(poll, 250);
+      if (app.exitCode === null && app.signalCode === null) setTimeout(poll, 250);
     }
     poll();
   });
@@ -152,7 +158,16 @@ try {
   assert.equal((await request(owner, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 1);
   assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
-  if (process.env.ESCAPADE_BROWSER_PATH) await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp);
+  if (process.env.ESCAPADE_BROWSER_PATH) {
+    await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
+      cookies: [owner, other], users,
+      verify: async (title, day) => {
+        const range = new URLSearchParams({ from: day + 'T00:00:00.000Z', to: day + 'T23:59:59.999Z' });
+        return (await request(owner, 'GET', '/api/v1/planner/slots?' + range, 200))
+          .slots.filter(slot => slot.title === title);
+      },
+    });
+  }
 } finally {
   await stopApp();
   auth.closeAllConnections();

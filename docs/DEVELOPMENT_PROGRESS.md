@@ -281,3 +281,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Production registers a service worker that uses network-first navigation and a static public fallback during a connection failure. The worker caches only the fallback and excludes API requests. It does not persist account pages or responses.
 - The headless Chrome fixture verified the cache contents, navigation to the offline fallback after the loopback app stopped, and recovery after restart. Page-scoped offline emulation did not apply to the worker fetch in the first run. The actual outage rerun passed with production HTTP, PostgreSQL migration and restore. All twenty-nine unit tests and scoped lint passed.
 - Next independent task: verify actual IndexedDB enqueue and retry through the authenticated browser UI. The fallback explains reconnection and does not load private planner data from a fresh offline navigation.
+
+## Authenticated browser queue checkpoint
+
+- Headless Chrome completed the actual onboarding UI for two synthetic Auth sessions. With the planner mutation URL blocked, the first session submitted the planner form and persisted a queue entry in real IndexedDB.
+- After reconnecting, the second account could neither see nor replay the queued entry. Returning to the first account applied the original operation ID exactly once and cleared the queue. The public offline fallback, production build and HTTP workflow, and isolated database migration and restore also passed.
+- The fixture uses local Auth protocol responses. It does not validate a deployed Supabase instance. Next independent task: add offline reads from an account-scoped planner snapshot with explicit freshness and privacy safeguards.
