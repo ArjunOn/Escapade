@@ -56,6 +56,9 @@ const authUrl = 'http://127.0.0.1:' + auth.address().port;
 const key = 'fixture-anon-key';
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   CRON_SECRET: 'synthetic-ingestion-token',
+  ESCAPADE_EVENT_INGESTION_SOURCES: '',
+  EVENTBRITE_API_KEY: 'synthetic-disabled-eventbrite',
+  TICKETMASTER_API_KEY: 'synthetic-disabled-ticketmaster',
   NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key,
   NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true', ESCAPADE_REQUIRE_SYNC_DEVICE: 'true' };
 const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
@@ -167,6 +170,8 @@ try {
   });
   assert.equal(invalidIngestion.status, 400);
   assert.equal(invalidIngestion.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await request('', 'POST', '/api/events/ingest', 503, {}, operator),
+    { error: 'Event ingestion unavailable' });
   const foreignOrigin = { Origin: 'https://foreign.example.test', 'Sec-Fetch-Site': 'same-site' };
   const sameOrigin = { Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
   const budget = { currency: 'USD', limitMinor: '10000',

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { canIngestEvents, parseEventIngestionInput } from "@/lib/event-ingestion-policy";
-import { ingestAllSources } from "@/services/event-ingestion";
+import { canIngestEvents, configuredEventIngestion, parseEventIngestionInput } from "@/lib/event-ingestion-policy";
+import { ingestConfiguredSources } from "@/services/event-ingestion";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -11,8 +11,10 @@ export async function POST(request: NextRequest) {
   }
   const params = parseEventIngestionInput(request.body ? await request.json().catch(() => null) : {});
   if (!params) return NextResponse.json({ error: "Invalid ingestion parameters" }, { status: 400, headers });
+  const keys = configuredEventIngestion(process.env);
+  if (!keys) return NextResponse.json({ error: "Event ingestion unavailable" }, { status: 503, headers });
   try {
-    const results = await ingestAllSources(params);
+    const results = await ingestConfiguredSources(params, keys);
     return NextResponse.json({ success: true, results, total: results.reduce((s, r) => s + r.upserted, 0) }, { headers });
   } catch {
     return NextResponse.json({ error: "Event ingestion failed" }, { status: 500, headers });

@@ -3,7 +3,6 @@
  * Docs: https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/
  */
 
-const TM_API_KEY = process.env.TICKETMASTER_API_KEY || "EZq8nVHk2AjjxyyJDCbuuDr3m1HoWGMU";
 const BASE_URL = "https://app.ticketmaster.com/discovery/v2";
 
 export interface TicketmasterEvent {
@@ -41,6 +40,7 @@ export interface TicketmasterEvent {
 }
 
 export async function fetchTicketmasterEvents(params: {
+  apiKey: string,
   city?: string;
   latitude?: number;
   longitude?: number;
@@ -48,7 +48,7 @@ export async function fetchTicketmasterEvents(params: {
   daysAhead?: number;
   size?: number;
 }): Promise<TicketmasterEvent[]> {
-  const { city, latitude, longitude, radiusMiles = 25, daysAhead = 14, size = 50 } = params;
+  const { apiKey, city, latitude, longitude, radiusMiles = 25, daysAhead = 14, size = 50 } = params;
 
   const startDate = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const endDate = new Date();
@@ -56,7 +56,7 @@ export async function fetchTicketmasterEvents(params: {
   const endDateStr = endDate.toISOString().replace(/\.\d{3}Z$/, "Z");
 
   const queryParams: Record<string, string> = {
-    apikey: TM_API_KEY,
+    apikey: apiKey,
     startDateTime: startDate,
     endDateTime: endDateStr,
     size: size.toString(),
@@ -64,7 +64,7 @@ export async function fetchTicketmasterEvents(params: {
     countryCode: "US",
   };
 
-  if (latitude && longitude) {
+  if (latitude !== undefined && longitude !== undefined) {
     queryParams.latlong = `${latitude},${longitude}`;
     queryParams.radius = radiusMiles.toString();
     queryParams.unit = "miles";
@@ -75,11 +75,11 @@ export async function fetchTicketmasterEvents(params: {
   const url = `${BASE_URL}/events.json?${new URLSearchParams(queryParams).toString()}`;
 
   const response = await fetch(url, {
-    next: { revalidate: 3600 },
+    cache: "no-store", redirect: "error",
   });
 
   if (!response.ok) {
-    console.error("[Ticketmaster] Fetch failed:", response.status, await response.text());
+    console.error("[Ticketmaster] Fetch failed:", response.status);
     return [];
   }
 

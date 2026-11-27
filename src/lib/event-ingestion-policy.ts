@@ -2,6 +2,16 @@ import { timingSafeEqual } from 'node:crypto';
 
 const defaults = { lat: 42.3314, lng: -83.0458, city: "Detroit", radiusMiles: 30, daysAhead: 14 };
 
+export function configuredEventIngestion(env: Record<string, string | undefined>) {
+  const selection = env.ESCAPADE_EVENT_INGESTION_SOURCES?.trim();
+  if (!selection) return null;
+  const names = [...new Set(selection.split(",").map(name => name.trim()))];
+  const eventbrite = names.includes("eventbrite") ? env.EVENTBRITE_API_KEY?.trim() : undefined;
+  const ticketmaster = names.includes("ticketmaster") ? env.TICKETMASTER_API_KEY?.trim() : undefined;
+  if (names.length !== Number(Boolean(eventbrite)) + Number(Boolean(ticketmaster))) return null;
+  return { eventbrite, ticketmaster };
+}
+
 export function parseEventIngestionInput(body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some(key => !Object.hasOwn(defaults, key))) return null;

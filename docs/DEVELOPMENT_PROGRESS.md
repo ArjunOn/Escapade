@@ -650,3 +650,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Event ingestion is POST-only and requires the operator bearer token. It validates input before invoking providers and rejects malformed JSON, unsupported fields, and out-of-range inputs. Responses from the POST handler are uncached. Scheduled provider activation remains gated.
 - All 45 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified rejection of GET, missing bearer credentials, and malformed authorized input without calling a provider. Chromium was not rerun.
+
+## M3 explicit ingestion provider activation checkpoint
+
+- Removed checked-in fallback credentials from both provider adapters. Operators must explicitly select providers and supply server-side credentials for each selected provider. Invalid or incomplete configurations make no provider calls. Provider requests avoid fetch caching and redirects, and failure logs omit response bodies and fetch exceptions.
+- All 46 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified that even valid operator authorization and configured fixture credentials cannot trigger ingestion without an explicit source selection. Chromium and live providers were not exercised.
+- Previously committed credential values remain in history. If they are still active, their owners need to revoke or rotate them before activation.

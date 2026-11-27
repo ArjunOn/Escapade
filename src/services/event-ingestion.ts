@@ -27,7 +27,7 @@ export interface IngestionResult {
   errors: number;
 }
 
-export async function ingestEventbriteEvents(params: IngestionParams): Promise<IngestionResult> {
+async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): Promise<IngestionResult> {
   const result: IngestionResult = { source: "eventbrite", fetched: 0, upserted: 0, errors: 0 };
 
   if (!params.latitude || !params.longitude) {
@@ -37,6 +37,7 @@ export async function ingestEventbriteEvents(params: IngestionParams): Promise<I
 
   try {
     const events = await fetchEventbriteEvents({
+      apiKey,
       latitude: params.latitude,
       longitude: params.longitude,
       radiusMiles: params.radiusMiles,
@@ -60,18 +61,19 @@ export async function ingestEventbriteEvents(params: IngestionParams): Promise<I
         console.error("[Ingestion] Eventbrite upsert error:", err);
       }
     }
-  } catch (err) {
-    console.error("[Ingestion] Eventbrite fetch error:", err);
+  } catch {
+    console.error("[Ingestion] Eventbrite fetch failed");
   }
 
   return result;
 }
 
-export async function ingestTicketmasterEvents(params: IngestionParams): Promise<IngestionResult> {
+async function ingestTicketmasterEvents(params: IngestionParams, apiKey: string): Promise<IngestionResult> {
   const result: IngestionResult = { source: "ticketmaster", fetched: 0, upserted: 0, errors: 0 };
 
   try {
     const events = await fetchTicketmasterEvents({
+      apiKey,
       city: params.city,
       latitude: params.latitude,
       longitude: params.longitude,
@@ -96,19 +98,16 @@ export async function ingestTicketmasterEvents(params: IngestionParams): Promise
         console.error("[Ingestion] Ticketmaster upsert error:", err);
       }
     }
-  } catch (err) {
-    console.error("[Ingestion] Ticketmaster fetch error:", err);
+  } catch {
+    console.error("[Ingestion] Ticketmaster fetch failed");
   }
 
   return result;
 }
 
-export async function ingestAllSources(params: IngestionParams): Promise<IngestionResult[]> {
-  console.log("[Ingestion] Starting ingestion for params:", params);
-  const [eb, tm] = await Promise.all([
-    ingestEventbriteEvents(params),
-    ingestTicketmasterEvents(params),
-  ]);
-  console.log("[Ingestion] Complete:", eb, tm);
-  return [eb, tm];
+export function ingestConfiguredSources(params: IngestionParams, keys: { eventbrite?: string; ticketmaster?: string }) {
+  const requests: Promise<IngestionResult>[] = [];
+  if (keys.eventbrite) requests.push(ingestEventbriteEvents(params, keys.eventbrite));
+  if (keys.ticketmaster) requests.push(ingestTicketmasterEvents(params, keys.ticketmaster));
+  return Promise.all(requests);
 }

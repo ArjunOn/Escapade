@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canIngestEvents, parseEventIngestionInput } from '../src/lib/event-ingestion-policy.ts';
+import { canIngestEvents, configuredEventIngestion, parseEventIngestionInput } from '../src/lib/event-ingestion-policy.ts';
 
 test('event ingestion requires a configured secret and matching bearer token', () => {
   assert.equal(canIngestEvents(null, undefined), false);
@@ -23,4 +23,15 @@ test('ingestion accepts defaults and bounded search overrides', () => {
     { daysAhead: 91 }, { daysAhead: 0 }, { unknown: true }]) {
     assert.equal(parseEventIngestionInput(body), null);
   }
+});
+
+test('ingestion requires explicit selection and credentials for every selected provider', () => {
+  const env = { EVENTBRITE_API_KEY: 'fixture-eb', TICKETMASTER_API_KEY: 'fixture-tm' };
+  assert.equal(configuredEventIngestion(env), null);
+  assert.equal(configuredEventIngestion({ ESCAPADE_EVENT_INGESTION_SOURCES: 'ticketmaster' }), null);
+  assert.equal(configuredEventIngestion({ ...env, ESCAPADE_EVENT_INGESTION_SOURCES: 'eventbrite,unknown' }), null);
+  assert.deepEqual(configuredEventIngestion({ ...env, ESCAPADE_EVENT_INGESTION_SOURCES: 'ticketmaster' }),
+    { eventbrite: undefined, ticketmaster: 'fixture-tm' });
+  assert.deepEqual(configuredEventIngestion({ ...env, ESCAPADE_EVENT_INGESTION_SOURCES: 'eventbrite, ticketmaster' }),
+    { eventbrite: 'fixture-eb', ticketmaster: 'fixture-tm' });
 });

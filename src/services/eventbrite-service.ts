@@ -30,7 +30,6 @@ export interface EventbriteEvent {
   };
 }
 
-const EVENTBRITE_API_KEY = process.env.EVENTBRITE_API_KEY || "7TQSLIUJPK4EDS7OQSQC";
 const BASE_URL = "https://www.eventbriteapi.com/v3";
 
 const CATEGORY_MAP: Record<string, string> = {
@@ -54,13 +53,14 @@ const CATEGORY_MAP: Record<string, string> = {
 };
 
 export async function fetchEventbriteEvents(params: {
+  apiKey: string,
   latitude: number;
   longitude: number;
   radiusMiles?: number;
   daysAhead?: number;
   pageSize?: number;
 }): Promise<EventbriteEvent[]> {
-  const { latitude, longitude, radiusMiles = 25, daysAhead = 14, pageSize = 50 } = params;
+  const { apiKey, latitude, longitude, radiusMiles = 25, daysAhead = 14, pageSize = 50 } = params;
 
   const startDate = new Date();
   const endDate = new Date();
@@ -81,16 +81,15 @@ export async function fetchEventbriteEvents(params: {
     `${BASE_URL}/events/search/?${queryParams.toString()}`,
     {
       headers: {
-        Authorization: `Bearer ${EVENTBRITE_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      next: { revalidate: 3600 }, // Cache for 1 hour
+      cache: "no-store", redirect: "error",
     }
   );
 
   if (!response.ok) {
-    const error = await response.text();
-    console.error("[Eventbrite] Fetch failed:", response.status, error);
+    console.error("[Eventbrite] Fetch failed:", response.status);
     return [];
   }
 
