@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 const limit = 1000;
 const page = { take: limit + 1, orderBy: { id: "asc" } } as const;
@@ -13,8 +13,14 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true } } },
     });
     if (!profile) return { outcome: "missing" } as const;
+    const eligible = { privatePlanningGroupAllowed: true, authUserId: { not: null } } as const;
+    const readableGroup: Prisma.PlanningGroupWhereInput = {
+      owner: eligible,
+      OR: [{ ownerId: userId }, { members: { some: { ...owned, state: "ACTIVE", user: eligible } } }],
+    };
     const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
-      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory] = await Promise.all([
+      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
+      ownedGroups, memberships, publications, shares] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
         costMinor: true, baseCost: true, createdAt: true } }),
@@ -43,14 +49,35 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
           completed: true, rating: true } }),
       tx.budgetLog.findMany({ where: owned, ...page,
         select: { amount: true, category: true, direction: true, note: true, occurredAt: true } }),
+      tx.planningGroup.findMany({ where: { ownerId: userId }, ...page, select: { id: true, name: true } }),
+      tx.planningGroupMember.findMany({ where: owned, take: limit + 1, orderBy: { groupId: "asc" },
+        select: { groupId: true, role: true, state: true, invitationExpiresAt: true } }),
+      tx.groupItineraryItem.findMany({
+        where: { group: readableGroup, sourceSlot: { ...owned, cancelledAt: null, user: eligible } }, ...page,
+        select: { groupId: true, sourceSlotId: true, title: true, startsAt: true, endsAt: true, timeZone: true },
+      }),
+      tx.groupExpenseShare.findMany({
+        where: { ...owned, user: eligible, allocation: { group: readableGroup, shares: { every: { user: eligible } } } },
+        take: limit + 1, orderBy: { allocationId: "asc" },
+        select: { allocationId: true, amountMinor: true, allocation: { select: {
+          groupId: true, participantCount: true, _count: { select: { shares: true } },
+          sourceExpense: { select: { period: { select: { currency: true } } } },
+        } } },
+      }),
     ]);
     if ([availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
-      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory]
+      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
+      ownedGroups, memberships, publications, shares]
       .some(rows => rows.length > limit)) return { outcome: "too_large" } as const;
     return { outcome: "ready", archive: {
       version: 1, profile, availability, slots, goals, memory, savedEvents,
       privacy: { devices, grants, grantAccesses, deletionRequests },
       legacy: { weekends, plannedActivities, budgetHistory },
+      groups: { ownedGroups, memberships, publications, expenseShares: shares
+        .filter(({ allocation }) => allocation._count.shares === allocation.participantCount)
+        .map(({ allocationId, amountMinor, allocation }) => ({
+          allocationId, groupId: allocation.groupId, amountMinor: amountMinor.toString(), currency: allocation.sourceExpense.period.currency,
+        })) },
       activities: activities.map(row => ({ ...row, costMinor: row.costMinor?.toString() ?? null })),
       budgets: budgets.map(row => ({ ...row, limitMinor: row.limitMinor.toString() })),
       commitments: commitments.map(row => ({ ...row, amountMinor: row.amountMinor.toString() })),

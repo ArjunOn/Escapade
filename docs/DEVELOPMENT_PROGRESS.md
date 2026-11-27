@@ -600,3 +600,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Account privacy now downloads a browser-generated archive containing the signed-in account's local profile and history, verified-email legacy records, and pending planner changes. The archive excludes profile credential fields and queued account subjects.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium checked the downloaded file for owner data, queued changes, and exclusion of the other account and a synthetic legacy credential.
 - Shared server records and oversized server archives remain open.
+
+## NFR shared planner archive checkpoint
+
+- The synced archive now includes owned groups, the account's own membership history, its readable itinerary publications, and its own readable expense shares. Invitation credentials and other members' records are excluded. Eligibility and membership are evaluated in the archive snapshot.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified publication isolation, withdrawal of eligibility, exact personal expense shares, and invitation credential exclusion. Chromium was not rerun.
+- Handling for collections over 1,000 records remains open.

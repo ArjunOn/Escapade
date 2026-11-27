@@ -130,8 +130,14 @@ try {
   const editorItem = await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
   assert.ok(editorItem);
   assert.equal('reflection' in editorItem, false);
+  const editorArchive = (await readAccountExport(db, first.id)).archive.groups;
+  assert.deepEqual(editorArchive.publications.map(item => item.sourceSlotId), [editorSlot.id]);
+  assert.deepEqual(editorArchive.ownedGroups, []);
+  assert.equal(editorArchive.memberships[0].state, 'ACTIVE');
+  assert.ok(!('invitationId' in editorArchive.memberships[0]));
   await setGroupEligibility(first.id, false);
   assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
+  assert.deepEqual((await readAccountExport(db, first.id)).archive.groups.publications, []);
   assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [published]);
   await setGroupEligibility(first.id, true);
   assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
@@ -170,9 +176,12 @@ try {
   assert.deepEqual(Object.keys(viewerShare).sort(), ['amountMinor', 'currency', 'id']);
   assert.equal(ownerShare.currency, 'USD');
   assert.equal(BigInt(ownerShare.amountMinor) + BigInt(viewerShare.amountMinor), 9007199254740997n);
+  assert.deepEqual((await readAccountExport(db, first.id)).archive.groups.expenseShares,
+    [{ allocationId: publishedExpense.id, groupId: group.id, amountMinor: viewerShare.amountMinor, currency: 'USD' }]);
   assert.equal(await readGroupExpenseShare(db, group.id, 'test-b', publishedExpense.id), null);
   await setGroupEligibility(first.id, false);
   assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
+  assert.deepEqual((await readAccountExport(db, owner.id)).archive.groups.expenseShares, []);
   assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants),
     { outcome: 'invalid_participants' });
   assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
