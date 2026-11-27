@@ -8,7 +8,15 @@ export type QueuedPlannerSlot = {
   customActivityId?: string;
 };
 
-export type PlannerQueueEntry = QueuedPlannerSlot & { conflict?: string; canRevise?: boolean };
+type QueuedCancellation = {
+  kind: "cancel";
+  version: 1;
+  subject: string;
+  operationId: string;
+  slotId: string;
+};
+type PlannerOperation = (QueuedPlannerSlot & { kind?: "create" }) | QueuedCancellation;
+export type PlannerQueueEntry = PlannerOperation & { conflict?: string; canRevise?: boolean };
 
 function openQueue(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -41,11 +49,22 @@ export function storePlannerSlot(entry: PlannerQueueEntry) {
   return queueOperation("readwrite", store => store.put(entry));
 }
 
-export function removePlannerSlot(entry: QueuedPlannerSlot) {
+export function removePlannerSlot(entry: PlannerOperation) {
   return queueOperation("readwrite", store => store.delete([entry.subject, entry.operationId]));
 }
 
-export async function submitQueuedPlannerSlot(entry: QueuedPlannerSlot, signal?: AbortSignal) {
+export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: AbortSignal) {
+  if (entry.kind === "cancel") {
+    if (entry.version !== 1) return "pending";
+    const response = await fetch("/api/v1/planner/slots/" + encodeURIComponent(entry.slotId), {
+      method: "DELETE", headers: { "X-Escapade-Subject": entry.subject }, signal,
+    });
+    if (response.ok) return "saved";
+    if (response.status === 409 || response.status === 404) {
+      return { conflict: "Cancellation was rejected. Check the synced schedule.", canRevise: false };
+    }
+    return "pending";
+  }
   const { subject, operationId, title, startsAt, endsAt, timeZone, customActivityId } = entry;
   const response = await fetch("/api/v1/planner/slots", {
     method: "POST", headers: { "Content-Type": "application/json" }, signal,
@@ -94,7 +113,7 @@ export async function resolvePlannerConflict(entry: PlannerQueueEntry, replaceme
   } finally { db.close(); }
 }
 
-export async function markPlannerConflict(entry: QueuedPlannerSlot, result: { conflict: string; canRevise: boolean }) {
+export async function markPlannerConflict(entry: PlannerOperation, result: { conflict: string; canRevise: boolean }) {
   const db = await openQueue();
   try {
     await new Promise<void>((resolve, reject) => {

@@ -4,11 +4,15 @@ import { db } from "@/lib/db";
 import { cancelPlannerSlot } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const supabase = await createServerSupabaseClient();
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
+    const expectedSubject = request.headers.get("X-Escapade-Subject");
+    if (expectedSubject !== null && expectedSubject !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
     const actor = await resolveAppUser(db.user, user);
     const { id } = await params;
     const result = actor ? await cancelPlannerSlot(db, actor.id, id) : "missing";

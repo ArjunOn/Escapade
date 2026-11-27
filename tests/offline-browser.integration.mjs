@@ -114,7 +114,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }
     await openPlannerAs(0);
     const title = 'Browser offline fixture activity';
-    const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const midweek = new Date();
+    midweek.setDate(midweek.getDate() - ((midweek.getDay() + 6) % 7) + 2);
+    const day = midweek.toLocaleDateString('en-CA');
     const field = label => `[...document.querySelectorAll("#synced-schedule form label")]
       .find(node => node.firstChild.textContent === ${JSON.stringify(label)}).querySelector("input")`;
     await evaluate(field('Title') + '.focus()');
@@ -196,7 +198,24 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(1);
     await until(() => evaluate(`!${schedule}.textContent.includes("Loading synced activities")`), 'second account schedule loaded');
     assert.equal(await evaluate(`Boolean(${hasSavedSlot})`), false);
-    console.log('Verified authenticated Chromium IndexedDB creation, account isolation and replay after reconnecting.');
+    await openPlannerAs(0);
+    await until(() => evaluate(hasSavedSlot), 'slot rendered for cancellation');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    await evaluate('window.dispatchEvent(new Event("offline"))');
+    await until(() => evaluate(`${schedule}.textContent.includes("Queue cancellation")`), 'offline cancellation action');
+    await clickButton('Queue cancellation');
+    await until(() => evaluate(`${schedule}.textContent.includes("Confirm cancellation")`), 'cancellation confirmation');
+    await clickButton('Confirm cancellation');
+    const cancellation = await until(async () => (await queue()).find(row => row.kind === 'cancel'), 'queued cancellation');
+    assert.equal(cancellation.subject, fixture.users[0].id);
+    assert.equal(cancellation.version, 1);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await openPlannerAs(1);
+    assert.ok((await queue()).some(row => row.operationId === cancellation.operationId));
+    await openPlannerAs(0);
+    await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'cancellation synced');
+    await until(async () => (await fixture.verify(title, day)).length === 0, 'server slot cancelled');
+    console.log('Verified authenticated Chromium creation and cancellation replay, account isolation and offline schedule reads.');
   } finally {
     socket?.close();
     if (browser.exitCode === null && browser.signalCode === null) {

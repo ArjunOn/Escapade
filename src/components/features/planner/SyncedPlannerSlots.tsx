@@ -63,7 +63,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         if (result === "saved") {
           await removePlannerSlot(entry);
           if (!controller.signal.aborted) {
-            setNotice("Activity synced.");
+            setNotice(entry.kind === "cancel" ? "Synced activity cancelled." : "Activity synced.");
             setVersion(value => value + 1);
           }
         } else {
@@ -205,6 +205,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   }
 
   function review(entry: PlannerQueueEntry) {
+    if (entry.kind === "cancel") return;
     try {
       const fields = plannerConflictFields(entry);
       setTitle(entry.title); setCustomId(entry.customActivityId ?? "");
@@ -226,12 +227,12 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(endpoint + "/" + encodeURIComponent(id), { method: "DELETE" });
-      if (!response.ok) throw new Error("Cancellation unavailable");
-      setSlots(items => items.filter(item => item.id !== id));
+      await storePlannerSlot({ kind: "cancel", version: 1, subject, slotId: id, operationId: "cancel:" + id });
+      setQueue(await pendingPlannerSlots(subject));
       setCancelId("");
-      setNotice("Synced activity cancelled.");
-    } catch { setError("Could not confirm cancellation. Try again."); }
+      setNotice("Cancellation queued for sync.");
+      void syncQueue();
+    } catch { setError("Could not queue cancellation on this device."); }
     finally { setBusy(false); }
   }
 
@@ -255,10 +256,6 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           </div>
           {!connectionLost && <>{slot.budget ? <p>{formatLedgerAmount(slot.budget.amountMinor, slot.budget.currency)} · {slot.budget.settled ? "Settled" : "Committed"}</p>
             : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
-          {!slot.completedAt && (cancelId === slot.id ? <>
-            <button type="button" className="btn-secondary" disabled={busy} onClick={() => cancelSlot(slot.id)}>Confirm cancellation</button>
-            <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
-          </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>Cancel activity</button>)}
           <button type="button"
             className="btn-secondary" disabled={busy} onClick={() => setReflectionId(slot.id)}>
             {slot.completedAt ? "Completed · Edit reflection" : "Complete activity"}
@@ -274,13 +271,20 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
             setLinkId(""); setNotice("Budget commitment saved."); setVersion(value => value + 1);
           }} />}
           </>}
+          {!slot.completedAt && !queue.some(entry => entry.kind === "cancel" && entry.slotId === slot.id) &&
+            (cancelId === slot.id ? <>
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => cancelSlot(slot.id)}>Confirm cancellation</button>
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
+            </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>
+              {connectionLost ? "Queue cancellation" : "Cancel activity"}
+            </button>)}
         </li>)}
       </ul>
       {!connectionLost && cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}
       {queue.length > 0 && <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
         <h3 className="text-sm font-semibold">Pending synced activities</h3>
         {queue.map(entry => <div className="flex flex-wrap items-center gap-2 text-sm" key={entry.operationId}>
-          <span>{entry.title} · {entry.conflict ?? "Waiting to sync"}</span>
+          <span>{entry.kind === "cancel" ? "Activity cancellation" : entry.title} · {entry.conflict ?? "Waiting to sync"}</span>
           {entry.canRevise && <button type="button" disabled={busy} className="btn-secondary" onClick={() => review(entry)}>Revise</button>}
           {entry.conflict && <button type="button" disabled={busy} className="btn-secondary" onClick={() => void discard(entry)}>Discard rejected request</button>}
         </div>)}

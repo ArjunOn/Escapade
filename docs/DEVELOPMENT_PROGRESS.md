@@ -294,3 +294,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Planner reads from the UI include the expected Auth subject, which the server checks against the verified session. Successful list responses are private and non-cacheable.
 - All 29 unit tests, type checking, and scoped lint passed. The production HTTP and Chromium fixture verified the stale view, read-only controls, reconnection, and account isolation. Isolated PostgreSQL migration, replay, schema parity, and restore passed.
 - Fresh offline navigation still serves only the public fallback. The snapshot expiry timer has no dedicated browser assertion. Next independent work includes extending versioned offline replay beyond creation.
+
+## Offline cancellation replay checkpoint
+
+- A confirmed planner cancellation can queue from the open planner's offline view. The versioned entry contains a slot identifier and account binding, and replay uses the existing idempotent cancellation operation. The server checks the expected account against the verified session. Completed or missing slots surface a rejection; account mismatch and transient failures retain the request.
+- All 30 unit tests, type checking, and scoped lint passed. The production build and two-session HTTP fixture passed. Chromium verified IndexedDB enqueue, account isolation, and replay for both creation and cancellation. Isolated PostgreSQL migration, schema parity, and restore passed. The first integration run stopped on a duplicate browser helper declaration, which was removed before the passing rerun.
+- Remaining offline work includes completion and reflection, with stale-write and private draft handling. Fresh offline navigation still shows the public fallback.

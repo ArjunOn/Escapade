@@ -27,3 +27,23 @@ test('a rejected slot reopens in its original timezone and elapsed duration', ()
     endsAt: '2026-11-01T07:15:00.000Z', timeZone: 'America/New_York' }),
   { date: '2026-11-01', time: '01:30', duration: '45' });
 });
+
+test('queued cancellation preserves account binding and handles an incompatible version', async (t) => {
+  let status = 403;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status }));
+  const operation = { kind: 'cancel', version: 1, subject: 'subject-a', slotId: 'slot-a', operationId: 'cancel:slot-a' };
+  assert.equal(await submitQueuedPlannerSlot({ ...operation, version: 2 }), 'pending');
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await submitQueuedPlannerSlot(operation), 'pending');
+  status = 409;
+  assert.deepEqual(await submitQueuedPlannerSlot(operation), {
+    conflict: 'Cancellation was rejected. Check the synced schedule.', canRevise: false,
+  });
+  status = 204;
+  assert.equal(await submitQueuedPlannerSlot(operation), 'saved');
+  for (const call of fetch.mock.calls) {
+    assert.equal(call.arguments[0], '/api/v1/planner/slots/slot-a');
+    assert.equal(call.arguments[1].method, 'DELETE');
+    assert.equal(call.arguments[1].headers['X-Escapade-Subject'], operation.subject);
+  }
+});
