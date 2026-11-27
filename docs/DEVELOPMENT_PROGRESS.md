@@ -697,3 +697,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The owner API can issue grants after explicit confirmation for an operator-allowlisted consumer. It validates canonical UTC dates, caps the shared window and lifetime, serializes matching retries, and rejects replay of a revoked request. Issuance defaults off.
 - All 51 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP checked missing consent, unconfigured consumers, invalid windows, concurrent replay, and revocation replay.
 - The confirmation form and external consumer authentication and transport remain open. Chromium was not rerun.
+
+## M9 availability grant consent form checkpoint
+
+- Users can choose an allowlisted consumer, enter the UTC sharing window and expiry, review exactly which busy intervals the grant covers, and explicitly confirm. The UI preserves the confirmation details on a failed response so retries use the same scope.
+- All 51 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified editing before confirmation, issuing the approved grant, and persistence after reload.
+- External consumer authentication and transport remain open. No external access was enabled.

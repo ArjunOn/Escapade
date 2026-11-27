@@ -691,6 +691,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await openPlannerAs(0);
       await clickButton('View sharing grants');
       await until(() => evaluate(`${sharing}.textContent.includes("Access revoked")`), 'revocation persisted');
+      await clickButton('Set up availability sharing');
+      await until(() => evaluate(`Boolean(${sharing}.querySelector('select[name="consumer"] option[value=""]'))`), 'consent form rendered');
+      await evaluate(`(() => {
+        const form = ${sharing}.querySelector("form");
+        const moment = hours => new Date(Date.now() + hours * 3600000).toISOString().slice(0, 16);
+        form.elements.consumer.value = "fixture-consumer";
+        form.elements.from.value = moment(1);
+        form.elements.to.value = moment(2);
+        form.elements.expiresAt.value = moment(3);
+      })()`);
+      await clickButton('Review sharing grant');
+      await clickButton('Edit sharing details');
+      assert.equal(await evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`), false);
+      await clickButton('Review sharing grant');
+      await clickButton('Confirm sharing grant');
+      await until(() => evaluate(`${sharing}.textContent.includes("Availability grant saved")`), 'consented grant saved');
+      await openPlannerAs(0);
+      await clickButton('View sharing grants');
+      await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
+        'consented grant persisted');
     });
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
