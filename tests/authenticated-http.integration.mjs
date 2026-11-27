@@ -575,7 +575,7 @@ try {
             accesses: { create: { accessedAt: now } } },
         });
         try {
-          await check();
+          await check(grant.id);
           assert.ok((await fixtureDb.psAiaAvailabilityGrant.findUniqueOrThrow({ where: { id: grant.id } })).revokedAt);
         } finally {
           await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });

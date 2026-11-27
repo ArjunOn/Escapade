@@ -674,10 +674,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Withdraw deletion request');
     await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'request withdrawn');
     console.log('Verified Chromium deletion request confirmation, account isolation and withdrawal.');
-    await fixture.withAvailabilityGrant(async () => {
+    await fixture.withAvailabilityGrant(async grantId => {
       const sharing = 'document.querySelector(\'section[aria-label="Availability sharing"]\')';
       await clickButton('View sharing grants');
       await until(() => evaluate(`${sharing}.textContent.includes("browser-fixture-consumer")`), 'owner grant displayed');
+      assert.equal(await evaluate(`${sharing}.querySelector("input[readonly]").value`), grantId);
       await clickButton('View access history');
       await until(() => evaluate(`${sharing}.querySelectorAll('[aria-label="Recent access times"] li').length === 1`), 'access history displayed');
       await clickButton('Revoke availability access');
@@ -685,6 +686,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Revoke availability access');
       await clickButton('Confirm revoke access');
       await until(() => evaluate(`${sharing}.textContent.includes("Access revoked")`), 'revocation displayed');
+      assert.equal(await evaluate(`Boolean(${sharing}.querySelector("input[readonly]"))`), false);
       await openPlannerAs(1);
       await clickButton('View sharing grants');
       await until(() => evaluate(`${sharing}.textContent.includes("No availability sharing grants")`), 'foreign grants hidden');

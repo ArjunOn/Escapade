@@ -135,6 +135,10 @@ export function AvailabilityGrants({ subject }: { subject: string }) {
         <h3 className="font-medium">{grant.consumerId}</h3>
         <p>{displayTime(grant.startsAt)} – {displayTime(grant.endsAt)}</p>
         <p>{grant.revokedAt ? "Access revoked" : expired ? "Access expired" : `Expires ${displayTime(grant.expiresAt)}`}</p>
+        {!grant.revokedAt && !expired && <label className="block text-sm">Grant ID for {grant.consumerId}
+          <input className="block w-full rounded border px-2 font-mono" readOnly value={grant.id}
+            onFocus={event => event.currentTarget.select()} />
+        </label>}
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => history(grant.id)}>View access history</button>
         {access?.id === grant.id && (access.timestamps.length
           ? <ul aria-label="Recent access times">{access.timestamps.map((value, index) =>

@@ -18,6 +18,12 @@ Use the installed Chromium and PostgreSQL paths for the current workstation. The
 
 Production HTML is rendered per request to issue a fresh CSP nonce. Confirm that the release target preserves private, uncached document responses and account for dynamic rendering in the hosting capacity and budget review.
 
+### Availability integration activation
+
+For a separately approved consumer, assign one allowlisted identifier and provision one 32-byte random credential. Share the credential through an approved secret delivery channel and configure only its SHA-256 digest on the server. The account owner confirms the scope and provides the active grant ID shown in Availability sharing. Keep the transport disabled until TLS and request logging have been checked.
+
+In an authorized test environment, verify that an enabled consumer can read only the approved busy intervals, that access appears in the owner's history, and that revocation blocks further reads. Rotate a credential by replacing its digest, verify the previous credential returns HTTP 401, and verify the new credential against a test grant. Disabling transport stops all consumer reads. Removing an identifier from the allowlist stops new grants and consumer authentication for that identifier.
+
 ## Gates for a controlled rollout
 
 | Gate | Required evidence |

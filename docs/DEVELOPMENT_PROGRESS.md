@@ -715,3 +715,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Enabled transport limits an authenticated consumer to 30 requests per database-clock minute across app instances and grants. PostgreSQL admits concurrent requests atomically, and the endpoint returns HTTP 429 with Retry-After on exhaustion.
 - All 52 unit tests, scoped lint, production build with TypeScript checking, synthetic consumer and two-account HTTP, and isolated PostgreSQL migration and restore passed. PostgreSQL tests checked concurrent admission through two clients, consumer separation and minute rollover. HTTP checked the 429 response. Chromium was not rerun.
 - Deployed TLS and credential operations, perimeter limits for unauthenticated traffic, and production activation remain open.
+
+## M9 availability grant handoff checkpoint
+
+- The planner shows a selectable grant ID for an active, unexpired grant. The release runbook documents grant handoff, credential delivery, rotation and disabling the transport.
+- Scoped lint, production build with TypeScript checking, synthetic consumer and two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that the displayed ID matches the owner's stored grant and that the field disappears after revocation. The unit suite was not rerun for this UI and documentation slice.
+- Live credential operations and transport activation remain gated.
