@@ -3,6 +3,7 @@ import { readPlannerPreferences } from "./planner-preferences.ts";
 import { readAvailability } from "./owned-availability.ts";
 import { getBudgetSummary } from "./budget-period.ts";
 import { readPlannerMemory } from "./planner-memory.ts";
+import { readPlannerOccupancy } from "./planner-occupancy.ts";
 
 export async function loadItineraryConstraints(
   db: Pick<PrismaClient, "$transaction">,
@@ -14,10 +15,7 @@ export async function loadItineraryConstraints(
   return db.$transaction(async tx => {
     const budget = budgetId ? await getBudgetSummary(tx, userId, budgetId) : null;
     if (budgetId && (!budget || budget.currency !== "USD")) return null;
-    const slots = await tx.plannerSlot.findMany({
-      where: { userId, cancelledAt: null, startsAt: { lt: to }, endsAt: { gt: from } },
-      select: { startsAt: true, endsAt: true },
-    });
+    const slots = await readPlannerOccupancy(tx, userId, from, to);
     const memory = await readPlannerMemory(tx, userId, from);
     return { budget, memoryInterests: memory.items.map(item => item.interest),
       preferences: await readPlannerPreferences(tx, userId), availability: await readAvailability(tx, userId), occupied: slots.map(slot => ({

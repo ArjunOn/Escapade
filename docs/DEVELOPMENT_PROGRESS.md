@@ -517,3 +517,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Private group invitation, membership access and sharing now require separate server-managed eligibility. Withdrawal denies group access, hides the account's published itinerary items from other members, and withholds affected expense shares. Owner membership revocation still supports cleanup.
 - All 41 unit tests, regenerated Prisma client type checking, scoped lint, isolated PostgreSQL migration, schema parity and restore passed. Database fixtures verified denial by default, denial at invitation acceptance after withdrawal, and protection of shared itinerary and expense data. HTTP and browser suites were not rerun.
 - Guardian verification and regional activation remain gated. Independent work can proceed on the M9 permission-scoped integration contract.
+
+## M9 scoped planner availability checkpoint
+
+- Added an internal versioned PS AIA read contract for planner busy intervals. It requires a current grant from a trusted caller, bound to both the account and consumer, with an explicit scope, date range, expiry and revocation state. It returns only clipped, coalesced UTC intervals. The deterministic planner shares the same owner-scoped occupancy query.
+- All 43 unit tests, type checking, scoped lint and diff checks passed. Focused tests verified denial before database access and exact response fields using a synthetic repository fixture. PostgreSQL, HTTP and Chromium were not rerun for this slice.
+- External transport, client authentication, durable consent and audit records remain open. The contract has no external route or active integration.
