@@ -20,6 +20,15 @@ async function lockInventory(tx: Prisma.TransactionClient, inventoryId: string) 
   return inventory;
 }
 
+async function canReserveInventory(tx: Prisma.TransactionClient, actorId: string) {
+  const [allowed] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User"
+    WHERE id = ${actorId} AND "authUserId" IS NOT NULL AND "marketplaceReservationAllowed"
+    FOR SHARE
+  `;
+  return Boolean(allowed);
+}
+
 export async function createInventoryHold(
   db: Pick<PrismaClient, "$transaction">, inventoryId: string, actorId: string,
   request: { operationId: string; quantity: number }, asOf?: Date,
@@ -30,9 +39,7 @@ export async function createInventoryHold(
 
   return db.$transaction(async tx => {
     const inventory = await lockInventory(tx, inventoryId);
-    if (!inventory) return { outcome: "unavailable" } as const;
-    const user = await tx.user.findFirst({ where: { id: actorId, authUserId: { not: null } }, select: { id: true } });
-    if (!user) return { outcome: "unavailable" } as const;
+    if (!inventory || !await canReserveInventory(tx, actorId)) return { outcome: "unavailable" } as const;
     const now = asOf ?? new Date();
     const key = { inventoryId, userId: actorId, operationId: operationId.toLowerCase() };
     const existing = await tx.inventoryHold.findUnique({
@@ -85,7 +92,7 @@ export async function confirmInventoryReservation(
 ) {
   return db.$transaction(async tx => {
     const inventory = await lockInventory(tx, inventoryId);
-    if (!inventory) return { outcome: "unavailable" } as const;
+    if (!inventory || !await canReserveInventory(tx, actorId)) return { outcome: "unavailable" } as const;
     const hold = await tx.inventoryHold.findFirst({
       where: ownedHold(inventoryId, actorId, holdId), select: { ...reservationFields, expiresAt: true, releasedAt: true },
     });

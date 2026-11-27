@@ -144,7 +144,9 @@ try {
   const operation = { operationId: crypto.randomUUID(), quantity: 1 };
   assert.deepEqual(await createInventoryHold(db, inventory.id, owner.id, operation, now), { outcome: 'unavailable' });
   await db.marketplaceInventory.update({ where: { id: inventory.id }, data: { active: true } });
+  assert.deepEqual(await createInventoryHold(db, inventory.id, owner.id, operation, now), { outcome: 'unavailable' });
   assert.deepEqual(await createInventoryHold(db, inventory.id, 'test-b', operation, now), { outcome: 'unavailable' });
+  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = true WHERE id IN (${owner.id}, ${first.id})`;
   const competitors = [owner.id, first.id];
   const outcomes = await Promise.all(competitors.map(actor => createInventoryHold(db, inventory.id, actor, operation, now)));
   assert.deepEqual(outcomes.map(result => result.outcome).sort(), ['capacity', 'held']);
@@ -171,6 +173,11 @@ try {
     ...operation, operationId: crypto.randomUUID(),
   }, held.expiresAt);
   assert.equal(finalHold.outcome, 'held');
+  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = false WHERE id = ${winnerId}`;
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, acceptedQuote, held.expiresAt),
+    { outcome: 'unavailable' });
+  assert.deepEqual(await createInventoryHold(db, inventory.id, winnerId, operation, now), { outcome: 'unavailable' });
+  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = true WHERE id = ${winnerId}`;
   await db.marketplaceInventory.update({
     where: { id: inventory.id }, data: { unitPriceMinor: 500n },
   });
@@ -190,8 +197,10 @@ try {
   const afterExpiry = finalHold.hold.expiresAt;
   assert.deepEqual(await createInventoryHold(db, inventory.id, otherId, another, afterExpiry), { outcome: 'capacity' });
   assert.equal(await cancelInventoryReservation(db, inventory.id, otherId, finalHold.hold.id, afterExpiry), false);
+  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = false WHERE id = ${winnerId}`;
   assert.equal(await cancelInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), true);
   assert.equal(await cancelInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), true);
+  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = true WHERE id = ${winnerId}`;
   assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, acceptedQuote, afterExpiry),
     { outcome: 'closed' });
   assert.equal((await createInventoryHold(db, inventory.id, otherId, another, afterExpiry)).hold.quoteTotalMinor, '500');

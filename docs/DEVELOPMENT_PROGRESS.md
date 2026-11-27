@@ -505,3 +505,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - All 41 unit tests, type checking, scoped lint and diff whitespace checks passed. Added cases for grouping, negative subunit amounts, zero- and three-decimal currencies, Arabic digits and the unknown-currency fallback.
 - Production build, two-account HTTP, isolated PostgreSQL migration and restore, and Chromium passed in a follow-up run. Chromium verified JPY budget workflow under en-US and USD display under de-DE after reloading the same account.
 - M8 remains open for broader localization, regional policy and protected-account safeguards. No protected-user features were enabled.
+
+## M8 reservation eligibility checkpoint
+
+- The internal marketplace denies holds and confirmations by default, including retries after eligibility is withdrawn. Owner release and cancellation remain available. Eligibility is server-managed, omitted from profile responses, and excluded from the profile update schema.
+- All 41 unit tests, regenerated Prisma client type checking, scoped lint, isolated PostgreSQL migration, schema parity and restore passed. Database fixtures covered unapproved mapped users, policy withdrawal after a hold, and owner cancellation after withdrawal. HTTP and browser checks were not rerun for this slice.
+- Protected-account enrollment, guardian verification, and region-specific activation remain open. The next independent safeguard can cover group invitations and discoverability.

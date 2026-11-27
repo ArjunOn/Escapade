@@ -27,7 +27,8 @@ test('goal changes preserve zero progress and an explicitly cleared deadline', (
 });
 
 test('profile changes allow only a bounded nonblank display name', () => {
-  assert.deepEqual(parseProfilePatch({ name: '  Alex  ', authUserId: 'ignored' }), { name: 'Alex' });
+  assert.deepEqual(parseProfilePatch({ name: '  Alex  ', authUserId: 'ignored', marketplaceReservationAllowed: true }),
+    { name: 'Alex' });
   for (const input of [null, {}, { name: ' ' }, { name: 12 }, { name: 'a'.repeat(121) }]) {
     assert.equal(parseProfilePatch(input), null);
   }

@@ -29,6 +29,7 @@ model User {
   plannerSlots PlannerSlot[]
   plannerPreference PlannerPreference?
   plannerMemoryAllowed Boolean @default(false)
+  marketplaceReservationAllowed Boolean @default(false)
   plannerMemories PlannerMemory[]
   itineraryDrafts ItineraryDraft[]
   budgetLogs   BudgetLog[]
