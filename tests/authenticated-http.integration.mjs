@@ -138,7 +138,8 @@ try {
   assert.equal(loginPage.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(loginPage.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
   assert.equal(loginPage.headers.get('content-security-policy'),
-    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; connect-src 'self' " +
+      authUrl + " https://api.open-meteo.com");
   await loginPage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));

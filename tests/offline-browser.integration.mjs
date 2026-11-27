@@ -87,6 +87,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`;
     await send('Page.navigate', { url: origin + '/login' });
     await until(() => evaluate('Boolean(navigator.serviceWorker?.controller)'));
+    assert.equal(await evaluate(`new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 2000);
+      document.addEventListener("securitypolicyviolation", event => {
+        if (event.effectiveDirective !== "connect-src" || event.blockedURI !== "data") return;
+        clearTimeout(timer);
+        resolve(true);
+      }, { once: true });
+      fetch("data:text/plain,connection-fixture").catch(() => {});
+    })`), true, 'Chromium enforces the production connection policy');
     const cached = await evaluate('caches.open("escapade-offline-v1").then(c => c.keys()).then(rows => rows.map(r => new URL(r.url).pathname))');
     assert.deepEqual(cached, ['/offline.html']);
 

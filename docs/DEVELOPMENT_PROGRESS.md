@@ -621,3 +621,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added application-wide restrictions for framing, document base URLs, plug-in objects and form targets, plus no-referrer and browser capability headers. Removed verbose fetch URL logging. Script and connection restrictions remain open.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. HTTP asserted the response policies on the login page. The first Chromium run hit a navigation timeout and a fresh run passed.
+
+## M10 production browser connection policy checkpoint
+
+- Production CSP limits browser connections to the site, configured Auth origin, and the forecast origin only for weather-enabled builds. Development hot reload keeps its existing behavior.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP checked the exact configured origins. Chromium observed an enforced connect-src violation and passed the existing synthetic Auth and planner journeys.
+- Script policy and deployed-provider verification remain open.
