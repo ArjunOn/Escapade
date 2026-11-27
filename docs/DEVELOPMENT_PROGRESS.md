@@ -523,3 +523,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added an internal versioned PS AIA read contract for planner busy intervals. It requires a current grant from a trusted caller, bound to both the account and consumer, with an explicit scope, date range, expiry and revocation state. It returns only clipped, coalesced UTC intervals. The deterministic planner shares the same owner-scoped occupancy query.
 - All 43 unit tests, type checking, scoped lint and diff checks passed. Focused tests verified denial before database access and exact response fields using a synthetic repository fixture. PostgreSQL, HTTP and Chromium were not rerun for this slice.
 - External transport, client authentication, durable consent and audit records remain open. The contract has no external route or active integration.
+
+## M9 durable planner availability grants checkpoint
+
+- The internal PS AIA availability path can load an owner- and consumer-bound consent grant from PostgreSQL. Grants have a bounded availability window and lifetime. A read locks the grant through the occupancy query, so revocation waits for admitted reads and prevents later reads.
+- All 43 unit tests, regenerated Prisma client type checking, scoped lint, and isolated PostgreSQL migration, schema parity and restore passed. PostgreSQL fixtures verified clipped owner data, foreign-consumer and expired denial, and owner-only revocation. HTTP and Chromium were not rerun.
+- External client authentication, consent UI, access auditing and transport remain open. The database functions are internal and no external connector has been activated.

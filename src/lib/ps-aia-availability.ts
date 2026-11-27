@@ -4,6 +4,11 @@ import { readPlannerOccupancy } from "./planner-occupancy.ts";
 export const plannerAvailabilityScope = "escapade.planner.availability.read.v1";
 const maxWindowMs = 7 * 86_400_000;
 
+type Window = { from: Date; to: Date };
+function boundedWindow(from: Date, to: Date) {
+  return +from < +to && +to - +from <= maxWindowMs;
+}
+
 // Populated by a trusted caller after resolving both identities and the current grant.
 type Authorization = {
   applicationUserId: string;
@@ -21,7 +26,7 @@ type Authorization = {
 
 export async function readPsAiaPlannerAvailability(
   db: Pick<PrismaClient, "plannerSlot">, authorization: Authorization,
-  range: { from: Date; to: Date }, now = new Date(),
+  range: Window, now = new Date(),
 ) {
   const { applicationUserId, consumerId, grant } = authorization;
   const from = +range.from;
@@ -29,7 +34,7 @@ export async function readPsAiaPlannerAvailability(
   if (!applicationUserId || !consumerId || !grant || grant.applicationUserId !== applicationUserId ||
       grant.consumerId !== consumerId || grant.scope !== plannerAvailabilityScope || grant.revokedAt !== null ||
       !(+now < +grant.expiresAt && +grant.from <= from && to <= +grant.to &&
-        from < to && to - from <= maxWindowMs)) return null;
+        boundedWindow(range.from, range.to))) return null;
 
   const occupied = await readPlannerOccupancy(db, applicationUserId, range.from, range.to);
   const busy: { startsAt: number; endsAt: number }[] = [];
@@ -43,4 +48,54 @@ export async function readPsAiaPlannerAvailability(
   return { version: 1 as const, busy: busy.map(({ startsAt, endsAt }) => ({
     startsAt: new Date(startsAt).toISOString(), endsAt: new Date(endsAt).toISOString(),
   })) };
+}
+
+// Both identifiers originate in the trusted caller, after explicit owner consent.
+export async function createPsAiaAvailabilityGrant(
+  db: Pick<PrismaClient, "$transaction">, ownerId: string, consumerId: string,
+  range: Window, expiresAt: Date, now = new Date(),
+) {
+  if (!ownerId || !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(consumerId) ||
+      !boundedWindow(range.from, range.to) || !boundedWindow(now, expiresAt)) return null;
+  return db.$transaction(async tx => {
+    const user = await tx.user.findFirst({ where: { id: ownerId, authUserId: { not: null } }, select: { id: true } });
+    if (!user) return null;
+    return tx.psAiaAvailabilityGrant.create({
+      data: { userId: ownerId, consumerId, startsAt: range.from, endsAt: range.to, createdAt: now, expiresAt },
+      select: { id: true },
+    });
+  });
+}
+
+export async function revokePsAiaAvailabilityGrant(
+  db: Pick<PrismaClient, "psAiaAvailabilityGrant">, ownerId: string, grantId: string, now = new Date(),
+) {
+  const result = await db.psAiaAvailabilityGrant.updateMany({
+    where: { id: grantId, userId: ownerId, revokedAt: null, user: { authUserId: { not: null } } },
+    data: { revokedAt: now },
+  });
+  return result.count === 1;
+}
+
+export async function readGrantedPsAiaAvailability(
+  db: Pick<PrismaClient, "$transaction">, identities: { applicationUserId: string; consumerId: string },
+  grantId: string, range: Window, asOf?: Date,
+) {
+  return db.$transaction(async tx => {
+    const [grant] = await tx.$queryRaw<{
+      startsAt: Date; endsAt: Date; expiresAt: Date; revokedAt: Date | null;
+    }[]>`
+      SELECT g."startsAt", g."endsAt", g."expiresAt", g."revokedAt"
+      FROM "PsAiaAvailabilityGrant" g JOIN "User" u ON u.id = g."userId"
+      WHERE g.id = ${grantId} AND g."userId" = ${identities.applicationUserId}
+        AND g."consumerId" = ${identities.consumerId} AND u."authUserId" IS NOT NULL
+      FOR SHARE OF g, u
+    `;
+    return readPsAiaPlannerAvailability(tx, {
+      ...identities, grant: grant ? {
+        ...identities, scope: plannerAvailabilityScope, from: grant.startsAt, to: grant.endsAt,
+        expiresAt: grant.expiresAt, revokedAt: grant.revokedAt,
+      } : null,
+    }, range, asOf ?? new Date());
+  });
 }

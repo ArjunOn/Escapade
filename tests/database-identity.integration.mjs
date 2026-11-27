@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
+import { createPsAiaAvailabilityGrant, readGrantedPsAiaAvailability, revokePsAiaAvailabilityGrant } from '../src/lib/ps-aia-availability.ts';
 import {
   authorizePlannerSyncDevice, listPlannerSyncDevices, registerPlannerSyncDevice, revokePlannerSyncDevice,
   runPlannerMutation,
@@ -81,6 +82,20 @@ try {
       completedAt: endsAt, reflection: 'Private fixture reflection' },
   });
   const published = await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id);
+  const grantRange = { from: new Date(+startsAt + 60_000), to: endsAt };
+  const consentedAt = new Date(+startsAt - 3600_000);
+  const consumerId = 'synthetic-ps-aia';
+  const grant = await createPsAiaAvailabilityGrant(db, owner.id, consumerId, grantRange, startsAt, consentedAt);
+  const identity = { applicationUserId: owner.id, consumerId };
+  assert.equal(await createPsAiaAvailabilityGrant(db, 'test-b', consumerId, grantRange, startsAt, consentedAt), null);
+  assert.deepEqual(await readGrantedPsAiaAvailability(db, identity, grant.id, grantRange, consentedAt), {
+    version: 1, busy: [{ startsAt: grantRange.from.toISOString(), endsAt: endsAt.toISOString() }],
+  });
+  assert.equal(await readGrantedPsAiaAvailability(db, { ...identity, consumerId: 'foreign' }, grant.id, grantRange, consentedAt), null);
+  assert.equal(await readGrantedPsAiaAvailability(db, identity, grant.id, grantRange, startsAt), null);
+  assert.equal(await revokePsAiaAvailabilityGrant(db, first.id, grant.id, consentedAt), false);
+  assert.equal(await revokePsAiaAvailabilityGrant(db, owner.id, grant.id, consentedAt), true);
+  assert.equal(await readGrantedPsAiaAvailability(db, identity, grant.id, grantRange, consentedAt), null);
   assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
   assert.deepEqual(Object.keys(published).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
   assert.deepEqual(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), [published]);

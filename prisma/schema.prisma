@@ -46,6 +46,21 @@ model User {
   groupExpenseShares GroupExpenseShare[]
   inventoryHolds InventoryHold[]
   plannerSyncDevices PlannerSyncDevice[]
+  psAiaAvailabilityGrants PsAiaAvailabilityGrant[]
+}
+
+model PsAiaAvailabilityGrant {
+  id         String @id @default(cuid())
+  userId     String
+  consumerId String
+  startsAt   DateTime @db.Timestamptz(3)
+  endsAt     DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumerId])
 }
 
 model PlannerSyncDevice {
