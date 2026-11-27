@@ -570,3 +570,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The signed-in planner's Account privacy section lets an owner review the pending state, confirm a new request, or withdraw it. Retries in an open confirmation reuse the original operation ID. API calls are bound to the active account and bypass the offline mutation queue.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified backing out of confirmation, submission, persistence across sessions, account isolation, and withdrawal.
 - Actual deletion and retention across application data, sign-in identity and backups still require a fulfillment path. The UI records a request and reports its pending state.
+
+## NFR application account deletion checkpoint
+
+- Added an internal application-data deletion transaction. It requires an exact pending request and matching mapped identity, serializes with withdrawal, removes dependent legacy rows and affected shared allocations, and deletes the account with its cascading records.
+- All 43 unit tests, type checking, scoped lint, and isolated PostgreSQL migration and restore passed. The database fixture verified that cancelled and mismatched requests preserve data, and that fulfillment removes the target account and linked records while preserving another account and its ledger. HTTP and Chromium were not rerun.
+- Identity-provider deactivation, operator authorization and recovery across systems, backup retention, and browser data removal remain open. No production entry point was activated.

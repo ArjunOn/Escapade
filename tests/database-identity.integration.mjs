@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
+import { cancelDeletionRequest, submitDeletionRequest } from '../src/lib/account-deletion-request.ts';
+import { deleteRequestedApplicationAccount } from '../src/lib/fulfill-account-deletion.ts';
 import {
   createPsAiaAvailabilityGrant, listPsAiaAvailabilityAccess, readGrantedPsAiaAvailability, revokePsAiaAvailabilityGrant,
 } from '../src/lib/ps-aia-availability.ts';
@@ -24,7 +26,8 @@ if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || ta
 
 const db = new PrismaClient();
 try {
-  const owner = await resolveAppUser(db.user, { id: '00000000-0000-4000-8000-000000000001' });
+  const ownerSubject = '00000000-0000-4000-8000-000000000001';
+  const owner = await resolveAppUser(db.user, { id: ownerSubject });
   assert.deepEqual(owner, { id: 'test-a' });
   const subject = {
     id: '00000000-0000-4000-8000-000000000002',
@@ -296,6 +299,46 @@ try {
   console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');
   console.log('Verified private group invitations, role separation, revocation and stale-invite denial.');
   console.log('Verified identity resolution, safe provisioning, and owner-scoped goal mutations.');
+  {
+    const subject = crypto.randomUUID();
+    const departing = await db.user.create({
+      data: { authUserId: subject, email: 'deletion@example.test', name: 'Synthetic deletion account' },
+    });
+    const id = departing.id;
+    const requestId = crypto.randomUUID();
+    const cancelled = crypto.randomUUID();
+    await submitDeletionRequest(db, id, cancelled);
+    await cancelDeletionRequest(db, id, cancelled);
+    assert.equal(await deleteRequestedApplicationAccount(db, id, subject, cancelled), false);
+    await submitDeletionRequest(db, id, requestId);
+    assert.equal(await deleteRequestedApplicationAccount(db, id, ownerSubject, requestId), false);
+    assert.equal(await deleteRequestedApplicationAccount(db, owner.id, ownerSubject, requestId), false);
+    const weekend = await db.weekend.create({ data: { userId: id, startDate: startsAt, endDate: endsAt } });
+    const activity = await db.activity.create({ data: { userId: id, title: 'Legacy fixture', category: 'Art' } });
+    const legacy = await db.plannedActivity.create({
+      data: { weekendId: weekend.id, activityId: activity.id, date: startsAt, startTime: '10:00', durationMin: 60, cost: 0 },
+    });
+    const slot = await db.plannerSlot.create({ data: { ...schedule, title: 'Private slot', userId: id, operationId: 'deletion-fixture' } });
+    const ownPeriod = await db.budgetPeriod.create({
+      data: { userId: id, currency: 'USD', limitMinor: 1000n, startsAt, endsAt },
+    });
+    const ownCommitment = await db.budgetCommitment.create({
+      data: { periodId: ownPeriod.id, plannerSlotId: slot.id, amountMinor: 500n },
+    });
+    const ownExpense = await db.budgetExpense.create({
+      data: { periodId: ownPeriod.id, commitmentId: ownCommitment.id, amountMinor: 500n, occurredAt: startsAt },
+    });
+    assert.equal(await deleteRequestedApplicationAccount(db, id, subject, requestId), true);
+    assert.equal(await db.user.count({ where: { id } }), 0);
+    assert.equal(await db.plannedActivity.count({ where: { id: legacy.id } }), 0);
+    assert.equal(await db.plannerSlot.count({ where: { id: slot.id } }), 0);
+    assert.equal(await db.budgetExpense.count({ where: { id: ownExpense.id } }), 0);
+    assert.equal(await db.accountDeletionRequest.count({ where: { userId: id } }), 0);
+    assert.equal(await db.user.count({ where: { id: owner.id } }), 1);
+    assert.equal((await db.budgetExpense.findUniqueOrThrow({ where: { id: 'expense-a' } })).amountMinor, 9007199254740997n);
+    assert.equal(await deleteRequestedApplicationAccount(db, id, subject, requestId), false);
+    console.log('Verified pending-request application data deletion and unrelated account preservation.');
+  }
 } finally {
   await db.$disconnect();
 }
