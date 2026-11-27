@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { SyncedPreferences } from "@/components/features/planner/SyncedPreferences";
 import { SyncedAvailability } from "@/components/features/planner/SyncedAvailability";
 import { SyncedPlannerSlots } from "@/components/features/planner/SyncedPlannerSlots";
+import { AccountDeletionRequest } from "@/components/features/profile/AccountDeletionRequest";
 import { PlannerBudgetPanel } from "@/components/features/planner/PlannerBudgetPanel";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
@@ -322,6 +323,7 @@ export default function PlannerPage() {
       {user && <SyncedAvailability key={user.id} />}
       {user && <SyncedPreferences key={user.id} />}
       {user && <PlannerBudgetPanel key={user.id} />}
+      {user && <AccountDeletionRequest key={user.id} subject={user.id} />}
 
       {/* Add Activity Modal */}
       {showForm && (

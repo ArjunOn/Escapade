@@ -601,6 +601,28 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`navigator.languages[0] === "de-DE" &&
       ${budgetMetric('Limit')} === "100,00\u00a0$" && ${budgetMetric('Spent')} === "0,00\u00a0$"`),
       'German currency display after hydration');
+    await openPlannerAs(0);
+    await clickButton('Manage account deletion request');
+    await clickButton('Request account deletion');
+    const privacy = 'document.querySelector(\'section[aria-label="Account privacy"]\')';
+    await until(() => evaluate(`(() => {
+      const back = [...${privacy}.querySelectorAll("button")].find(button => button.textContent.trim() === "Back");
+      if (!back) return false;
+      back.click();
+      return true;
+    })()`), 'back from deletion confirmation');
+    await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'confirmation declined');
+    await clickButton('Request account deletion');
+    await clickButton('Confirm deletion request');
+    await until(() => evaluate(`${privacy}.textContent.includes("Account deletion request pending")`), 'deletion request pending');
+    await openPlannerAs(1);
+    await clickButton('Manage account deletion request');
+    await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'other account sees no request');
+    await openPlannerAs(0);
+    await clickButton('Manage account deletion request');
+    await clickButton('Withdraw deletion request');
+    await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'request withdrawn');
+    console.log('Verified Chromium deletion request confirmation, account isolation and withdrawal.');
     console.log('Verified Chromium expense settlement, reload persistence, synced goal progress and second-account isolation.');
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {

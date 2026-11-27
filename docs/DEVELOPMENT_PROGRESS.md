@@ -564,3 +564,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added a private owner-scoped API to submit, inspect, and cancel a deletion request. Submission requires explicit confirmation. One request may be pending at a time, matching retries return the existing request, and a cancelled request cannot be reopened by replay.
 - All 43 unit tests, type checking, scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. The HTTP fixture verified concurrent replay, cross-account denial, cancellation, and preservation of account data while requests are handled. Chromium was not rerun.
 - The user-facing request screen and deletion fulfillment across application data, sign-in identity, and backup retention remain open.
+
+## NFR account deletion request UI checkpoint
+
+- The signed-in planner's Account privacy section lets an owner review the pending state, confirm a new request, or withdraw it. Retries in an open confirmation reuse the original operation ID. API calls are bound to the active account and bypass the offline mutation queue.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified backing out of confirmation, submission, persistence across sessions, account isolation, and withdrawal.
+- Actual deletion and retention across application data, sign-in identity and backups still require a fulfillment path. The UI records a request and reports its pending state.
