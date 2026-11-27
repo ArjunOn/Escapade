@@ -255,6 +255,8 @@ model BudgetExpense {
   id           String   @id @default(cuid())
   periodId     String
   commitmentId String?
+  operationId  String?
+  description  String?
   amountMinor  BigInt
   occurredAt   DateTime @db.Timestamptz(3)
 
@@ -262,6 +264,7 @@ model BudgetExpense {
   commitment BudgetCommitment? @relation(fields: [periodId, commitmentId], references: [periodId, id], onDelete: NoAction)
 
   @@unique([periodId, commitmentId])
+  @@unique([periodId, operationId])
 }
 
 // ─── Engagement & AI ─────────────────────────────────────────────────────────

@@ -409,3 +409,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Synced budget creation, planner commitments, expense settlement and balance displays now use the budget currency's precision. Amount parsing and formatting use integer minor units and avoid conversion across currencies. Existing unrecognized codes remain usable in explicitly labeled raw minor units. Itinerary-generated commitments still require a USD budget.
 - All 38 unit tests, type checking, scoped lint, the production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium created a 1,250 JPY budget, linked a 125 JPY slot commitment, and verified settlement left 1,125 JPY. The existing USD workflow also passed.
 - Next independent finance work: support idempotent direct expenses that do not settle a commitment. Currency conversion and external financial connections remain separate.
+
+## M4 direct expense checkpoint
+
+- Synced budgets accept direct expenses with an exact amount, an in-period UTC date and optional description. The owner-scoped operation ID returns the same expense on exact retry and rejects changed details. Existing settlement requests continue to work and existing rows retain nullable new fields.
+- Chromium verified an interrupted direct expense in a JPY budget, identical retry, and the updated balance. Earlier browser runs exposed duplicate sibling keys that could retain a stale USD form. The passing run verified the selected form currency and exact request path.
+- All 38 unit tests, type checking, scoped lint, the production build, and isolated database migration, parity and restore passed. The two-account HTTP fixture verified concurrent idempotency, changed-payload rejection and foreign-budget denial.
+- Next independent M4 work is to show and verify paginated expense history, including direct and settled entries.

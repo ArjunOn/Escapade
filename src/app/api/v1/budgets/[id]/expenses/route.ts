@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { parseSettlement, settleBudgetCommitment } from "@/lib/budget-settlement";
+import { parseDirectExpense, parseSettlement, recordDirectExpense, settleBudgetCommitment } from "@/lib/budget-settlement";
 import { db } from "@/lib/db";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -9,8 +9,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const supabase = await createServerSupabaseClient();
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
+    const expectedSubject = request.headers.get("X-Escapade-Subject");
+    if (expectedSubject !== null && expectedSubject !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
 
-    const input = parseSettlement(await request.json().catch(() => null));
+    const body = await request.json().catch(() => null);
+    if (body && Object.hasOwn(body, "operationId")) {
+      const input = parseDirectExpense(body);
+      if (!input) return NextResponse.json({ code: "invalid_expense" }, { status: 400 });
+      const actor = await resolveAppUser(db.user, user);
+      const { id } = await params;
+      const result = actor ? await recordDirectExpense(db, actor.id, id, input) : { outcome: "missing" } as const;
+      switch (result.outcome) {
+        case "missing": return NextResponse.json({ code: "budget_not_found" }, { status: 404 });
+        case "outside_period": return NextResponse.json({ code: "outside_budget_period" }, { status: 400 });
+        case "conflict": return NextResponse.json({ code: "expense_key_conflict" }, { status: 409 });
+        case "recorded": return NextResponse.json({ expense: result.expense }, { status: result.created ? 201 : 200 });
+      }
+    }
+    const input = parseSettlement(body);
     if (!input) return NextResponse.json({ code: "invalid_settlement" }, { status: 400 });
     const actor = await resolveAppUser(db.user, user);
     if (!actor) return NextResponse.json({ code: "commitment_not_found" }, { status: 404 });

@@ -354,6 +354,20 @@ try {
       },
     });
   }
+  const direct = { operationId: crypto.randomUUID(), amountMinor: '125', occurredAt: new Date().toISOString(),
+    description: 'Synthetic direct expense' };
+  await request(other, 'POST', path + '/expenses', 404, direct);
+  const expenses = await Promise.all([201, 200].map(async () => {
+    const response = await fetch(origin + path + '/expenses', {
+      method: 'POST', headers: { Cookie: owner, 'Content-Type': 'application/json' },
+      body: JSON.stringify(direct), signal: AbortSignal.timeout(15000),
+    });
+    return { status: response.status, data: await response.json() };
+  }));
+  assert.deepEqual(expenses.map(result => result.status).sort(), [200, 201]);
+  assert.equal(expenses[0].data.expense.id, expenses[1].data.expense.id);
+  assert.equal(expenses[0].data.expense.commitmentId, null);
+  await request(owner, 'POST', path + '/expenses', 409, { ...direct, amountMinor: '126' });
 } finally {
   await stopApp();
   auth.closeAllConnections();

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { BudgetCommitments } from "./BudgetCommitments";
+import { DirectExpenseForm } from "./DirectExpenseForm";
 import { amountInputToMinor, formatLedgerAmount, ledgerCurrencies } from "@/lib/budget-display";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
@@ -22,7 +23,7 @@ function periodLabel(period: Period) {
   return period.currency + " · " + period.startsAt.slice(0, 10) + " to " + period.endsAt.slice(0, 10);
 }
 
-export function SyncedBudgetPanel() {
+export function SyncedBudgetPanel({ subject }: { subject: string }) {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [selected, setSelected] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -159,7 +160,9 @@ export function SyncedBudgetPanel() {
         </dl>
       )}
 
-      {selected && <BudgetCommitments key={selected} periodId={selected}
+      {summary && <DirectExpenseForm key={"expense:" + selected} periodId={selected} subject={subject}
+        currency={summary.currency} onSaved={() => setSummaryRevision(value => value + 1)} />}
+      {selected && <BudgetCommitments key={"commitments:" + selected} periodId={selected}
         currency={periods.find(period => period.id === selected)?.currency ?? ""}
         onChange={() => setSummaryRevision(value => value + 1)} />}
 

@@ -56,7 +56,7 @@ export default function BudgetPage() {
   return (
     <div className="space-y-5 max-w-3xl">
       <h1 className="page-header">Budget</h1>
-      {user && <SyncedBudgetPanel key={user.id} />}
+      {user && <SyncedBudgetPanel key={user.id} subject={user.id} />}
 
       {/* Budget Overview Card */}
       <div className="card p-5 space-y-4">

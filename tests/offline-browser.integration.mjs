@@ -461,6 +461,45 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Save expense');
     await until(() => evaluate(`${budgetMetric('Spent')} === "125 JPY" &&
       ${budgetMetric('Remaining')} === "1125 JPY"`), 'JPY expense settled without conversion');
+    const directForm = 'document.querySelector(\'form[aria-label="Direct expense"]\')';
+    assert.equal(await evaluate(`${directForm}.textContent.includes("Amount (JPY)")`), true);
+    await evaluate(`(() => {
+      const form = ${directForm};
+      form.elements.amount.value = "25";
+      form.elements.date.value = ${JSON.stringify(utcDate)};
+      form.elements.description.value = "Synthetic direct expense";
+    })()`);
+    await evaluate(`(() => {
+      const send = window.fetch.bind(window);
+      window.directExpenseAttempts = [];
+      window.fetch = (input, options) => {
+        if (String(input).endsWith("/expenses") && options?.method === "POST" &&
+          JSON.parse(options.body).description === "Synthetic direct expense") {
+          window.directExpenseAttempts.push({ path: String(input), body: options.body });
+          if (window.directExpenseAttempts.length === 1) return Promise.reject(new TypeError("Synthetic interruption"));
+        }
+        return send(input, options);
+      };
+    })()`);
+    assert.equal(await evaluate(`${directForm}.checkValidity()`), true);
+    await evaluate(`${directForm}.requestSubmit()`);
+    try {
+      await until(() => evaluate(`${directForm}.textContent.includes("Connection interrupted")`), 'direct expense interrupted');
+    } catch (error) {
+      const state = await evaluate(`({
+        alert: ${directForm}.querySelector("[role=alert]")?.textContent,
+        message: ${directForm}.textContent,
+        attempts: window.directExpenseAttempts.length,
+      })`);
+      throw new Error(error.message + ': ' + JSON.stringify(state));
+    }
+    await clickButton('Retry expense save');
+    await until(() => evaluate(`${budgetMetric('Spent')} === "150 JPY" &&
+      ${budgetMetric('Remaining')} === "1100 JPY"`), 'direct expense added once to JPY budget');
+    const attempts = await evaluate('window.directExpenseAttempts');
+    assert.equal(attempts.length, 2);
+    assert.deepEqual(attempts[0], attempts[1]);
+    assert.equal(attempts[0].path, '/api/v1/budgets/' + yenBudgetId + '/expenses');
 
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });
