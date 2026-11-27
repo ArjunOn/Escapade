@@ -5,8 +5,8 @@
 - Base: main at 42ce172f0ab227c5ec5bc405a1d3c012e7b395ad.
 - Development branch: codex/escapade-development in the linked development worktree.
 - Original main was left in place. The three modified tracked files and four untracked application source files were copied to the sibling preserved-local-app folder and verified by SHA-256. Original editor settings and the starter kit remain in the original worktree. No environment files were copied or staged.
-- Last closed task: M0.07 isolated PostgreSQL migration and restore. Verified at checkpoint 0da9d17.
-- Next executable task: M0.08 identity mapping. Verify real Supabase sign-in and two-user HTTP access against a disposable Auth service. Prepare a trusted legacy mapping workflow and continue independent API validation and domain checks while that integration is unavailable.
+- Latest verification and resume point are at the end of this record. The foundation table below summarizes early checkpoints and is supplemented by the subsequent evidence.
+- M0/M1 release evidence remains incomplete. The local Auth fixture covers two-session app authorization. Deployed sign-in and CI execution remain open. The browser fixture covers onboarding and planner flows. The complete preferences-to-itinerary-to-budget journey and broader accessibility checks remain open.
 
 ## Verified and partial tasks
 
@@ -19,8 +19,10 @@
 | M0.07 | Verified on a fresh PostgreSQL 16 loopback cluster. The baseline migration applied, replay reported no pending migrations, both schemas matched Prisma, and a synthetic user and goal survived dump and restore. The test server stopped. Supabase Auth is still unverified. |
 | M0.08 | Verified removal of local password authentication and migration of v0 browser data without restoring an active session. Added the nullable, unique authUserId column and verified its local PostgreSQL constraint and restore behavior. Profile and goal routes now use the verified subject mapping. Trusted backfill, deduplication of persistence and real sign-in verification remain open. |
 | M0.09 | Event-ingestion GET and POST now require the configured operator bearer token. Removed the automatic schedule, query credential and browser trigger. Discover refreshes the persisted catalog. Remaining work includes ownership mapping, policy coverage, provider consent and two-user tests. |
-| M0.10–M0.12 | Pending. |
-| M1–M10 | Pending. |
+| M0.10 | Independent planner, recommendation, and budget domain tests exist. Broader boundary review remains open. |
+| M0.11–M0.12 | Local verification is repeatable. The hosted CI example is inactive and the foundation release review remains open. |
+| M1 | See the subsequent checkpoints for UI, HTTP, and database evidence. M1.12 still needs the complete integrated journey. |
+| M2–M10 | Some offline capabilities have local verification. Full milestone verification remains open. |
 
 ## Files and verification
 
@@ -308,3 +310,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - All 31 unit tests, type checking, and scoped lint passed. The production HTTP fixture verified stale edit rejection, repeated completion, preservation of saved reflection, and cross-account denial. One browser run exercised the database overlap guard when the fixture tried to seed overlapping slots. The fixture now places its two synthetic slots adjacent to each other.
 - The corrected Chromium run verified status-only completion enqueue and replay through the planner. The production build, isolated migration, schema parity, and restore passed. Draft retention during connection loss has no dedicated browser assertion.
 - Next independent work includes auditing M0/M1 acceptance evidence against the approved plan, then addressing gaps in the full authenticated weekend journey and keyboard access. Fresh offline navigation still shows the public fallback.
+
+## M1 planner keyboard and reflection verification
+
+- Week navigation has accessible names and announces the selected range. The local activity list names check-in and removal controls and reveals removal on keyboard focus.
+- Chromium verified Tab and Enter navigation between weeks and keyboard submission of a synthetic reflection. During a simulated connection loss, the draft remained in the open editor and was absent from the IndexedDB queue. After reconnecting, the saved reflection was verified through the owner API. The first keyboard run timed out because the browser fixture omitted Enter's carriage-return input. It passed after correcting the input.
+- All 31 unit tests, scoped lint, the production build and type checks, two-session HTTP, and isolated PostgreSQL migration and restore passed. Repository-wide lint exited successfully with 25 warnings.
+- Next executable M1.12 work is to cover persisted preferences and availability, authoritative itinerary approval and replay, and budget outcomes in a single authenticated journey. Full keyboard, screen-reader, and contrast checks remain open. M0.11 still requires an executable CI workflow and hosted verification.

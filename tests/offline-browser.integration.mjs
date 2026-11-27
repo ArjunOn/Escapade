@@ -234,7 +234,46 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await evaluate('window.dispatchEvent(new Event("online"))');
     await until(() => evaluate(`(${completionRow})?.textContent.includes("Completed · Edit reflection")`), 'completion replay rendered');
-    console.log('Verified Chromium offline schedule reads, account isolation, and creation, cancellation and completion replay.');
+    async function press(key, code, windowsVirtualKeyCode) {
+      const params = { key, code, windowsVirtualKeyCode };
+      await send('Input.dispatchKeyEvent', key === 'Enter'
+        ? { type: 'keyDown', text: '\r', unmodifiedText: '\r', ...params }
+        : { type: 'rawKeyDown', ...params });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+    }
+    const week = 'document.querySelector("#planner-week").textContent';
+    const currentWeek = await evaluate(week);
+    await evaluate('document.querySelector(\'button[aria-label="Previous week"]\').focus()');
+    assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Previous week');
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate(`${week} !== ${JSON.stringify(currentWeek)}`), 'previous week selected by keyboard');
+    await press('Tab', 'Tab', 9);
+    assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Today');
+    await press('Tab', 'Tab', 9);
+    assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Next week');
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate(`${week} === ${JSON.stringify(currentWeek)} && Boolean(${completionRow})`), 'returned to saved week');
+
+    await evaluate(`[...(${completionRow}).querySelectorAll("button")].find(button => button.textContent.includes("Edit reflection")).focus()`);
+    await press('Enter', 'Enter', 13);
+    const textarea = `${schedule}.querySelector("textarea")`;
+    await until(() => evaluate(`Boolean(${textarea})`), 'reflection editor ready');
+    await evaluate(`${textarea}.focus()`);
+    const draft = 'Synthetic reflection kept during connection loss';
+    await send('Input.insertText', { text: draft });
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    await evaluate('window.dispatchEvent(new Event("offline"))');
+    await until(() => evaluate(`${schedule}.textContent.includes("Reconnect to save.")`), 'offline draft status');
+    assert.equal(await evaluate(`${textarea}.value`), draft);
+    assert.equal((await queue()).some(entry => JSON.stringify(entry).includes(draft)), false);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(() => evaluate(`!${schedule}.textContent.includes("Reconnect to save.")`), 'reflection save available');
+    await press('Tab', 'Tab', 9);
+    assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Save reflection');
+    await press('Enter', 'Enter', 13);
+    await until(async () => (await fixture.readCompletion(completionSlot.id)).reflection === draft, 'draft persisted after reconnection');
+    console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {
     socket?.close();
     if (browser.exitCode === null && browser.signalCode === null) {

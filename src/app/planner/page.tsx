@@ -11,7 +11,7 @@ import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
 import {
   Plus, Trash2, CheckCircle2, Circle, Clock, MapPin,
-  ChevronLeft, ChevronRight, DollarSign, Calendar, CloudRain
+  ChevronLeft, ChevronRight, DollarSign, CloudRain
 } from "lucide-react";
 import { getWeatherForecast, isRainy, isOutdoorEvent, type WeatherDay } from "@/services/weather-service";
 import {
@@ -80,14 +80,16 @@ export default function PlannerPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-header">My Week</h1>
-          <p className="page-subtitle">
+          <p id="planner-week" aria-live="polite" className="page-subtitle">
             {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setWeekStart(w => subWeeks(w, 1))} className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronLeft className="w-4 h-4" /></button>
+          <button aria-label="Previous week" aria-controls="planner-week" onClick={() => setWeekStart(w => subWeeks(w, 1))}
+            className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronLeft className="w-4 h-4" /></button>
           <button onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]">Today</button>
-          <button onClick={() => setWeekStart(w => addWeeks(w, 1))} className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronRight className="w-4 h-4" /></button>
+          <button aria-label="Next week" aria-controls="planner-week" onClick={() => setWeekStart(w => addWeeks(w, 1))}
+            className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronRight className="w-4 h-4" /></button>
           <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2 ml-2">
             <Plus className="w-4 h-4" /> Add Activity
           </button>
@@ -256,7 +258,7 @@ export default function PlannerPage() {
           <div className="space-y-2">
             {activitiesInWeek.map(act => (
               <div key={act.id} className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] group">
-                <button onClick={() => toggleActivity(act.id)}>
+                <button aria-label={`${act.completed ? "Undo check-in for" : "Check in for"} ${act.title}`} onClick={() => toggleActivity(act.id)}>
                   {act.completed
                     ? <CheckCircle2 className="w-5 h-5 text-[var(--color-success)]" />
                     : <Circle className="w-5 h-5 text-[var(--color-text-muted)]" />}
@@ -270,7 +272,8 @@ export default function PlannerPage() {
                   </div>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full text-white" style={{ background: getCatColor(act.category) }}>{act.category}</span>
-                <button onClick={() => removeActivity(act.id)} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-[var(--color-error)] hover:bg-red-50">
+                <button aria-label={`Remove ${act.title}`} onClick={() => removeActivity(act.id)}
+                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--color-error)] hover:bg-red-50">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
