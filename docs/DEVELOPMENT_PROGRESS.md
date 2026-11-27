@@ -691,3 +691,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The signed-in planner now displays availability grants and recent access times and prompts the owner before revoking access. Revoked grants remain visible. The controls do not issue new grants.
 - All 50 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. The browser exercised grant history, backing out of revocation, persisted revocation and second-account isolation. The first browser run surfaced a preexisting navigation assertion race, which was corrected before the passing rerun.
 - Consent-based grant issuance and authenticated external access remain open.
+
+## M9 consent-based availability grant issuance checkpoint
+
+- The owner API can issue grants after explicit confirmation for an operator-allowlisted consumer. It validates canonical UTC dates, caps the shared window and lifetime, serializes matching retries, and rejects replay of a revoked request. Issuance defaults off.
+- All 51 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP checked missing consent, unconfigured consumers, invalid windows, concurrent replay, and revocation replay.
+- The confirmation form and external consumer authentication and transport remain open. Chromium was not rerun.

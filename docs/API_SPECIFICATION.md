@@ -110,4 +110,6 @@ Ingestion is disabled by default. Following provider approval, a deployment may 
 
 ## Availability sharing grants
 
-GET /api/v1/account/availability-grants lists the signed-in account's grants in pages of 25. Use the returned next cursor as the after parameter. GET with an id returns the consumer and latest 25 access timestamps for that grant. DELETE with an id revokes an owned grant. Requests require a verified session and a matching X-Escapade-Subject. Responses are private and uncached. A revoked grant remains visible with its access history. This API offers no grant creation or external consumer access.
+GET /api/v1/account/availability-grants lists the signed-in account's grants in pages of 25. Use the returned next cursor as the after parameter. GET with an id returns the consumer and latest 25 access timestamps for that grant. DELETE with an id revokes an owned grant. Requests require a verified session and a matching X-Escapade-Subject. Responses are private and uncached. A revoked grant remains visible with its access history.
+
+GET with options=1 lists the consumer identifiers configured by the operator in the server-only ESCAPADE_AVAILABILITY_CONSUMERS allowlist. POST requires a configured consumerId, confirmed set to true, and canonical UTC from, to, and expiresAt timestamps. The availability window and grant lifetime are each limited to seven days. A matching active retry returns the existing grant. Replays of revoked grants are rejected. Grant issuance defaults off and does not activate external consumer access.

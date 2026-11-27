@@ -56,6 +56,7 @@ const authUrl = 'http://127.0.0.1:' + auth.address().port;
 const key = 'fixture-anon-key';
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   CRON_SECRET: 'synthetic-ingestion-token',
+  ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer',
   ESCAPADE_EVENT_INGESTION_SOURCES: '',
   EVENTBRITE_API_KEY: 'synthetic-disabled-eventbrite',
   TICKETMASTER_API_KEY: 'synthetic-disabled-ticketmaster',
@@ -442,6 +443,24 @@ try {
     assert.equal((await request(owner, 'GET', grantPath, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
   } finally {
     await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: seededGrant.id } });
+  }
+  assert.deepEqual(await request(owner, 'GET', grantsPath + '?options=1', 200, undefined, ownerSubject),
+    { consumers: ['fixture-consumer'] });
+  const consent = {
+    consumerId: 'fixture-consumer', confirmed: true, from: accessTime.toISOString(),
+    to: new Date(+accessTime + 3600_000).toISOString(), expiresAt: new Date(+accessTime + 7200_000).toISOString(),
+  };
+  await request(owner, 'POST', grantsPath, 400, { ...consent, confirmed: false }, ownerSubject);
+  await request(owner, 'POST', grantsPath, 403, { ...consent, consumerId: 'unconfigured' }, ownerSubject);
+  await request(owner, 'POST', grantsPath, 409, { ...consent, to: consent.from }, ownerSubject);
+  const consentResults = await Promise.all([1, 2].map(() => request(owner, 'POST', grantsPath, 200, consent, ownerSubject)));
+  assert.deepEqual(consentResults[0], consentResults[1]);
+  const issued = consentResults[0].grant.id;
+  try {
+    await request(owner, 'DELETE', grantsPath + '?id=' + issued, 204, undefined, ownerSubject);
+    await request(owner, 'POST', grantsPath, 409, consent, ownerSubject);
+  } finally {
+    await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: issued } });
   }
   const exportMarker = 'synthetic-large-archive';
   const withLargeArchive = async check => {

@@ -3,6 +3,12 @@ import { readPlannerOccupancy } from "./planner-occupancy.ts";
 
 export const plannerAvailabilityScope = "escapade.planner.availability.read.v1";
 const maxWindowMs = 7 * 86_400_000;
+const consumerIdentifier = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+
+export function configuredAvailabilityConsumers(value: string | undefined) {
+  const names = value?.trim() ? value.split(",").map(name => name.trim()) : [];
+  return names.every(name => consumerIdentifier.test(name)) ? [...new Set(names)] : [];
+}
 
 type Window = { from: Date; to: Date };
 function boundedWindow(from: Date, to: Date) {
@@ -55,13 +61,20 @@ export async function createPsAiaAvailabilityGrant(
   db: Pick<PrismaClient, "$transaction">, ownerId: string, consumerId: string,
   range: Window, expiresAt: Date, now = new Date(),
 ) {
-  if (!ownerId || !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(consumerId) ||
+  if (!ownerId || !consumerIdentifier.test(consumerId) ||
       !boundedWindow(range.from, range.to) || !boundedWindow(now, expiresAt)) return null;
   return db.$transaction(async tx => {
-    const user = await tx.user.findFirst({ where: { id: ownerId, authUserId: { not: null } }, select: { id: true } });
+    const [user] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "User" WHERE id = ${ownerId} AND "authUserId" IS NOT NULL FOR NO KEY UPDATE
+    `;
     if (!user) return null;
+    const data = { userId: ownerId, consumerId, startsAt: range.from, endsAt: range.to, expiresAt };
+    const existing = await tx.psAiaAvailabilityGrant.findFirst({
+      where: data, orderBy: { createdAt: "desc" }, select: { id: true, revokedAt: true },
+    });
+    if (existing) return existing.revokedAt ? null : { id: existing.id };
     return tx.psAiaAvailabilityGrant.create({
-      data: { userId: ownerId, consumerId, startsAt: range.from, endsAt: range.to, createdAt: now, expiresAt },
+      data: { ...data, createdAt: now },
       select: { id: true },
     });
   });

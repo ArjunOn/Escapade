@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { plannerAvailabilityScope, readPsAiaPlannerAvailability } from '../src/lib/ps-aia-availability.ts';
+import { configuredAvailabilityConsumers, plannerAvailabilityScope, readPsAiaPlannerAvailability } from '../src/lib/ps-aia-availability.ts';
 
 const from = new Date('2031-02-01T10:00:00Z');
 const to = new Date('2031-02-01T12:00:00Z');
@@ -8,6 +8,12 @@ const now = new Date('2031-02-01T09:00:00Z');
 const grant = { applicationUserId: 'fixture-user', consumerId: 'fixture-consumer',
   scope: plannerAvailabilityScope, from, to, expiresAt: from, revokedAt: null };
 const authorization = { applicationUserId: grant.applicationUserId, consumerId: grant.consumerId, grant };
+
+test('availability consumer selection defaults off and fails closed on malformed configuration', () => {
+  assert.deepEqual(configuredAvailabilityConsumers(undefined), []);
+  assert.deepEqual(configuredAvailabilityConsumers('alpha, https://not-a-consumer.example.test'), []);
+  assert.deepEqual(configuredAvailabilityConsumers('alpha, beta, alpha'), ['alpha', 'beta']);
+});
 
 test('PS AIA denies absent, mismatched, expired, revoked and out-of-range grants before querying', async () => {
   const db = { plannerSlot: { findMany() { assert.fail('Unauthorized reads must never query slots'); } } };
