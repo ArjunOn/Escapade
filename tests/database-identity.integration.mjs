@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
 import {
+  authorizePlannerSyncDevice, listPlannerSyncDevices, registerPlannerSyncDevice, revokePlannerSyncDevice,
+} from '../src/lib/planner-sync-device.ts';
+import {
   cancelInventoryReservation, confirmInventoryReservation, createInventoryHold, releaseInventoryHold,
 } from '../src/lib/inventory-hold.ts';
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
@@ -198,6 +201,24 @@ try {
   assert.equal((await createInventoryHold(db, multiple.id, owner.id, { ...operation, quantity: 2 }, now)).hold.quoteTotalMinor,
     '18014398509481986');
   await db.marketplaceInventory.delete({ where: { id: multiple.id } });
+  assert.equal(await registerPlannerSyncDevice(db, 'test-b', 'Unverified device', now), null);
+  const registered = await registerPlannerSyncDevice(db, owner.id, '  Local fixture device  ', now);
+  assert.equal(registered.device.label, 'Local fixture device');
+  assert.equal('tokenHash' in registered.device, false);
+  const stored = await db.plannerSyncDevice.findUniqueOrThrow({ where: { id: registered.device.id } });
+  assert.match(stored.tokenHash, /^[a-f0-9]{64}$/);
+  assert.notEqual(stored.tokenHash, registered.secret);
+  assert.deepEqual(await listPlannerSyncDevices(db, owner.id, now), [registered.device]);
+  assert.deepEqual(await listPlannerSyncDevices(db, first.id, now), []);
+  assert.equal(await authorizePlannerSyncDevice(db, owner.id, registered.device.id, registered.secret, now), true);
+  assert.equal(await authorizePlannerSyncDevice(db, first.id, registered.device.id, registered.secret, now), false);
+  assert.equal(await authorizePlannerSyncDevice(db, owner.id, registered.device.id, 'A'.repeat(43), now), false);
+  assert.equal(await authorizePlannerSyncDevice(db, owner.id, registered.device.id, registered.secret, registered.device.expiresAt), false);
+  assert.equal(await revokePlannerSyncDevice(db, first.id, registered.device.id, now), false);
+  assert.equal(await revokePlannerSyncDevice(db, owner.id, registered.device.id, now), true);
+  assert.equal(await authorizePlannerSyncDevice(db, owner.id, registered.device.id, registered.secret, now), false);
+  assert.deepEqual(await listPlannerSyncDevices(db, owner.id, now), []);
+  console.log('Verified sync device account binding, credential hashing, expiry and revocation.');
   console.log('Verified inventory capacity under concurrent requests, replay, expiry and owner-only release.');
   console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');
   console.log('Verified private group invitations, role separation, revocation and stale-invite denial.');

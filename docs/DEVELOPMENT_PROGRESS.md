@@ -472,3 +472,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - New holds store an exact currency and total snapshot. Confirmation requires the matching currency and decimal-string total. Inventory repricing affects new holds only. Older rows retain unknown quotes and require an explicitly priced new hold for confirmation.
 - All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified totals above JavaScript's safe integer range, quantity multiplication, wrong-price and wrong-currency denial, repricing, and exact replay.
 - No payment rails or external inventory were activated. Next independent roadmap work can advance M7 device-bound sync authorization and revocation while merchant activation remains gated.
+## M7 sync device registry checkpoint
+
+- Added an internal owner-scoped device registry for planner sync. Registration requires a mapped account, issues a random credential once, and stores only a hash. Credentials are valid for 30 days unless revoked. Listings return only active device metadata.
+- All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated database migration and restore passed. The database fixture verified account binding, credential mismatch, the expiry boundary, foreign revocation denial, and immediate denial after owner revocation.
+- Existing queues still replay through the account-bound path. Next work needs a device-credential enrollment and replay path plus a migration strategy for existing browser entries.

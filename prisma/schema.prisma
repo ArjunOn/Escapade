@@ -43,6 +43,20 @@ model User {
   groupMemberships PlanningGroupMember[]
   groupExpenseShares GroupExpenseShare[]
   inventoryHolds InventoryHold[]
+  plannerSyncDevices PlannerSyncDevice[]
+}
+
+model PlannerSyncDevice {
+  id          String @id @default(cuid())
+  userId      String
+  label       String
+  tokenHash   String @unique
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model MarketplaceInventory {
