@@ -8,6 +8,7 @@ type Event = {
   cost?: number | null;
   costMax?: number | null;
   currency?: string | null;
+  isFree?: boolean;
 };
 
 function interval(start: Date | string, end: Date | string) {
@@ -35,6 +36,7 @@ export function selectItinerary(
 
     if (typeof event.cost !== "number" || !Number.isFinite(event.cost) || event.cost < 0) continue;
     const cost = Math.max(event.cost, event.costMax ?? event.cost);
+    if (cost === 0 && event.isFree !== true) continue;
     const amountMinor = usdInputToMinor(String(cost));
     if (amountMinor === null || (amountMinor !== "0" && event.currency !== "USD")) continue;
     const amount = BigInt(amountMinor);

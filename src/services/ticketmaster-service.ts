@@ -90,6 +90,8 @@ export async function fetchTicketmasterEvents(params: {
 export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
   const venue = event._embedded?.venues?.[0];
   const price = event.priceRanges?.[0];
+  const priced = price && Number.isFinite(price.min) && Number.isFinite(price.max) &&
+    price.min >= 0 && price.max >= price.min && /^[A-Z]{3}$/.test(price.currency);
   const classification = event.classifications?.[0];
   const bestImage = event.images?.find(i => i.ratio === "16_9" && i.width > 500)
     || event.images?.[0];
@@ -111,11 +113,11 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
     description: event.info?.slice(0, 500) || null,
     startDateTime: new Date(startRaw),
     endDateTime: event.dates.end?.dateTime ? new Date(event.dates.end.dateTime) : null,
-    cost: price?.min ?? 0,
-    costMax: price?.max ?? null,
-    currency: price?.currency || "USD",
+    cost: priced ? price.min : 0,
+    costMax: priced ? price.max : null,
+    currency: priced ? price.currency : "USD",
     isVirtual: false,
-    isFree: !price || price.min === 0,
+    isFree: Boolean(priced && price.max === 0),
     locationName: venue?.name || null,
     address: venue?.address?.line1 || null,
     lat: venue?.location?.latitude ? parseFloat(venue.location.latitude) : null,

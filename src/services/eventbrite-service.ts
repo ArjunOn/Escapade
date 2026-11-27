@@ -100,12 +100,12 @@ export async function fetchEventbriteEvents(params: {
 export function mapEventbriteToExternalEvent(event: EventbriteEvent) {
   const venue = event.venue;
   const ticketing = event.ticket_availability;
-  const cost = ticketing?.minimum_ticket_price
-    ? parseFloat(ticketing.minimum_ticket_price.major_value)
-    : 0;
-  const costMax = ticketing?.maximum_ticket_price
-    ? parseFloat(ticketing.maximum_ticket_price.major_value)
-    : undefined;
+  const minimum = ticketing?.minimum_ticket_price;
+  const maximum = ticketing?.maximum_ticket_price;
+  const cost = minimum && /^\d+(?:\.\d+)?$/.test(minimum.major_value) ? Number(minimum.major_value) : NaN;
+  const costMax = maximum && /^\d+(?:\.\d+)?$/.test(maximum.major_value) ? Number(maximum.major_value) : NaN;
+  const priced = Boolean(minimum && maximum && /^[A-Z]{3}$/.test(minimum.currency) && minimum.currency === maximum.currency &&
+    Number.isFinite(cost) && Number.isFinite(costMax) && cost <= costMax && costMax > 0);
 
   return {
     sourceId: event.id,
@@ -114,11 +114,11 @@ export function mapEventbriteToExternalEvent(event: EventbriteEvent) {
     description: event.description?.text?.slice(0, 500) || null,
     startDateTime: new Date(event.start.utc),
     endDateTime: event.end?.utc ? new Date(event.end.utc) : null,
-    cost,
-    costMax: costMax ?? null,
-    currency: ticketing?.minimum_ticket_price?.currency || "USD",
+    cost: priced ? cost : 0,
+    costMax: priced ? costMax : null,
+    currency: priced ? minimum!.currency : "USD",
     isVirtual: !venue,
-    isFree: event.is_free || cost === 0,
+    isFree: event.is_free === true && !priced,
     locationName: venue?.name || null,
     address: venue?.address?.localized_address_display || null,
     lat: venue?.address?.latitude ? parseFloat(venue.address.latitude) : null,

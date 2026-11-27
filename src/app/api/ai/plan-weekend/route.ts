@@ -268,7 +268,7 @@ export async function POST(request: NextRequest) {
         weekday: "short", month: "short", day: "numeric",
         hour: "numeric", minute: "2-digit",
       });
-      const costStr  = e.isFree ? "Free" : `$${e.cost ?? 0}`;
+      const costStr = e.isFree ? "Free" : (e.cost || e.costMax) ? `$${e.costMax ?? e.cost}` : "Price unavailable";
       const location = e.locationName || e.location || "Local venue";
       const category = e.category || e.sourceName || "";
       const ticketLine = e.url ? ` | Tickets: ${e.url}` : "";

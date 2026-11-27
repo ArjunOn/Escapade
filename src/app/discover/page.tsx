@@ -105,7 +105,9 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
         <div className="flex items-center justify-between pt-2 border-t border-[var(--color-border-light)]">
           <span className={cn("text-xs font-semibold",
             event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-primary)]")}>
-            {event.isFree ? "Free" : `$${event.cost}${event.costMax && event.costMax !== event.cost ? `–$${event.costMax}` : ""}`}
+            {event.isFree ? "Free" : (event.cost || event.costMax)
+              ? `$${event.cost}${event.costMax && event.costMax !== event.cost ? `–$${event.costMax}` : ""}`
+              : "Price unavailable"}
           </span>
           <div className="flex items-center gap-1">
             {event.url && <a href={event.url} target="_blank" rel="noopener noreferrer"

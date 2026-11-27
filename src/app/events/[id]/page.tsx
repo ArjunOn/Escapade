@@ -117,7 +117,7 @@ export default async function EventPage({ params }: Props) {
               <span className="font-semibold text-[var(--color-success)]">Free</span>
             ) : (
               <span className="font-medium text-[var(--color-text-primary)]">
-                ${event.cost}{event.costMax && ` – $${event.costMax}`}
+                {event.cost || event.costMax ? `$${event.cost}${event.costMax ? ` – $${event.costMax}` : ""}` : "Price unavailable"}
               </span>
             )}
           </div>

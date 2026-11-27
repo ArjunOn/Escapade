@@ -33,7 +33,8 @@ test('the draft excludes occupied, overlapping, unpriced and unaffordable events
 test('zero budget includes only verified zero-cost slots and keeps their real times', () => {
   const result = selectItinerary([
     event('Paid', '11:00', '12:00', 1, { isFree: true }),
-    event('Free', '12:00', '13:00', 0),
+    event('Unknown', '11:00', '12:00', 0),
+    event('Free', '12:00', '13:00', 0, { isFree: true }),
     event('Past', '08:00', '09:00', 0),
   ], 0, [], now);
   assert.deepEqual(result.items.map(item => item.title), ['Free']);
@@ -42,7 +43,7 @@ test('zero budget includes only verified zero-cost slots and keeps their real ti
 });
 
 test('synced remaining balances are exact minor units and overdrawn periods allow only free events', () => {
-  const events = [event('One cent', '11:00', '12:00', 0.01), event('Free', '12:00', '13:00', 0)];
+  const events = [event('One cent', '11:00', '12:00', 0.01), event('Free', '12:00', '13:00', 0, { isFree: true })];
   assert.equal(selectItinerary(events, '1', [], now).totalMinor, '1');
   assert.deepEqual(selectItinerary(events, '-1', [], now).items.map(item => item.title), ['Free']);
 });

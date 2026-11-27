@@ -656,3 +656,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Removed checked-in fallback credentials from both provider adapters. Operators must explicitly select providers and supply server-side credentials for each selected provider. Invalid or incomplete configurations make no provider calls. Provider requests avoid fetch caching and redirects, and failure logs omit response bodies and fetch exceptions.
 - All 46 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified that even valid operator authorization and configured fixture credentials cannot trigger ingestion without an explicit source selection. Chromium and live providers were not exercised.
 - Previously committed credential values remain in history. If they are still active, their owners need to revoke or rotate them before activation.
+
+## M3 unknown provider pricing checkpoint
+
+- Provider adapters distinguish missing or invalid prices from verified free events. Deterministic recommendations and itinerary selection require explicit free evidence for a zero-cost event. Discovery, event details, and planner context label unknown prices accordingly.
+- The migration clears historic free labels from Eventbrite and Ticketmaster rows with zero cost and no maximum price. It was applied only in disposable PostgreSQL. Previously explicit provider-free rows with this same legacy shape will need a fresh source check to regain the free label.
+- All 47 unit tests, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. Scoped lint had no errors and one existing unused-variable warning. Synthetic provider mapping tests exercised unknown, malformed and confirmed zero prices. Live providers and Chromium were not exercised.

@@ -30,7 +30,7 @@ export interface IngestionResult {
 async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): Promise<IngestionResult> {
   const result: IngestionResult = { source: "eventbrite", fetched: 0, upserted: 0, errors: 0 };
 
-  if (!params.latitude || !params.longitude) {
+  if (params.latitude === undefined || params.longitude === undefined) {
     console.warn("[Ingestion] Eventbrite requires lat/lng");
     return result;
   }

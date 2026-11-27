@@ -77,7 +77,7 @@ function fitsAvailability(event: EventForScoring, windows: AvailabilityWindow[])
 function fitsBudget(event: EventForScoring, remaining: number): boolean {
   const maximum = Math.max(event.cost, event.costMax ?? event.cost);
   if (!Number.isFinite(event.cost) || event.cost < 0 || !Number.isFinite(maximum)) return false;
-  if (maximum === 0) return true;
+  if (maximum === 0) return event.isFree;
   return (event.currency ?? "USD") === "USD" && Number.isFinite(remaining) && maximum <= remaining;
 }
 
