@@ -627,3 +627,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Production CSP limits browser connections to the site, configured Auth origin, and the forecast origin only for weather-enabled builds. Development hot reload keeps its existing behavior.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP checked the exact configured origins. Chromium observed an enforced connect-src violation and passed the existing synthetic Auth and planner journeys.
 - Script policy and deployed-provider verification remain open.
+
+## M10 production script policy checkpoint
+
+- Production CSP allows same-origin scripts and blocks inline event handlers and eval. Inline script blocks remain allowed for Next.js hydration on prerendered pages.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified the directive and Chromium checked that an inline event handler was blocked while the planner exercised normal hydration and interaction.
+- A nonce or hash strategy for inline script blocks and deployed-provider verification remain open.

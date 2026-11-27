@@ -96,6 +96,19 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       }, { once: true });
       fetch("data:text/plain,connection-fixture").catch(() => {});
     })`), true, 'Chromium enforces the production connection policy');
+    assert.equal(await evaluate(`new Promise(resolve => {
+      const button = document.createElement("button");
+      button.setAttribute("onclick", "this.dataset.executed = 'yes'");
+      const timer = setTimeout(() => resolve(false), 2000);
+      document.addEventListener("securitypolicyviolation", event => {
+        if (event.effectiveDirective !== "script-src-attr") return;
+        clearTimeout(timer);
+        resolve(button.dataset.executed !== "yes");
+      }, { once: true });
+      document.body.append(button);
+      button.click();
+      button.remove();
+    })`), true, 'Chromium blocks inline event handlers');
     const cached = await evaluate('caches.open("escapade-offline-v1").then(c => c.keys()).then(rows => rows.map(r => new URL(r.url).pathname))');
     assert.deepEqual(cached, ['/offline.html']);
 

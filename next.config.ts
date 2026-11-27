@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-function browserConnectionPolicy() {
+function productionBrowserPolicy() {
   if (process.env.NODE_ENV !== "production") return "";
   const origins = ["'self'"];
   const configuredAuth = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -12,7 +12,7 @@ function browserConnectionPolicy() {
     origins.push(url.origin);
   }
   if (process.env.NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED === "true") origins.push("https://api.open-meteo.com");
-  return "; connect-src " + origins.join(" ");
+  return "; connect-src " + origins.join(" ") + "; script-src 'self' 'unsafe-inline'; script-src-attr 'none'";
 }
 
 const nextConfig: NextConfig = {
@@ -50,7 +50,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Content-Security-Policy",
-            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" + browserConnectionPolicy() },
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" + productionBrowserPolicy() },
         ],
       },
     ];
