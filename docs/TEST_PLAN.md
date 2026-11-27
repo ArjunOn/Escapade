@@ -39,6 +39,8 @@ The HTTP fixture verifies planner-memory ranking before consent, with a saved in
 
 Calendar export coverage includes iCalendar escaping and UTF-8 folding, owner-only HTTP download and private-field exclusion. Chromium uses its disposable profile directory as the download destination and verifies the resulting calendar file.
 
+Calendar import coverage includes UTC and named time zones, rejection of ambiguous local times and malformed files, and skipping recurring or duplicate events. Chromium previews a file before any save, selects one of two events, and checks that importing it again returns the existing slot. The unselected event remains absent.
+
 ## Hosted verification
 
 The Escapade verification workflow is configured for manual dispatch. It installs from the lockfile, runs lint, type checking and unit tests, and invokes the same disposable PostgreSQL, production HTTP and Chromium verifier on the Ubuntu runner. The first hosted run and any change to required checks remain separate release decisions.

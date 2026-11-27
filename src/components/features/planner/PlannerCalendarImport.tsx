@@ -1,0 +1,75 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { calendarImportOperationId, maxCalendarBytes, parsePlannerCalendar } from "@/lib/planner-calendar-import";
+import { storeImportedPlannerSlots } from "@/lib/planner-offline";
+
+export function PlannerCalendarImport({ subject, onQueued }: { subject: string; onQueued: () => void }) {
+  const [preview, setPreview] = useState<ReturnType<typeof parsePlannerCalendar>>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const previewRequest = useRef(0);
+
+  async function readFile(file?: File) {
+    const request = ++previewRequest.current;
+    setPreview(null); setSelected([]); setNotice(""); setError("");
+    if (!file) return;
+    try {
+      const parsed = file.size <= maxCalendarBytes ? parsePlannerCalendar(await file.text()) : null;
+      if (request !== previewRequest.current) return;
+      if (!parsed) { setError("Choose a valid .ics file under 256 KB with up to 100 events."); return; }
+      setPreview(parsed);
+    } catch {
+      if (request === previewRequest.current) setError("Could not read the calendar file.");
+    }
+  }
+
+  async function queueSelection() {
+    if (busy || !preview || !selected.length) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const entries = await Promise.all(preview.events.filter(event => selected.includes(event.uid)).map(async event => ({
+        subject, operationId: await calendarImportOperationId(event), title: event.title,
+        startsAt: event.startsAt, endsAt: event.endsAt, timeZone: event.timeZone,
+      })));
+      const added = await storeImportedPlannerSlots(entries);
+      setSelected([]);
+      setNotice(added ? `${added} calendar ${added === 1 ? "event" : "events"} queued for sync.` : "These events are already queued.");
+      onQueued();
+    } catch {
+      setError("Could not queue the selected events on this device.");
+    } finally { setBusy(false); }
+  }
+
+  return <details className="space-y-2 border-t border-[var(--color-border)] pt-3 text-sm">
+    <summary className="cursor-pointer font-medium">Import calendar file</summary>
+    <p>Timed events with UTC or recognized time zones can be imported. Review and select the events to save.</p>
+    <label className="block">Choose an .ics file to preview
+      <input className="block w-full" type="file" accept=".ics,text/calendar" disabled={busy}
+        onChange={event => void readFile(event.target.files?.[0])} />
+    </label>
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {preview && <>
+      {preview.skipped > 0 && <p role="status">{preview.skipped} unsupported, invalid, or duplicate events skipped.</p>}
+      {preview.events.length === 0 ? <p>No supported timed events found.</p> : <>
+        <fieldset disabled={busy} className="max-h-48 space-y-2 overflow-y-auto">
+          <legend>Events to import</legend>
+          {preview.events.map(event => <label key={event.uid} className="flex items-start gap-2">
+            <input type="checkbox" checked={selected.includes(event.uid)} onChange={change => {
+              const checked = change.target.checked;
+              setSelected(ids => checked ? [...ids, event.uid] : ids.filter(id => id !== event.uid));
+            }} />
+            <span>{event.title} · {new Date(event.startsAt).toLocaleString(undefined, {
+              timeZone: event.timeZone, dateStyle: "medium", timeStyle: "short",
+            })} {event.timeZone}</span>
+          </label>)}
+        </fieldset>
+        <button type="button" className="btn-secondary" disabled={busy || !selected.length}
+          onClick={() => void queueSelection()}>Import selected events</button>
+      </>}
+    </>}
+  </details>;
+}

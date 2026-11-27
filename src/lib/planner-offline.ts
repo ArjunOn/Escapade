@@ -49,6 +49,27 @@ export function storePlannerSlot(entry: PlannerQueueEntry) {
   return queueOperation("readwrite", store => store.put(entry));
 }
 
+export async function storeImportedPlannerSlots(entries: QueuedPlannerSlot[]) {
+  const db = await openQueue();
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      const tx = db.transaction("pending", "readwrite");
+      const store = tx.objectStore("pending");
+      let added = 0;
+      for (const entry of entries) {
+        const request = store.get([entry.subject, entry.operationId]);
+        request.onsuccess = () => {
+          if (request.result) return;
+          store.add(entry);
+          added++;
+        };
+      }
+      tx.oncomplete = () => resolve(added);
+      tx.onabort = () => reject(tx.error ?? new Error("Could not queue calendar events"));
+    });
+  } finally { db.close(); }
+}
+
 export function removePlannerSlot(entry: PlannerOperation) {
   return queueOperation("readwrite", store => store.delete([entry.subject, entry.operationId]));
 }

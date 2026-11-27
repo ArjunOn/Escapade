@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { SlotReflection } from "./SlotReflection";
 import { LinkSlotBudget } from "./LinkSlotBudget";
+import { PlannerCalendarImport } from "./PlannerCalendarImport";
 import { formatLedgerAmount } from "@/lib/budget-display";
 import { markPlannerConflict, pendingPlannerSlots, plannerConflictFields, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot } from "@/lib/planner-offline";
@@ -331,6 +332,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         </div>)}
         <button type="button" className="btn-secondary" onClick={() => void syncQueue()}>Retry sync</button>
       </div>}
+      <PlannerCalendarImport subject={subject} onQueued={() => void syncQueue()} />
       <form className="space-y-3 border-t border-[var(--color-border)] pt-4" onSubmit={createSlot}>
         <h3 className="text-sm font-semibold">{editing ? "Revise rejected activity" : "Add synced activity"}</h3>
         <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">

@@ -281,6 +281,49 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }), 'calendar download created');
     assert.match(downloaded, /SUMMARY:Browser offline completion fixture\r\n/);
     assert.equal(downloaded.includes(draft), false);
+    const importItem = 'Synthetic calendar import';
+    const skippedItem = 'Unselected calendar event';
+    const importDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const basicDay = importDay.replace(/-/g, '');
+    const exportEvent = (title, hour) => ['BEGIN:VEVENT', 'UID:' + hour + '@example.test', 'SUMMARY:' + title,
+      'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DTEND:' + basicDay + 'T' + hour + '3000Z', 'END:VEVENT'];
+    const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
+      ...exportEvent(skippedItem, '19'), 'END:VCALENDAR', ''].join('\r\n');
+    const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
+    await evaluate(`(() => {
+      const panel = ${importControls};
+      panel.querySelector("summary").click();
+      const input = panel.querySelector("input[type=file]");
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([${JSON.stringify(calendarInput)}], "fixture.ics", { type: "text/calendar" }));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    const selection = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(importItem)}))?.querySelector('input')`;
+    await until(() => evaluate(`Boolean(${selection})`), 'calendar preview available');
+    assert.deepEqual(await fixture.verify(importItem, importDay), []);
+    await evaluate(`(() => {
+      const send = window.fetch.bind(window);
+      window.calendarImportStatuses = [];
+      window.fetch = async (url, options) => {
+        const response = await send(url, options);
+        if (url === "/api/v1/planner/slots" && options?.method === "POST" &&
+          JSON.parse(options.body).title === ${JSON.stringify(importItem)}) {
+          window.calendarImportStatuses.push(response.status);
+        }
+        return response;
+      };
+    })()`);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await evaluate(`(${selection}).click()`);
+      await clickButton('Import selected events');
+      await until(() => evaluate(`(${importControls}).textContent.includes("1 calendar event queued")`), 'calendar queued');
+      await until(() => evaluate(`window.calendarImportStatuses.length === ${attempt + 1}`), 'calendar import response');
+      await until(async () => (await fixture.verify(importItem, importDay)).length === 1 &&
+        !(await queue()).some(row => row.title === importItem), 'calendar imported and queue cleared');
+    }
+    assert.deepEqual(await evaluate('window.calendarImportStatuses'), [201, 200]);
+    assert.deepEqual(await fixture.verify(skippedItem, importDay), []);
     await send('Page.navigate', { url: origin + '/ai' });
     await until(() => evaluate(`Boolean([...document.querySelectorAll("select option")]
       .find(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}))`), 'itinerary budget loaded');
