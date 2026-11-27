@@ -1,11 +1,33 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 const deviceLifetime = 30 * 86_400_000;
 const deviceFields = { id: true, label: true, createdAt: true, expiresAt: true, revokedAt: true } as const;
+export type PlannerReplayCredential = { id: string; secret: string } | null | undefined;
 
 function hashCredential(credential: string) {
   return createHash("sha256").update(credential).digest("hex");
+}
+
+export async function runPlannerMutation<T>(
+  db: Pick<PrismaClient, "$transaction">, userId: string, credential: PlannerReplayCredential,
+  mutate: (tx: Prisma.TransactionClient) => Promise<T>,
+) {
+  if (credential === null) return { authorized: false } as const;
+  return db.$transaction(async tx => {
+    if (credential) {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(credential.secret)) return { authorized: false } as const;
+      const [device] = await tx.$queryRaw<{ expiresAt: Date }[]>`
+        SELECT d."expiresAt" FROM "PlannerSyncDevice" d JOIN "User" u ON u.id = d."userId"
+        WHERE d.id = ${credential.id} AND d."userId" = ${userId}
+          AND d."tokenHash" = ${hashCredential(credential.secret)} AND d."revokedAt" IS NULL
+          AND u."authUserId" IS NOT NULL
+        FOR SHARE OF d
+      `;
+      if (!device || device.expiresAt <= new Date()) return { authorized: false } as const;
+    }
+    return { authorized: true, value: await mutate(tx) } as const;
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 export async function registerPlannerSyncDevice(

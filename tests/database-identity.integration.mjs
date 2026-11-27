@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
 import {
   authorizePlannerSyncDevice, listPlannerSyncDevices, registerPlannerSyncDevice, revokePlannerSyncDevice,
+  runPlannerMutation,
 } from '../src/lib/planner-sync-device.ts';
 import {
   cancelInventoryReservation, confirmInventoryReservation, createInventoryHold, releaseInventoryHold,
@@ -218,6 +219,28 @@ try {
   assert.equal(await revokePlannerSyncDevice(db, owner.id, registered.device.id, now), true);
   assert.equal(await authorizePlannerSyncDevice(db, owner.id, registered.device.id, registered.secret, now), false);
   assert.deepEqual(await listPlannerSyncDevices(db, owner.id, now), []);
+  const atomic = await registerPlannerSyncDevice(db, owner.id, 'Replay lock fixture');
+  const credential = { id: atomic.device.id, secret: atomic.secret };
+  const entered = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  const replay = runPlannerMutation(db, owner.id, credential, async tx => {
+    entered.resolve();
+    await finish.promise;
+    return (await tx.user.findUniqueOrThrow({ where: { id: owner.id }, select: { id: true } })).id;
+  });
+  await Promise.race([entered.promise, replay.then(() => { throw new Error('Replay did not enter the transaction'); })]);
+  try {
+    await assert.rejects(db.$queryRaw`
+      SELECT id FROM "PlannerSyncDevice" WHERE id = ${atomic.device.id} FOR UPDATE NOWAIT
+    `, error => error.meta?.code === '55P03');
+  } finally {
+    finish.resolve();
+  }
+  assert.deepEqual(await replay, { authorized: true, value: owner.id });
+  assert.equal(await revokePlannerSyncDevice(db, owner.id, atomic.device.id), true);
+  assert.deepEqual(await runPlannerMutation(db, owner.id, credential, async () => {
+    throw new Error('Revoked device reached the mutation');
+  }), { authorized: false });
   console.log('Verified sync device account binding, credential hashing, expiry and revocation.');
   console.log('Verified inventory capacity under concurrent requests, replay, expiry and owner-only release.');
   console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');

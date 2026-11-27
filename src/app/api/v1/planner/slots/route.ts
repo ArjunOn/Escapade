@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { permitsPlannerReplay, plannerSyncDeviceRequired } from "@/lib/planner-sync-request";
+import { plannerReplayCredential } from "@/lib/planner-sync-request";
 import { db } from "@/lib/db";
 import { createPlannerSlot, listPlannerSlots, parsePlannerRange, parsePlannerSlot } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -16,13 +16,14 @@ export async function POST(request: Request) {
     }
     const input = parsePlannerSlot(body);
     if (!input) return NextResponse.json({ code: "invalid_slot" }, { status: 400 });
-    const actor = await resolveAppUser(db.user, user,
-      !plannerSyncDeviceRequired() || request.headers.get("X-Escapade-Planner-Replay") !== "1");
-    if (!await permitsPlannerReplay(request, user.id, actor?.id)) {
+    const credential = await plannerReplayCredential(request, user.id);
+    const actor = await resolveAppUser(db.user, user, credential === undefined);
+    if (credential === null || (credential && !actor)) {
       return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     }
     if (!actor) return NextResponse.json({ code: "profile_unavailable" }, { status: 409 });
-    const result = await createPlannerSlot(db, actor.id, input);
+    const result = await createPlannerSlot(db, actor.id, input, credential);
+    if (result.outcome === "device_required") return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     if (result.outcome === "activity_missing") return NextResponse.json({ code: "activity_not_found" }, { status: 404 });
     if (result.outcome === "overlap") return NextResponse.json({ code: "slot_overlaps" }, { status: 409 });
     if (result.outcome === "cancelled") return NextResponse.json({ code: "slot_cancelled" }, { status: 409 });

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
+import { runPlannerMutation, type PlannerReplayCredential } from "./planner-sync-device.ts";
 
 function parseInstant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
@@ -29,9 +30,10 @@ export async function createPlannerSlot(
   db: Pick<PrismaClient, "$transaction">,
   userId: string,
   input: NonNullable<ReturnType<typeof parsePlannerSlot>>,
+  credential?: PlannerReplayCredential,
 ) {
   try {
-    return await db.$transaction(async tx => {
+    const result = await runPlannerMutation(db, userId, credential, async tx => {
       const { operationId, startsAt, endsAt, timeZone, customActivityId } = input;
       let title = input.title;
       if (customActivityId) {
@@ -56,7 +58,8 @@ export async function createPlannerSlot(
         return { outcome: "conflict" } as const;
       }
       return { outcome: "saved", created: inserted === 1, slot } as const;
-    }, { isolationLevel: "ReadCommitted" });
+    });
+    return result.authorized ? result.value : { outcome: "device_required" } as const;
   } catch (error) {
     if (error instanceof Error && "meta" in error && error.meta &&
         typeof error.meta === "object" && "code" in error.meta && error.meta.code === "23P01") {
