@@ -500,6 +500,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(attempts.length, 2);
     assert.deepEqual(attempts[0], attempts[1]);
     assert.equal(attempts[0].path, '/api/v1/budgets/' + yenBudgetId + '/expenses');
+    const history = 'document.querySelector(\'section[aria-label="Expense history"]\')';
+    await until(() => evaluate(`${history}?.textContent.includes("Synthetic direct expense") &&
+      ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
 
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });

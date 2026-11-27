@@ -416,3 +416,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Chromium verified an interrupted direct expense in a JPY budget, identical retry, and the updated balance. Earlier browser runs exposed duplicate sibling keys that could retain a stale USD form. The passing run verified the selected form currency and exact request path.
 - All 38 unit tests, type checking, scoped lint, the production build, and isolated database migration, parity and restore passed. The two-account HTTP fixture verified concurrent idempotency, changed-payload rejection and foreign-budget denial.
 - Next independent M4 work is to show and verify paginated expense history, including direct and settled entries.
+
+## M4 expense history checkpoint
+
+- The synced budget shows direct expenses and commitment settlements in its own currency. The owner-scoped API uses a private, indexed cursor ordered by occurrence time and ID. Recording or settling an expense refreshes the visible history.
+- HTTP verified exact amounts beyond JavaScript's safe integer range, same-timestamp pagination without duplicates or omissions, and rejection of foreign budgets and cursors. Chromium verified that both entry types appeared after recording a JPY expense. The first HTTP assertion omitted the browser's extra USD settlement. The corrected assertion checks both expected records and derives the total from the fixture's starting history.
+- All 38 unit tests, type checking, scoped lint, production build, Chromium, isolated migrations, schema parity, and restore passed. The next M4 slice can add owner-reviewed export of the exact ledger before pursuing shared finance.

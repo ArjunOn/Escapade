@@ -2,6 +2,28 @@ import { lockOwnedBudget } from "./budget-lock.ts";
 import type { PrismaClient } from "@prisma/client";
 import { lockOwnedCommitment } from "./budget-commitment.ts";
 
+export async function listBudgetExpenses(
+  db: Pick<PrismaClient, "budgetPeriod" | "budgetExpense">, userId: string, periodId: string, after: string | null,
+) {
+  const budget = await db.budgetPeriod.findFirst({ where: { id: periodId, userId }, select: { id: true } });
+  if (!budget) return { outcome: "missing" } as const;
+  const scope = { periodId, period: { userId } };
+  const anchor = after ? await db.budgetExpense.findFirst({
+    where: { ...scope, id: after }, select: { id: true, occurredAt: true },
+  }) : null;
+  if (after && !anchor) return { outcome: "invalid_cursor" } as const;
+  const limit = 25;
+  const rows = await db.budgetExpense.findMany({
+    where: { ...scope, ...(anchor && { OR: [
+      { occurredAt: { lt: anchor.occurredAt } }, { occurredAt: anchor.occurredAt, id: { lt: anchor.id } },
+    ] }) },
+    orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: limit + 1,
+    select: { id: true, commitmentId: true, description: true, amountMinor: true, occurredAt: true },
+  });
+  const expenses = rows.slice(0, limit).map(row => ({ ...row, amountMinor: row.amountMinor.toString() }));
+  return { outcome: "listed", expenses, nextCursor: rows.length > limit ? expenses[limit - 1].id : null } as const;
+}
+
 function parseExpenseAmountAndDate({ amountMinor, occurredAt }: Record<string, unknown>) {
   if (typeof amountMinor !== "string" || !/^[1-9]\d{0,18}$/.test(amountMinor) ||
       typeof occurredAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(occurredAt)) return null;

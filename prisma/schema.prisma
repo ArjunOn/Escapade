@@ -265,6 +265,7 @@ model BudgetExpense {
 
   @@unique([periodId, commitmentId])
   @@unique([periodId, operationId])
+  @@index([periodId, occurredAt, id])
 }
 
 // ─── Engagement & AI ─────────────────────────────────────────────────────────

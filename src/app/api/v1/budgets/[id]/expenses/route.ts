@@ -1,8 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { parseDirectExpense, parseSettlement, recordDirectExpense, settleBudgetCommitment } from "@/lib/budget-settlement";
+import { listBudgetExpenses, parseDirectExpense, parseSettlement, recordDirectExpense, settleBudgetCommitment } from "@/lib/budget-settlement";
 import { db } from "@/lib/db";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
+    const expectedSubject = request.headers.get("X-Escapade-Subject");
+    if (expectedSubject !== null && expectedSubject !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
+    const after = request.nextUrl.searchParams.get("after");
+    if (after !== null && !/^[a-zA-Z0-9_-]{1,120}$/.test(after)) {
+      return NextResponse.json({ code: "invalid_cursor" }, { status: 400 });
+    }
+    const actor = await resolveAppUser(db.user, user);
+    const { id } = await params;
+    const result = actor ? await listBudgetExpenses(db, actor.id, id, after) : { outcome: "missing" } as const;
+    if (result.outcome === "missing") return NextResponse.json({ code: "budget_not_found" }, { status: 404 });
+    if (result.outcome === "invalid_cursor") return NextResponse.json({ code: "invalid_cursor" }, { status: 400 });
+    return NextResponse.json({ expenses: result.expenses, nextCursor: result.nextCursor },
+      { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return NextResponse.json({ code: "expenses_unavailable" }, { status: 500 });
+  }
+}
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
