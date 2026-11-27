@@ -552,3 +552,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The synced planner downloads an owner-only JSON file of saved reflections for the displayed week. The API requires a session subject match and sends an uncached attachment with an explicit field projection. Calendar exports continue to exclude private reflections.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified anonymous and mismatched subject denial, account isolation, and exact export fields. Chromium downloaded the file and verified the saved reflection.
 - Full account export and deletion workflows remain open.
+
+## NFR synced personal data archive checkpoint
+
+- Added a versioned, owner-only archive and download from the synced planner. It captures the profile, preferences, availability, activities, schedule and reflections, goals, budget ledger, planner memory and saved references from one consistent database snapshot. Exact minor units remain decimal strings. Credential fields are excluded.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified cross-account isolation, exact ledger values and credential-field exclusion. Chromium downloaded and read back the owner's archive.
+- Export coverage for remaining legacy, shared and browser-only records, larger archives, and account deletion remain open.

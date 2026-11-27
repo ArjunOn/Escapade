@@ -368,6 +368,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       throw error;
     }), 'private reflection download created');
     assert.ok(JSON.parse(reflectionFile).reflections.some(row => row.reflection === draft));
+    await clickButton('Download synced personal data');
+    const accountFile = await until(() => readFile(join(profile, 'escapade-account.json'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'account archive downloaded');
+    const archive = JSON.parse(accountFile);
+    assert.equal(archive.profile.email, fixture.users[0].email);
+    assert.equal(archive.slots.find(row => row.id === completionSlot.id).reflection, draft);
     assert.equal(downloaded.includes(draft), false);
     const importItem = 'Synthetic calendar import';
     const skippedItem = 'Unselected calendar event';

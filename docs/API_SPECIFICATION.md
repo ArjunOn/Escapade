@@ -87,3 +87,7 @@ GET /api/health is public and uncached. It returns HTTP 200 with status healthy 
 ## Private reflection export
 
 GET /api/v1/planner/reflections/export takes the planner from and to timestamps for a range of up to 31 days. It requires an authenticated session and a matching X-Escapade-Subject header. The private, uncached JSON attachment contains only the owner's completed activities with saved reflections, selected by overlap with the requested window. The response includes version and reflections. Each reflection contains title, startsAt, endsAt, timeZone, completedAt and reflection. Empty results return an empty array, and an export exceeding 1,000 records returns HTTP 422. The separate calendar download excludes reflections.
+
+## Synced personal data export
+
+GET /api/v1/account/export requires an authenticated session and matching X-Escapade-Subject header. It returns a private, uncached version 1 JSON attachment with the owner's profile, planner preferences and availability, activities, schedule and reflections, goals, exact budget ledger, planner memory and saved event references. Money in minor units is encoded as decimal strings. A collection with more than 1,000 records returns HTTP 422. The archive covers the named synced domains. Identity credentials, shared and operational records, legacy records outside those domains, and browser-only records remain outside this export.

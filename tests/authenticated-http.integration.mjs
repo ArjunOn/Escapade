@@ -355,6 +355,23 @@ try {
   assert.equal(reflections.length, 1);
   assert.deepEqual(Object.keys(reflections[0]).sort(), ['completedAt', 'endsAt', 'reflection', 'startsAt', 'timeZone', 'title']);
   assert.equal(reflections[0].reflection, 'Fixture-only private reflection');
+  const accountExport = '/api/v1/account/export';
+  await request('', 'GET', accountExport, 401);
+  await request(other, 'GET', accountExport, 403, undefined, ownerSubject);
+  const accountResponse = await fetch(origin + accountExport, { headers: { Cookie: owner, ...ownerSubject } });
+  assert.equal(accountResponse.status, 200);
+  assert.equal(accountResponse.headers.get('cache-control'), 'private, no-store');
+  assert.match(accountResponse.headers.get('content-disposition'), /^attachment;/);
+  const archive = await accountResponse.json();
+  assert.equal(archive.profile.email, users[0].email);
+  assert.equal(archive.slots.find(row => row.id === scheduled.id).reflection, 'Fixture-only private reflection');
+  assert.equal(archive.budgets.find(row => row.id === created.budget.id).limitMinor, '10000');
+  assert.equal(archive.expenses.find(row => row.commitmentId === linked.commitment.id).amountMinor, '1199');
+  assert.doesNotMatch(JSON.stringify(archive), /"authUserId"|"tokenHash"|"operationId"|"privatePlanningGroupAllowed"/);
+  const otherArchive = await request(other, 'GET', accountExport, 200, undefined, { 'X-Escapade-Subject': users[1].id });
+  assert.equal(otherArchive.profile.email, users[1].email);
+  assert.equal(otherArchive.slots.length, 0);
+  assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
   if (process.env.ESCAPADE_BROWSER_PATH) {
     try {

@@ -272,20 +272,21 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     finally { setBusy(false); }
   }
 
-  async function downloadPlannerFile(kind: "calendar" | "reflections") {
+  async function downloadPlannerFile(kind: "calendar" | "reflections" | "account data") {
     const signal = syncController.current?.signal;
     if (!signal || signal.aborted || exporting || connectionLost) return;
     setExporting(true);
     setError("");
     try {
       const calendar = kind === "calendar";
-      const path = calendar ? "calendar" : "reflections/export";
-      const response = await fetch("/api/v1/planner/" + path + "?" + range, {
+      const path = kind === "account data" ? "/api/v1/account/export"
+        : "/api/v1/planner/" + (calendar ? "calendar" : "reflections/export") + "?" + range;
+      const response = await fetch(path, {
         cache: "no-store", signal, headers: { "X-Escapade-Subject": subject },
       });
       if (!response.ok) {
-        setError(response.status === 404 ? "There are no synced activities to export for this week."
-          : response.status === 422 ? "This week has too many activities to export."
+        setError(response.status === 404 && calendar ? "There are no synced activities to export for this week."
+          : response.status === 422 ? "There are too many records to download in this file."
           : `Could not download the ${kind}.`);
         return;
       }
@@ -294,7 +295,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
-      link.download = calendar ? "escapade-planner.ics" : "escapade-reflections.json";
+      link.download = kind === "account data" ? "escapade-account.json"
+        : calendar ? "escapade-planner.ics" : "escapade-reflections.json";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
@@ -307,11 +309,13 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   return (
     <section id="synced-schedule" className="card space-y-4 p-4" aria-label="Synced schedule">
       <h2 className="text-sm font-semibold">Synced schedule</h2>
-      {!connectionLost && slots.length > 0 && <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-secondary" disabled={exporting}
-          onClick={() => void downloadPlannerFile("calendar")}>Download week as calendar file</button>
+      {!connectionLost && <div className="flex flex-wrap gap-2">
+        {slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
+          onClick={() => void downloadPlannerFile("calendar")}>Download week as calendar file</button>}
         {slots.some(slot => slot.completedAt) && <button type="button" className="btn-secondary" disabled={exporting}
           onClick={() => void downloadPlannerFile("reflections")}>Download private reflections for this week</button>}
+        <button type="button" className="btn-secondary" disabled={exporting}
+          onClick={() => void downloadPlannerFile("account data")}>Download synced personal data</button>
         {exporting && <span role="status">Preparing download…</span>}
       </div>}
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
