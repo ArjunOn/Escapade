@@ -721,3 +721,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The planner shows a selectable grant ID for an active, unexpired grant. The release runbook documents grant handoff, credential delivery, rotation and disabling the transport.
 - Scoped lint, production build with TypeScript checking, synthetic consumer and two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that the displayed ID matches the owner's stored grant and that the field disappears after revocation. The unit suite was not rerun for this UI and documentation slice.
 - Live credential operations and transport activation remain gated.
+
+## M9 availability access retention rehearsal checkpoint
+
+- Added a disposable-database cleanup command with an explicit UTC cutoff, a read-only preview, and an opt-in apply step. It prunes only access timestamps strictly before the cutoff, leaving grants and revocation records intact. Added an index for cutoff lookups.
+- All 52 unit tests, type checking, scoped lint, and isolated PostgreSQL migration and restore passed. The fixture verified refusal of a non-loopback target, preview without deletions, the exact cutoff boundary, and preservation of a revoked grant. HTTP and Chromium were not rerun.
+- The production retention period and scheduled execution remain gated.

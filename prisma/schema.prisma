@@ -82,6 +82,7 @@ model PsAiaAvailabilityAccess {
   grant      PsAiaAvailabilityGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
 
   @@index([grantId, accessedAt, id])
+  @@index([accessedAt])
 }
 
 model PsAiaConsumerQuota {

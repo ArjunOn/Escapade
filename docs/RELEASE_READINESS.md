@@ -24,6 +24,8 @@ For a separately approved consumer, assign one allowlisted identifier and provis
 
 In an authorized test environment, verify that an enabled consumer can read only the approved busy intervals, that access appears in the owner's history, and that revocation blocks further reads. Rotate a credential by replacing its digest, verify the previous credential returns HTTP 401, and verify the new credential against a test grant. Disabling transport stops all consumer reads. Removing an identifier from the allowlist stops new grants and consumer authentication for that identifier.
 
+The disposable loopback database supports a retention rehearsal with `node scripts/cleanup-availability-access.mjs --before <past-UTC-ISO-timestamp>`. Review the count first. Adding `--apply` deletes access records strictly before the cutoff and preserves grant and revocation records. The verifier exercises both modes with synthetic rows. Set the actual retention period and authorize the production target separately before scheduling cleanup.
+
 ## Gates for a controlled rollout
 
 | Gate | Required evidence |

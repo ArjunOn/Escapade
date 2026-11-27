@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
 import { readAccountExport } from '../src/lib/account-export.ts';
@@ -151,6 +152,26 @@ try {
   assert.equal(consentArchive.archive.privacy.grants[0].consumerId, consumerId);
   assert.deepEqual(consentArchive.archive.privacy.grantAccesses, [{ grantId: grant.id, accessedAt: consentedAt }]);
   assert.deepEqual((await readAccountExport(db, first.id)).archive.privacy.grants, []);
+  const retentionCutoff = new Date('2025-01-01T00:00:00.000Z');
+  await db.psAiaAvailabilityAccess.createMany({ data: [
+    { grantId: grant.id, accessedAt: new Date(+retentionCutoff - 1) },
+    { grantId: grant.id, accessedAt: retentionCutoff },
+  ] });
+  const clean = (extra = [], databaseUrl = target.href) => spawnSync(process.execPath,
+    ['scripts/cleanup-availability-access.mjs', '--before', retentionCutoff.toISOString(), ...extra],
+    { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: 'utf8', timeout: 15000 });
+  const remote = new URL(target);
+  remote.hostname = 'example.test';
+  assert.notEqual(clean(['--apply'], remote.href).status, 0);
+  const preview = clean();
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /Found 1 availability access records/);
+  assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 3);
+  const applied = clean(['--apply']);
+  assert.equal(applied.status, 0, applied.stderr);
+  assert.match(applied.stdout, /Deleted 1 availability access records/);
+  assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 2);
+  assert.ok((await db.psAiaAvailabilityGrant.findUniqueOrThrow({ where: { id: grant.id } })).revokedAt);
   await db.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });
   assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 0);
   assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
