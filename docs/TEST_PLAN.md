@@ -32,3 +32,7 @@ Set ESCAPADE_BROWSER_PATH to an installed Chromium executable before running the
 The optional Chrome fixture opens Planner under two synthetic authenticated accounts. It blocks planner mutations, checks IndexedDB, restores the connection, and verifies account isolation and replay of creation, cancellation, and completion. It also sends native Tab and Enter input to navigate weeks and submit a reflection after a simulated connection loss. The fixture checks that the draft stays in the open editor, is absent from the mutation queue, and is persisted by the application after reconnection.
 
 The same fixture generates an itinerary from synthetic catalog records, excludes an activity, and checks the selected total. After an interrupted approval attempt it checks that the selection stays fixed, retries the save, and verifies the resulting slots and budget commitment through the owner API.
+
+## Hosted verification
+
+The Escapade verification workflow is configured for manual dispatch. It installs from the lockfile, runs lint, type checking and unit tests, and invokes the same disposable PostgreSQL, production HTTP and Chromium verifier on the Ubuntu runner. The first hosted run and any change to required checks remain separate release decisions.

@@ -34,7 +34,7 @@ try {
     $env:DIRECT_URL = $databaseUrl
 
     Invoke-Checked (Join-Path $bin 'initdb') @('-D', $cluster, '-U', 'escapade_test', '-A', 'trust', '--encoding=UTF8', '--no-locale')
-    Invoke-Checked $pg @('-D', $cluster, '-l', (Join-Path $runRoot 'server.log'), '-w', '-t', '20', '-o', "-h 127.0.0.1 -p $Port", 'start')
+    Invoke-Checked $pg @('-D', $cluster, '-l', (Join-Path $runRoot 'server.log'), '-w', '-t', '20', '-o', "-h 127.0.0.1 -p $Port -c unix_socket_directories=", 'start')
     $started = $true
     $createdb = Join-Path $bin 'createdb'
     $psql = Join-Path $bin 'psql'
