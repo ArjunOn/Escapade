@@ -417,6 +417,50 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${budgetMetric('Committed')} === "$7.25" && ${budgetMetric('Remaining')} === "$73.51"`), 'settled budget balance');
     await send('Page.reload');
     await until(() => evaluate(`${budgetMetric('Spent')} === "$19.24"`), 'saved expense after reload');
+    const startDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const endDate = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const budgetForm = 'document.querySelector(\'section[aria-labelledby="synced-budget-heading"] form:has(select[name="currency"])\')';
+    await evaluate(`(() => {
+      const form = ${budgetForm};
+      form.elements.start.value = ${JSON.stringify(startDate)};
+      form.elements.end.value = ${JSON.stringify(endDate)};
+      form.elements.limit.value = "1250";
+      form.elements.currency.value = "JPY";
+      form.elements.currency.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await clickButton('Create budget');
+    await until(() => evaluate(`${budgetMetric('Limit')} === "1250 JPY"`), 'whole-unit JPY budget created');
+    const selectPeriod = '[aria-labelledby="synced-budget-heading"] select:not([name="currency"])';
+    const yenBudgetId = await evaluate(`document.querySelector(${JSON.stringify(selectPeriod)}).value`);
+    await openPlannerAs(0);
+    await until(() => evaluate(`Boolean(${completionRow})`), 'JPY commitment fixture rendered');
+    await evaluate(`[...(${completionRow}).querySelectorAll("button")].find(button => button.textContent === "Link budget").click()`);
+    const commitmentForm = 'document.querySelector(\'#synced-schedule form:has(select[name="period"])\')';
+    await until(() => evaluate(`Boolean((${commitmentForm})?.elements.period.options[1])`), 'budget choices appear');
+    await evaluate(`(() => {
+      const select = (${commitmentForm}).elements.period;
+      select.value = ${JSON.stringify(yenBudgetId)};
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await until(() => evaluate(`!(${commitmentForm}).elements.amount.disabled`), 'JPY commitment amount enabled');
+    await evaluate(`(${commitmentForm}).elements.amount.value = "125"`);
+    await clickButton('Save commitment');
+    await until(() => evaluate(`(${completionRow})?.textContent.includes("125 JPY · Committed")`), 'JPY commitment displayed');
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate(`Boolean([...(document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? [])]
+      .find(option => option.value === ${JSON.stringify(yenBudgetId)}))`), 'created JPY period loaded');
+    await evaluate(`(() => {
+      const select = document.querySelector(${JSON.stringify(selectPeriod)});
+      select.value = ${JSON.stringify(yenBudgetId)};
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await until(() => evaluate(`${budgetMetric('Committed')} === "125 JPY"`), 'JPY budget shows commitment');
+    await clickButton('Record expense');
+    await until(() => evaluate(`Boolean(${expenseDate})`), 'JPY expense date field');
+    await evaluate(`${expenseDate}.value = ${JSON.stringify(utcDate)}`);
+    await clickButton('Save expense');
+    await until(() => evaluate(`${budgetMetric('Spent')} === "125 JPY" &&
+      ${budgetMetric('Remaining')} === "1125 JPY"`), 'JPY expense settled without conversion');
 
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { usdInputToMinor } from "@/lib/budget-display";
+import { amountInputToMinor, ledgerCurrencyUnit } from "@/lib/budget-display";
 
 type Period = { id: string; startsAt: string; endsAt: string; currency: string };
 
@@ -12,6 +12,7 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
   onClose: () => void;
 }) {
   const [periods, setPeriods] = useState<Period[]>([]);
+  const [periodId, setPeriodId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +28,7 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
         const response = await fetch("/api/v1/budgets" + query, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error("Budget list unavailable");
         const page: { budgets: Period[]; nextCursor: string | null } = await response.json();
-        matches.push(...page.budgets.filter(period => period.currency === "USD" &&
+        matches.push(...page.budgets.filter(period =>
           period.startsAt <= slot.startsAt && period.endsAt >= slot.endsAt));
         cursor = page.nextCursor;
       } while (cursor && !controller.signal.aborted);
@@ -41,14 +42,15 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
     return () => controller.abort();
   }, [slot.startsAt, slot.endsAt]);
 
+  const period = periods.find(row => row.id === periodId);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
     const fields = new FormData(event.currentTarget);
-    const periodId = String(fields.get("period") ?? "");
-    const amountMinor = usdInputToMinor(String(fields.get("amount") ?? ""));
-    if (!periods.some(period => period.id === periodId) || amountMinor === null || amountMinor === "0") {
-      setError("Choose a budget and enter a positive dollar amount.");
+    const amountMinor = period ? amountInputToMinor(String(fields.get("amount") ?? ""), period.currency) : null;
+    if (amountMinor === null || amountMinor === "0") {
+      setError("Choose a budget and enter a positive amount in its currency.");
       return;
     }
     const operationId = retry.current?.periodId === periodId && retry.current.amountMinor === amountMinor
@@ -76,20 +78,20 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
 
   return (
     <form onSubmit={submit} className="w-full space-y-2 rounded-lg border border-[var(--color-border)] p-3">
-      {loading && <p role="status">Loading matching USD budgets…</p>}
-      {!loading && !error && !periods.length && <p>No synced USD budget covers this activity.</p>}
+      {loading && <p role="status">Loading matching budgets…</p>}
+      {!loading && !error && !periods.length && <p>No synced budget covers this activity.</p>}
       {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
       {periods.length > 0 && <fieldset disabled={saving} className="grid gap-2 sm:grid-cols-2">
         <label>Budget period
-          <select name="period" required defaultValue="" className="block w-full rounded border px-2 py-1">
+          <select name="period" required value={periodId} onChange={event => setPeriodId(event.target.value)} className="block w-full rounded border px-2 py-1">
             <option value="">Choose a budget</option>
             {periods.map(period => <option value={period.id} key={period.id}>
-              {period.startsAt.slice(0, 10)} to {period.endsAt.slice(0, 10)} UTC
+              {period.currency} · {period.startsAt.slice(0, 10)} to {period.endsAt.slice(0, 10)} UTC
             </option>)}
           </select>
         </label>
-        <label>Planned cost (USD)
-          <input name="amount" required inputMode="decimal" className="block w-full rounded border px-2 py-1" />
+        <label>Planned cost{period ? ` (${ledgerCurrencyUnit(period.currency)})` : ""}
+          <input key={period?.id} name="amount" required disabled={!period} inputMode="decimal" className="block w-full rounded border px-2 py-1" />
         </label>
       </fieldset>}
       <div className="flex gap-2">

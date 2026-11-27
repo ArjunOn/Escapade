@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { formatLedgerAmount, usdInputToMinor } from "@/lib/budget-display";
+import { amountInputToMinor, formatLedgerAmount, ledgerCurrencyUnit, minorToAmountInput } from "@/lib/budget-display";
 
 type Commitment = { id: string; amountMinor: string; status: "outstanding" | "settled" | "cancelled" };
 type Page = { commitments: Commitment[]; nextCursor: string | null };
@@ -60,10 +60,10 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
     if (!action || busy) return;
     const values = new FormData(event.currentTarget);
     const date = String(values.get("date") ?? "");
-    const amountMinor = usdInputToMinor(String(values.get("amount") ?? ""));
+    const amountMinor = amountInputToMinor(String(values.get("amount") ?? ""), currency);
     const cancelling = action.type === "cancel";
     if (!cancelling && (!date || amountMinor === null || amountMinor === "0")) {
-      setError("Enter the date and a positive USD amount.");
+      setError("Enter the date and a positive amount in " + ledgerCurrencyUnit(currency) + ".");
       return;
     }
     setBusy(true);
@@ -116,9 +116,9 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
           <span className="capitalize text-[var(--color-text-secondary)]">{row.status}</span>
           <span className="text-xs text-[var(--color-text-secondary)]" title={row.id}>#{row.id.slice(-8)}</span>
           {row.status === "outstanding" && <div className="ml-auto flex flex-wrap gap-2">
-            {currency === "USD" && <button type="button" disabled={busy} className="btn-secondary" onClick={() => {
+            <button type="button" disabled={busy} className="btn-secondary" onClick={() => {
               setError(""); setMessage(""); setAction({ row, type: "settle" });
-            }}>Record expense</button>}
+            }}>Record expense</button>
             <button type="button" disabled={busy} className="btn-secondary" onClick={() => {
               setError(""); setMessage(""); setAction({ row, type: "cancel" });
             }}>Cancel commitment</button>
@@ -129,9 +129,9 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
       {action && <form key={action.row.id + action.type} className="space-y-3 rounded-lg border border-[var(--color-border)] p-3" onSubmit={apply}>
         <p className="text-sm font-medium">{action.type === "cancel" ? "Release" : "Settle"} {formatLedgerAmount(action.row.amountMinor, currency)} from commitment #{action.row.id.slice(-8)}</p>
         {action.type === "settle" && <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block text-sm">Amount paid (USD)
+          <label className="block text-sm">Amount paid ({ledgerCurrencyUnit(currency)})
             <input name="amount" required inputMode="decimal" disabled={busy}
-              defaultValue={formatLedgerAmount(action.row.amountMinor, "USD").slice(1)}
+              defaultValue={minorToAmountInput(action.row.amountMinor, currency)}
               className="block w-full rounded border border-[var(--color-border)] px-2 py-1" />
           </label>
           <label className="block text-sm">Expense date (UTC)

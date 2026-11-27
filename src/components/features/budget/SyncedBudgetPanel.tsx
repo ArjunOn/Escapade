@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { BudgetCommitments } from "./BudgetCommitments";
-import { formatLedgerAmount, usdInputToMinor } from "@/lib/budget-display";
+import { amountInputToMinor, formatLedgerAmount, ledgerCurrencies } from "@/lib/budget-display";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
 type Summary = Period & { spentMinor: string; outstandingMinor: string; remainingMinor: string };
@@ -25,6 +25,7 @@ function periodLabel(period: Period) {
 export function SyncedBudgetPanel() {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [selected, setSelected] = useState("");
+  const [currency, setCurrency] = useState("USD");
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -86,9 +87,9 @@ export function SyncedBudgetPanel() {
     const values = new FormData(form);
     const start = String(values.get("start") ?? "");
     const end = String(values.get("end") ?? "");
-    const limitMinor = usdInputToMinor(String(values.get("limit") ?? ""));
+    const limitMinor = amountInputToMinor(String(values.get("limit") ?? ""), currency);
     if (limitMinor === null || !start || !end || start >= end) {
-      setFormError("Enter a valid dollar limit and an end date after the start date.");
+      setFormError("Enter a valid amount for the selected currency and an end date after the start date.");
       return;
     }
 
@@ -99,7 +100,7 @@ export function SyncedBudgetPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          currency: "USD", limitMinor, startsAt: start + "T00:00:00.000Z", endsAt: end + "T00:00:00.000Z",
+          currency, limitMinor, startsAt: start + "T00:00:00.000Z", endsAt: end + "T00:00:00.000Z",
         }),
       });
       const data: { code?: string; budget?: Period } = await response.json();
@@ -163,11 +164,16 @@ export function SyncedBudgetPanel() {
         onChange={() => setSummaryRevision(value => value + 1)} />}
 
       <form onSubmit={createPeriod} className="space-y-3 border-t border-[var(--color-border)] pt-4">
-        <h3 className="text-sm font-semibold">Create a USD budget</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <h3 className="text-sm font-semibold">Create a synced budget</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span>First date (UTC)</span><input required name="start" type="date" className={inputClass} /></label>
           <label className="space-y-1 text-sm"><span>End date (exclusive, UTC)</span><input required name="end" type="date" className={inputClass} /></label>
-          <label className="space-y-1 text-sm"><span>Limit (USD)</span><input required name="limit" inputMode="decimal" className={inputClass} /></label>
+          <label className="space-y-1 text-sm"><span>Currency</span>
+            <select name="currency" className={inputClass} value={currency} disabled={saving} onChange={event => setCurrency(event.target.value)}>
+              {ledgerCurrencies.map(code => <option key={code} value={code}>{code}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm"><span>Limit ({currency})</span><input required name="limit" inputMode="decimal" className={inputClass} /></label>
         </div>
         {formError && <p role="alert" className="text-sm text-[var(--color-error)]">{formError}</p>}
         <button type="submit" disabled={saving || loading} className="btn-primary">

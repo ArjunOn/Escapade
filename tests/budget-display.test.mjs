@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { usdInputToMinor, formatLedgerAmount } from '../src/lib/budget-display.ts';
+import { amountInputToMinor, usdInputToMinor, formatLedgerAmount, minorToAmountInput } from '../src/lib/budget-display.ts';
 
 test('USD form values convert exactly and stay within the database range', () => {
   assert.equal(usdInputToMinor(' 90071992547409.93 '), '9007199254740993');
@@ -16,5 +16,15 @@ test('ledger formatting displays negative, sub-dollar, and large values without 
   assert.equal(formatLedgerAmount('-9', 'USD'), '-$0.09');
   assert.equal(formatLedgerAmount('0', 'USD'), '$0.00');
   assert.equal(formatLedgerAmount('9007199254740993', 'USD'), '$90071992547409.93');
-  assert.equal(formatLedgerAmount('125', 'JPY'), '125 JPY minor units');
+  assert.equal(formatLedgerAmount('125', 'JPY'), '125 JPY');
+  assert.equal(formatLedgerAmount('125', 'ZZZ'), '125 ZZZ minor units');
+});
+
+test('currency precision handles whole and three-decimal amounts without converting currencies', () => {
+  assert.equal(amountInputToMinor('9223372036854775807', 'JPY'), '9223372036854775807');
+  assert.equal(amountInputToMinor('1.1', 'JPY'), null);
+  assert.equal(amountInputToMinor('9007199254740.993', 'KWD'), '9007199254740993');
+  assert.equal(minorToAmountInput('7', 'KWD'), '0.007');
+  assert.equal(formatLedgerAmount('-7', 'KWD'), '-0.007 KWD');
+  assert.equal(amountInputToMinor('1.0001', 'KWD'), null);
 });

@@ -1,13 +1,42 @@
-export function usdInputToMinor(input: string): string | null {
-  const parts = /^(\d{1,17})(?:\.(\d{1,2}))?$/.exec(input.trim());
-  if (!parts) return null;
-  const cents = BigInt(parts[1]) * BigInt(100) + BigInt((parts[2] ?? "").padEnd(2, "0"));
-  return cents <= BigInt("9223372036854775807") ? cents.toString() : null;
+export const ledgerCurrencies = Intl.supportedValuesOf("currency");
+const knownCurrencies = new Set<string>(ledgerCurrencies);
+const currencyDigits = new Map<string, number>();
+
+function fractionDigits(currency: string) {
+  if (!knownCurrencies.has(currency)) return 0;
+  const cached = currencyDigits.get(currency);
+  if (cached !== undefined) return cached;
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 0;
+  currencyDigits.set(currency, digits);
+  return digits;
+}
+
+export function ledgerCurrencyUnit(currency: string) {
+  return knownCurrencies.has(currency) ? currency : currency + " minor units";
+}
+
+export function amountInputToMinor(input: string, currency: string): string | null {
+  const digits = fractionDigits(currency);
+  const parts = /^(\d{1,19})(?:\.(\d{1,19}))?$/.exec(input.trim());
+  if (!parts || parts[1].length > 19 - digits || (parts[2]?.length ?? 0) > digits) return null;
+  const minor = BigInt(parts[1] + (parts[2] ?? "").padEnd(digits, "0"));
+  return minor <= BigInt("9223372036854775807") ? minor.toString() : null;
+}
+
+export function usdInputToMinor(input: string) {
+  return amountInputToMinor(input, "USD");
+}
+
+export function minorToAmountInput(amountMinor: string, currency: string) {
+  const fraction = fractionDigits(currency);
+  if (!fraction) return amountMinor;
+  const negative = amountMinor.startsWith("-");
+  const digits = (negative ? amountMinor.slice(1) : amountMinor).padStart(fraction + 1, "0");
+  return (negative ? "-" : "") + digits.slice(0, -fraction) + "." + digits.slice(-fraction);
 }
 
 export function formatLedgerAmount(amountMinor: string, currency: string): string {
-  if (currency !== "USD") return amountMinor + " " + currency + " minor units";
-  const negative = amountMinor.startsWith("-");
-  const digits = (negative ? amountMinor.slice(1) : amountMinor).padStart(3, "0");
-  return (negative ? "-$" : "$") + digits.slice(0, -2) + "." + digits.slice(-2);
+  const amount = minorToAmountInput(amountMinor, currency);
+  if (currency === "USD") return amount.startsWith("-") ? "-$" + amount.slice(1) : "$" + amount;
+  return amount + " " + ledgerCurrencyUnit(currency);
 }

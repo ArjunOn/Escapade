@@ -403,3 +403,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The two-session HTTP fixture verified that stale and unchecked listings are excluded even when they match the request, and that a source check aging out after drafting blocks approval without changing commitments. Restoring a recent check allows approval.
 - All 37 unit tests, type checking, scoped lint, the production build, Chromium, and isolated PostgreSQL migration and restore passed with synthetic data. The first unit run failed because a test expected the previous empty-draft message. The assertion was updated for the new copy and passed.
 - Next independently executable work can advance M4 finance in the existing exact-money ledger. Live catalog integrations remain gated.
+
+## M4 currency-specific ledger checkpoint
+
+- Synced budget creation, planner commitments, expense settlement and balance displays now use the budget currency's precision. Amount parsing and formatting use integer minor units and avoid conversion across currencies. Existing unrecognized codes remain usable in explicitly labeled raw minor units. Itinerary-generated commitments still require a USD budget.
+- All 38 unit tests, type checking, scoped lint, the production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium created a 1,250 JPY budget, linked a 125 JPY slot commitment, and verified settlement left 1,125 JPY. The existing USD workflow also passed.
+- Next independent finance work: support idempotent direct expenses that do not settle a commitment. Currency conversion and external financial connections remain separate.
