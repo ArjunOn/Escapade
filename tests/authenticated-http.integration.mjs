@@ -374,11 +374,20 @@ try {
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
   const exportMarker = 'synthetic-large-archive';
-  try {
-    await fixtureDb.budgetLog.createMany({ data: Array.from({ length: 1001 }, (_, index) => ({
+  const withLargeArchive = async check => {
+    const data = Array.from({ length: 1001 }, (_, index) => ({
       id: exportMarker + String(index).padStart(4, '0'), userId: exportOwner.id, category: exportMarker,
       amount: index, direction: 'spend',
-    })) });
+    }));
+    try {
+      await fixtureDb.budgetLog.createMany({ data });
+      await check();
+    } finally {
+      await fixtureDb.budgetLog.deleteMany({ where: { userId: exportOwner.id, category: exportMarker } });
+      await fixtureDb.$disconnect();
+    }
+  };
+  await withLargeArchive(async () => {
     await request(owner, 'GET', accountExport, 422, undefined, ownerSubject);
     for (const part of ['0', '1&part=2', '9999999']) {
       await request(owner, 'GET', accountExport + '?part=' + part, 400, undefined, ownerSubject);
@@ -395,10 +404,7 @@ try {
       .map(row => row.amount), Array.from({ length: 1001 }, (_, index) => index));
     assert.deepEqual((await request(other, 'GET', accountExport + '?part=1', 200, undefined,
       { 'X-Escapade-Subject': users[1].id })).legacy.budgetHistory, []);
-  } finally {
-    await fixtureDb.budgetLog.deleteMany({ where: { userId: exportOwner.id, category: exportMarker } });
-    await fixtureDb.$disconnect();
-  }
+  });
   const deletionPath = '/api/v1/account/deletion-request';
   const deletion = { id: crypto.randomUUID(), confirmed: true };
   const otherSubject = { 'X-Escapade-Subject': users[1].id };
@@ -435,6 +441,7 @@ try {
     }
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
+      withLargeArchive,
       revokeDevice: async id => request(owner, 'DELETE', '/api/v1/planner/devices', 204, { id },
         { 'X-Escapade-Subject': users[0].id }),
       itineraryBudgetId: created.budget.id,

@@ -376,6 +376,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const archive = JSON.parse(accountFile);
     assert.equal(archive.profile.email, fixture.users[0].email);
     assert.equal(archive.slots.find(row => row.id === completionSlot.id).reflection, draft);
+    await fixture.withLargeArchive(async () => {
+      await clickButton('Download synced personal data');
+      for (const number of [1, 2]) {
+        await clickButton('Download archive part ' + number);
+        const partFile = await until(() => readFile(join(profile, `escapade-account-part-${number}.json`), 'utf8').catch(error => {
+          if (error.code === 'ENOENT') return null;
+          throw error;
+        }), 'numbered account archive downloaded');
+        const { pagination, legacy } = JSON.parse(partFile);
+        assert.deepEqual(pagination, { part: number, nextPart: number === 1 ? 2 : null });
+        const expected = number === 1 ? Array.from({ length: 1000 }, (_, index) => index) : [1000];
+        assert.deepEqual(legacy.budgetHistory.map(row => row.amount), expected);
+      }
+      await until(() => evaluate(`${schedule}.textContent.includes("Downloaded the last part of your archive.")`),
+        'numbered archive completion notice');
+      console.log('Verified Chromium download of both numbered account archive parts.');
+    });
     assert.equal(downloaded.includes(draft), false);
     const importItem = 'Synthetic calendar import';
     const skippedItem = 'Unselected calendar event';

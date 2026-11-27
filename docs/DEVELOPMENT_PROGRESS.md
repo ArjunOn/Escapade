@@ -611,3 +611,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The synced archive supports numbered downloads of up to 1,000 records per collection. The planner offers numbered downloads after a single-file limit response. Each part uses its own snapshot, so changes between downloads can affect the combined result.
 - All 43 unit tests, type checking, scoped lint, production build, two-account HTTP, existing Chromium regressions, and isolated PostgreSQL migration and restore passed. HTTP exported all 1,001 synthetic records across two parts in order and verified invalid part rejection and second-account isolation. The Chromium fixture exercised the ordinary archive download. The numbered-download UI was not exercised directly.
+
+## NFR numbered archive browser verification
+
+- The follow-up Chromium suite used the HTTP fixture's 1,001-record seed to trigger the numbered download controls, downloaded both files, checked the exact 1,000/1 record split and final status, and cleaned up the fixtures.
+- Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The test-only follow-up did not rerun the unit suite.
