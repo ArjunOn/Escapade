@@ -582,3 +582,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The synced planner lets a user explicitly discard all pending operations for their account in this browser. The IndexedDB deletion is atomic and account-scoped. Replay rereads entries before sending, and requests already underway can still complete.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that backing out preserves queued changes, confirmation removes the owner's entries only, and the discarded activity stays absent on the server.
 - Browser profile and legacy local data cleanup remain open alongside identity-provider and backup deletion operations.
+
+## NFR browser profile cleanup checkpoint
+
+- Account privacy now clears the active account's browser profile and local planner history after confirmation. Legacy records are eligible for removal only when their email matches the account's verified email. Pending sync operations have their separate discard control.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that backing out preserves both profiles, confirmation removes the active account's current and legacy records, and the other account's copies remain.
+- The action is scoped to the current browser and asks the user to close other Escapade tabs before clearing. Cross-tab coordination, identity-provider fulfillment and backup retention remain open.

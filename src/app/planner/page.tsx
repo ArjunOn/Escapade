@@ -323,7 +323,8 @@ export default function PlannerPage() {
       {user && <SyncedAvailability key={user.id} />}
       {user && <SyncedPreferences key={user.id} />}
       {user && <PlannerBudgetPanel key={user.id} />}
-      {user && <AccountDeletionRequest key={user.id} subject={user.id} />}
+      {user && <AccountDeletionRequest key={user.id} subject={user.id}
+        verifiedEmail={user.email_confirmed_at ? user.email : undefined} />}
 
       {/* Add Activity Modal */}
       {showForm && (

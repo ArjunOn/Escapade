@@ -646,6 +646,30 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.ok((await queue()).some(row => row.operationId === discarded[1].operationId));
     assert.deepEqual(await fixture.verify(title, day), []);
     console.log('Verified Chromium account-scoped pending queue removal.');
+    const browserState = 'JSON.parse(localStorage.getItem("escapade-v2-auth-storage")).state';
+    const accountIds = fixture.users.map(user => user.id);
+    const emails = fixture.users.map(user => user.email);
+    await evaluate(`(() => {
+      const name = "escapade-v2-auth-storage";
+      const envelope = JSON.parse(localStorage.getItem(name));
+      const ids = ${JSON.stringify(accountIds)};
+      const emails = ${JSON.stringify(emails)};
+      envelope.state.legacyAccounts = Object.fromEntries(emails.map((email, index) => [email, envelope.state.accounts[ids[index]]]));
+      localStorage.setItem(name, JSON.stringify(envelope));
+    })()`);
+    await openPlannerAs(0);
+    await clickButton('Clear this browser’s local profile and history');
+    await clickButton('Keep local data');
+    assert.ok((await evaluate(browserState)).accounts[accountIds[0]]);
+    await clickButton('Clear this browser’s local profile and history');
+    await clickButton('Confirm clear local data');
+    await until(() => evaluate(`${privacy}.textContent.includes("Your local profile and planner history were cleared")`), 'local data cleared');
+    const stored = await evaluate(browserState);
+    assert.equal(stored.accounts[accountIds[0]], undefined);
+    assert.equal(stored.legacyAccounts[emails[0]], undefined);
+    assert.ok(stored.accounts[accountIds[1]]);
+    assert.ok(stored.legacyAccounts[emails[1]]);
+    console.log('Verified Chromium owner-only cleanup of current and legacy browser profiles.');
     console.log('Verified Chromium expense settlement, reload persistence, synced goal progress and second-account isolation.');
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {

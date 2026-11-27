@@ -123,6 +123,7 @@ export interface AppState {
 
   // Actions
   logout: () => void;
+  clearLocalAccount: (subject: string, verifiedEmail?: string) => boolean;
   setAuthUser: (subject: string, email: string, username?: string | null) => void;
 
   addActivity: (activity: Activity, expenseDescription?: string) => string | null;

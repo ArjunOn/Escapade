@@ -6,39 +6,40 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { validateActivitySlot } from './planner-schedule.ts';
 import type { AppState, UserData, UserProfile, Activity, Expense, JournalEntry, AvailabilityWindow } from './types';
 
+const emptySession = {
+    currentSubject: null,
+    activities: [],
+    expenses: [],
+    journalEntries: [],
+    weeklySavingsGoal: 0,
+    userProfile: null,
+    history: [],
+    initializedEventIds: [],
+    availabilityWindows: [],
+    savedEventIds: [],
+};
+
 export const useAppStore = create<AppState>()(
     persist(
         (set, get) => ({
             // Global Session State
-            currentSubject: null,
             accounts: {},
             legacyAccounts: {},
-
-            // Computed/Active State
-            activities: [],
-            expenses: [],
-            journalEntries: [],
-            weeklySavingsGoal: 0,
-            userProfile: null,
-            history: [],
-            initializedEventIds: [],
-            availabilityWindows: [],
-            savedEventIds: [],
+            ...emptySession,
 
             // Session actions
-            logout: () => {
-                set({
-                    currentSubject: null,
-                    activities: [],
-                    expenses: [],
-                    journalEntries: [],
-                    weeklySavingsGoal: 0,
-                    userProfile: null,
-                    history: [],
-                    initializedEventIds: [],
-                    availabilityWindows: [],
-                    savedEventIds: [],
-                });
+            logout: () => set(emptySession),
+
+            clearLocalAccount: (subject, verifiedEmail) => {
+                const state = get();
+                if (state.currentSubject !== subject) return false;
+                const accounts = { ...state.accounts };
+                delete accounts[subject];
+                const matchingEmail = verifiedEmail?.trim().toLowerCase();
+                const legacyAccounts = Object.fromEntries(Object.entries(state.legacyAccounts)
+                    .filter(([email]) => email.trim().toLowerCase() !== matchingEmail));
+                set({ ...emptySession, accounts, legacyAccounts });
+                return true;
             },
 
             setAuthUser: (subject: string, email: string, username?: string | null) => {

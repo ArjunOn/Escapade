@@ -1,17 +1,31 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useAppStore } from "@/lib/store";
 
 const endpoint = "/api/v1/account/deletion-request";
 type PendingRequest = { id: string };
 
-export function AccountDeletionRequest({ subject }: { subject: string }) {
+export function AccountDeletionRequest({ subject, verifiedEmail }: { subject: string; verifiedEmail?: string }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<PendingRequest | null | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<string | null>(null);
+  const clearLocalAccount = useAppStore(state => state.clearLocalAccount);
+  const [confirmLocalClear, setConfirmLocalClear] = useState(false);
+  const [localMessage, setLocalMessage] = useState("");
+
+  function clearLocalData() {
+    try {
+      if (!clearLocalAccount(subject, verifiedEmail)) throw new Error("Local session changed");
+      setConfirmLocalClear(false);
+      setLocalMessage("Your local profile and planner history were cleared from this browser.");
+    } catch {
+      setLocalMessage("Could not clear your local data. Reopen the planner and try again.");
+    }
+  }
 
   async function send(method: "GET" | "POST" | "DELETE", id?: string) {
     const headers = { "X-Escapade-Subject": subject };
@@ -87,5 +101,13 @@ export function AccountDeletionRequest({ subject }: { subject: string }) {
       {busy && <p role="status">Updating request status…</p>}
       {error && <p role="alert">{error}</p>}
     </>}
+    {confirmLocalClear ? <div className="space-y-2">
+      <p className="text-sm">This clears your local profile, activities, expenses, and journal from this browser. Close other Escapade tabs first.</p>
+      <button type="button" className="btn-secondary" onClick={clearLocalData}>Confirm clear local data</button>
+      <button type="button" className="btn-secondary" onClick={() => setConfirmLocalClear(false)}>Keep local data</button>
+    </div> : <button type="button" className="btn-secondary" onClick={() => setConfirmLocalClear(true)}>
+      Clear this browser’s local profile and history
+    </button>}
+    {localMessage && <p role="status">{localMessage}</p>}
   </section>;
 }
