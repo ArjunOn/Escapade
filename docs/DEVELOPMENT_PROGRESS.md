@@ -732,3 +732,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The synced budget shows a period-end estimate based on incurred expenses after at least 24 hours of the active period. The estimate excludes future-dated expenses and outstanding commitments and uses exact integer minor units. It shares a consistent snapshot with the ledger balance.
 - All 52 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified exact rounding above the safe integer ceiling, future expense exclusion, owner isolation, and period boundaries. HTTP verified the estimate is present for an active budget with spending. Chromium was not rerun.
+
+## M4 spending pace browser verification
+
+- Chromium verified that an expense update produces a visible estimate on the owned USD period and that the estimate is absent for the new JPY period and the other account's empty budget.
+- Scoped lint, production build with TypeScript checking, local two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The test-only follow-up did not rerun the unit suite.

@@ -526,6 +526,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Save expense');
     await until(() => evaluate(`${budgetMetric('Spent')} === "$19.24" &&
       ${budgetMetric('Committed')} === "$7.25" && ${budgetMetric('Remaining')} === "$73.51"`), 'settled budget balance');
+    const projectedSpending = `[...document.querySelectorAll('[aria-labelledby="synced-budget-heading"] p')]
+      .find(node => node.textContent.startsWith("Projected spending at the current pace"))`;
+    await until(() => evaluate(`Number((${projectedSpending})?.querySelector("strong")?.textContent.slice(1)) > 19.24`),
+      'settled budget spending pace displayed');
     await send('Page.reload');
     await until(() => evaluate(`${budgetMetric('Spent')} === "$19.24"`), 'saved expense after reload');
     const startDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -541,6 +545,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`);
     await clickButton('Create budget');
     await until(() => evaluate(`${budgetMetric('Limit')} === "¥1,250"`), 'whole-unit JPY budget created');
+    assert.equal(await evaluate(`Boolean(${projectedSpending})`), false);
     const selectPeriod = '[aria-labelledby="synced-budget-heading"] select:not([name="currency"])';
     const yenBudgetId = await evaluate(`document.querySelector(${JSON.stringify(selectPeriod)}).value`);
     await openPlannerAs(0);
@@ -647,6 +652,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`${budgetMetric('Limit')} === "$100.00"`), 'second account budget loaded');
     assert.equal(await evaluate(budgetMetric('Spent')), '$0.00');
     assert.equal(await evaluate(budgetMetric('Committed')), '$0.00');
+    assert.equal(await evaluate(`Boolean(${projectedSpending})`), false);
+    console.log('Verified Chromium spending pace display and budget isolation.');
     await setBrowserLanguage('de-DE');
     await send('Page.reload');
     await until(() => evaluate(`navigator.languages[0] === "de-DE" &&
