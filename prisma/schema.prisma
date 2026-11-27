@@ -60,8 +60,25 @@ model PlanningGroup {
   name    String
   owner   User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   members PlanningGroupMember[]
+  itineraryItems GroupItineraryItem[]
 
   @@index([ownerId])
+}
+
+model GroupItineraryItem {
+  id           String @id @default(cuid())
+  groupId      String
+  sourceSlotId String
+  title        String
+  startsAt     DateTime @db.Timestamptz(3)
+  endsAt       DateTime @db.Timestamptz(3)
+  timeZone     String
+  group        PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sourceSlot   PlannerSlot @relation(fields: [sourceSlotId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, sourceSlotId])
+  @@index([groupId, startsAt, id])
+  @@index([sourceSlotId])
 }
 
 model PlanningGroupMember {
@@ -331,6 +348,7 @@ model AiLog {
 }
 
 model PlannerSlot {
+  groupItineraryItems GroupItineraryItem[]
   id          String   @id @default(cuid())
   userId      String
   operationId String

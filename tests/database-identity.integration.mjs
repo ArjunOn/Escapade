@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
+import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
 import {
   acceptPlanningGroupInvitation, hasPlanningGroupPermission, invitePlanningGroupMember, revokePlanningGroupMember,
 } from '../src/lib/planning-group.ts';
@@ -51,6 +52,22 @@ try {
   assert.deepEqual(accepted.sort(), [false, true]);
   assert.equal(await allowed(first.id, 'read'), true);
   assert.equal(await allowed(first.id, 'edit'), false);
+  const startsAt = new Date('2031-02-01T10:00:00.000Z');
+  const endsAt = new Date('2031-02-01T11:00:00.000Z');
+  const schedule = { startsAt, endsAt, timeZone: 'UTC' };
+  const ownerSlot = await db.plannerSlot.create({
+    data: { ...schedule, userId: owner.id, title: 'Owner event', operationId: 'shared-owner-fixture' },
+  });
+  const editorSlot = await db.plannerSlot.create({
+    data: { ...schedule, userId: first.id, title: 'Editor event', operationId: 'shared-editor-fixture',
+      completedAt: endsAt, reflection: 'Private fixture reflection' },
+  });
+  const published = await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id);
+  assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
+  assert.deepEqual(Object.keys(published).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
+  assert.deepEqual(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), [published]);
+  assert.equal(await listGroupItinerary(db, group.id, 'test-b', startsAt, endsAt), null);
+  assert.equal(await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id), null);
   assert.equal(await revokePlanningGroupMember(db, group.id, first.id, first.id), false);
   assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
   assert.equal(await allowed(first.id, 'read'), false);
@@ -60,11 +77,27 @@ try {
   assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, reinvitation), true);
   assert.equal(await allowed(first.id, 'edit'), true);
   assert.equal(await allowed(first.id, 'manage_members'), false);
+  assert.equal(await shareOwnedPlannerSlot(db, group.id, first.id, ownerSlot.id), null);
+  const editorItem = await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
+  assert.ok(editorItem);
+  assert.equal('reflection' in editorItem, false);
+  assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
+  assert.equal(await removeGroupItineraryItem(db, group.id, owner.id, editorItem.id), true);
+  await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
+  await db.plannerSlot.update({ where: { id: ownerSlot.id }, data: { cancelledAt: new Date() } });
+  assert.equal((await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt)).length, 1);
+  assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
+  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), []);
+  assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
   const protectedTables = await db.$queryRaw`
-    SELECT relname FROM pg_class WHERE relname IN ('PlanningGroup', 'PlanningGroupMember') AND relrowsecurity
+    SELECT relname FROM pg_class
+    WHERE relname IN ('GroupItineraryItem', 'PlanningGroup', 'PlanningGroupMember') AND relrowsecurity
     ORDER BY relname
   `;
-  assert.deepEqual(protectedTables, [{ relname: 'PlanningGroup' }, { relname: 'PlanningGroupMember' }]);
+  assert.deepEqual(protectedTables, [{ relname: 'GroupItineraryItem' }, { relname: 'PlanningGroup' }, { relname: 'PlanningGroupMember' }]);
+  await db.planningGroup.delete({ where: { id: group.id } });
+  await db.plannerSlot.deleteMany({ where: { id: { in: [ownerSlot.id, editorSlot.id] } } });
+  console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');
   console.log('Verified private group invitations, role separation, revocation and stale-invite denial.');
   console.log('Verified identity resolution, safe provisioning, and owner-scoped goal mutations.');
 } finally {

@@ -24,7 +24,7 @@ export async function hasPlanningGroupPermission(
   return group !== null;
 }
 
-function lockPlanningGroup(tx: Prisma.TransactionClient, groupId: string) {
+export function lockPlanningGroup(tx: Prisma.TransactionClient, groupId: string) {
   return tx.$queryRaw<{ ownerId: string }[]>`SELECT "ownerId" FROM "PlanningGroup" WHERE id = ${groupId} FOR UPDATE`;
 }
 
@@ -70,6 +70,9 @@ export async function revokePlanningGroupMember(
     const result = await tx.planningGroupMember.updateMany({
       where: { groupId, userId: memberId }, data: { state: "REVOKED" },
     });
+    if (result.count) {
+      await tx.groupItineraryItem.deleteMany({ where: { groupId, sourceSlot: { userId: memberId } } });
+    }
     return result.count === 1;
   });
 }
