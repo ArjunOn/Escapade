@@ -421,6 +421,8 @@ model AiLog {
 
 model PlannerSlot {
   groupItineraryItems GroupItineraryItem[]
+  revision Int @default(0)
+  lastEditId String?
   id          String   @id @default(cuid())
   userId      String
   operationId String

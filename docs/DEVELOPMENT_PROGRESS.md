@@ -487,3 +487,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Device validation and each queued slot mutation now run in one transaction under a shared row lock. Revocation waits for admitted mutations to commit, and subsequent mutations cannot enter after revocation. Interactive routes keep their existing authorization contract.
 - All 40 unit tests, type checking, scoped lint, production build, local HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The database fixture verified the row lock rejects a competing exclusive lock, then verified revoked credentials cannot enter a mutation. Chromium verified the device enrollment and queue replay journey.
 - Next independent M7 work can add stale-edit protection for synced planner slot revisions, including offline conflict recovery. Deployed device enforcement remains opt-in.
+## M7 versioned slot edit checkpoint
+
+- Added owner-scoped slot revision checks at the edit API. Edits require the last observed revision and a separate operation ID. Exact retries of the latest edit return the saved revision. Version conflicts, overlaps, and incompatible commitments are rejected. Queued requests use the same device authorization transaction.
+- All 40 unit tests, type checking, scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified revision increments, exact replay, altered retry rejection, cross-account denial, missing-device denial, and database overlap rejection.
+- Browser slot editing and offline conflict recovery remain open. The next slice can connect the queue and editor to this revision contract.

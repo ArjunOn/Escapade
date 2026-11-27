@@ -78,6 +78,59 @@ export function parsePlannerRange(search: URLSearchParams) {
   return { from, to, after };
 }
 
+export function parsePlannerSlotEdit(value: unknown) {
+  const schedule = parsePlannerSlot(value);
+  if (!schedule || !value || typeof value !== "object" || "customActivityId" in value) return null;
+  const expectedRevision = (value as { expectedRevision?: unknown }).expectedRevision;
+  if (typeof expectedRevision !== "number" || !Number.isInteger(expectedRevision) ||
+      expectedRevision < 0 || expectedRevision >= 2_147_483_647) return null;
+  return { ...schedule, expectedRevision };
+}
+
+export async function revisePlannerSlot(
+  db: Pick<PrismaClient, "$transaction">, userId: string, id: string,
+  input: NonNullable<ReturnType<typeof parsePlannerSlotEdit>>, credential?: PlannerReplayCredential,
+) {
+  try {
+    const result = await runPlannerMutation(db, userId, credential, async tx => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "PlannerSlot" WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE
+      `;
+      if (!locked) return { outcome: "missing" } as const;
+      const slot = await tx.plannerSlot.findUniqueOrThrow({ where: { id }, omit: { userId: true, reflection: true } });
+      if (slot.cancelledAt || slot.completedAt) return { outcome: "closed" } as const;
+      const { title, startsAt, endsAt, timeZone, operationId, expectedRevision } = input;
+      if (slot.lastEditId === operationId) {
+        return slot.revision === expectedRevision + 1 && slot.title === title && +slot.startsAt === +startsAt &&
+          +slot.endsAt === +endsAt && slot.timeZone === timeZone
+          ? { outcome: "saved", slot } as const : { outcome: "stale" } as const;
+      }
+      if (slot.revision !== expectedRevision) return { outcome: "stale" } as const;
+      if (slot.customActivityId && slot.title !== title) return { outcome: "linked_title" } as const;
+      const outside = await tx.budgetCommitment.findFirst({
+        where: { plannerSlotId: id, cancelledAt: null,
+          period: { OR: [{ startsAt: { gt: startsAt } }, { endsAt: { lt: endsAt } }] } },
+        select: { id: true },
+      });
+      if (outside) return { outcome: "outside_budget" } as const;
+      await tx.$executeRaw`
+        UPDATE "PlannerSlot" SET title = ${title}, "startsAt" = ${startsAt}, "endsAt" = ${endsAt},
+          "timeZone" = ${timeZone}, revision = revision + 1, "lastEditId" = ${operationId}
+        WHERE id = ${id} AND "userId" = ${userId}
+      `;
+      const edited = await tx.plannerSlot.findUniqueOrThrow({ where: { id }, omit: { userId: true, reflection: true } });
+      return { outcome: "saved", slot: edited } as const;
+    });
+    return result.authorized ? result.value : { outcome: "device_required" } as const;
+  } catch (error) {
+    if (error instanceof Error && "meta" in error && error.meta &&
+        typeof error.meta === "object" && "code" in error.meta && error.meta.code === "23P01") {
+      return { outcome: "overlap" } as const;
+    }
+    throw error;
+  }
+}
+
 export async function listPlannerSlots(
   db: Pick<PrismaClient, "plannerSlot">,
   userId: string,

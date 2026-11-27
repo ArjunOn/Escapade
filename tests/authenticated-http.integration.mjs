@@ -409,6 +409,26 @@ try {
   assert.ok(exported.commitments.some(row => row.id === linked.commitment.id));
   assert.ok(exported.expenses.every(row => !('operationId' in row) && !('periodId' in row)));
   assert.ok(exported.commitments.every(row => !('plannerSlotId' in row)));
+  const editStart = Date.now() + 4 * 86_400_000;
+  const original = { operationId: crypto.randomUUID(), title: 'Fixture edit source', timeZone: 'UTC',
+    startsAt: new Date(editStart).toISOString(), endsAt: new Date(editStart + 3600_000).toISOString() };
+  const revisionSlot = (await request(owner, 'POST', '/api/v1/planner/slots', 201, original)).slot;
+  assert.equal(revisionSlot.revision, 0);
+  const editPath = '/api/v1/planner/slots/' + revisionSlot.id;
+  const edit = { ...original, expectedRevision: 0, operationId: crypto.randomUUID(), title: 'Fixture revised activity' };
+  await request(other, 'PATCH', editPath, 404, edit);
+  await request(owner, 'PATCH', editPath, 403, edit, { 'X-Escapade-Planner-Replay': '1' });
+  const edited = (await request(owner, 'PATCH', editPath, 200, edit)).slot;
+  assert.equal(edited.revision, 1);
+  assert.equal(edited.title, edit.title);
+  assert.deepEqual((await request(owner, 'PATCH', editPath, 200, edit)).slot, edited);
+  assert.equal((await request(owner, 'PATCH', editPath, 409, { ...edit, operationId: crypto.randomUUID() })).code, 'slot_stale');
+  assert.equal((await request(owner, 'PATCH', editPath, 409, { ...edit, title: 'Changed retry' })).code, 'slot_stale');
+  const occupied = { startsAt: original.endsAt, endsAt: new Date(editStart + 7200_000).toISOString() };
+  await request(owner, 'POST', '/api/v1/planner/slots', 201, { ...original, ...occupied, operationId: crypto.randomUUID() });
+  assert.equal((await request(owner, 'PATCH', editPath, 409, {
+    ...edit, ...occupied, operationId: crypto.randomUUID(), expectedRevision: 1,
+  })).code, 'slot_overlap');
 } finally {
   await stopApp();
   auth.closeAllConnections();
