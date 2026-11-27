@@ -276,6 +276,19 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/ai' });
     await until(() => evaluate(`Boolean([...document.querySelectorAll("select option")]
       .find(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}))`), 'itinerary budget loaded');
+    const memory = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Planner memory")';
+    await evaluate(`(${memory}).querySelector("summary").click()`);
+    await clickButton('Turn on planner memory');
+    const interestInput = `(${memory}).querySelector("input")`;
+    await until(() => evaluate(`Boolean(${interestInput})`), 'planner memory enabled');
+    await evaluate(`${interestInput}.focus()`);
+    await send('Input.insertText', { text: 'Printmaking' });
+    await clickButton('Remember interest');
+    await until(() => evaluate(`(${memory}).textContent.includes("Printmaking · Expires")`), 'memory interest displayed');
+    await clickButton('Turn off and delete interests');
+    await until(() => evaluate(`(${memory}).textContent.includes("Turn on planner memory")`), 'planner memory revoked');
+    assert.equal(await evaluate(`(${memory}).textContent.includes("Printmaking")`), false);
+    await evaluate(`(${memory}).querySelector("summary").click()`);
     await evaluate(`(() => {
       const select = [...document.querySelectorAll("select")].find(node => [...node.options]
         .some(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}));

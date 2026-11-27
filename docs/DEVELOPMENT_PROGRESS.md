@@ -351,3 +351,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Version 0 and 1 email-keyed accounts migrate to a separate local archive and legacy profile passwords are removed. These records are unavailable in the regular signed-in UI pending a trusted recovery flow. Email alone does not prove ownership of an older browser record.
 - All 31 unit tests passed, including both legacy versions, same-email account separation, subject reuse after email changes, and rehydration. Type checking, scoped lint with five existing warnings, production build, local two-account HTTP and Chromium, and isolated database migration and restore passed. The risk register now reflects the local evidence.
 - Remaining foundation gates include legacy recovery, deployed Auth, hosted CI, and dependency review. Next independent work can advance purpose-specific AI memory controls without activating external providers.
+
+## M2 planner memory consent checkpoint
+
+- Planner memory defaults off. A signed-in account can enable it, remember short interest labels for deterministic ranking, delete individual items, or revoke consent and remove the account's saved items. Writes and revocation synchronize on the owner row. The memory table has row-level security enabled and the app scopes requests to the verified owner.
+- Interests expire for reads after 30 days and are pruned on the next save. Active duplicates reuse the existing item and the owner can save up to 24 active labels. No chat, reflection, or provider content is ingested by this path.
+- All 31 unit tests, type checking, scoped lint, the production build, and isolated PostgreSQL migration, parity and restore passed. Two-session HTTP verified default denial, duplicate handling, cross-account isolation, deletion, expiry and revocation. Chromium exercised the opt-in, add and revoke controls before the itinerary journey.
+- Next independent M2 work: verify the ranking effect and its removal end to end, and add a local expiry cleanup entry point with a verified retention policy. Hosted execution and provider activation remain separate gates.

@@ -237,7 +237,8 @@ export async function POST(request: NextRequest) {
       const eligible = allEvents.filter(event => new Date(event.startDateTime).getTime() >= from &&
         event.endDateTime && new Date(event.endDateTime).getTime() <= to &&
         fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null));
-      const ranked = retrieveRelevantEvents(eligible, message, constraints?.preferences?.interests ?? userPrefs,
+      const interests = [...new Set([...(constraints?.preferences?.interests ?? userPrefs), ...(constraints?.memoryInterests ?? [])])];
+      const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
       const itinerary = selectItinerary(ranked, budget?.remainingMinor ?? budgetRemaining,
         [...occupied, ...(constraints?.occupied ?? [])], now);

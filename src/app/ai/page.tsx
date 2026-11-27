@@ -2,6 +2,7 @@
 
 import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { formatLedgerAmount } from "@/lib/budget-display";
+import { PlannerMemorySettings } from "@/components/features/planner/PlannerMemorySettings";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -158,10 +159,11 @@ const STARTER_PROMPTS = [
 
 export default function AIPage() {
   const { user } = useAuth();
-  return <AIChat key={user?.id ?? "guest"} signedIn={Boolean(user)} />;
+  return <AIChat key={user?.id ?? "guest"} subject={user?.id ?? null} />;
 }
 
-function AIChat({ signedIn }: { signedIn: boolean }) {
+function AIChat({ subject }: { subject: string | null }) {
+  const signedIn = Boolean(subject);
   const { userProfile, weeklySavingsGoal, expenses, activities } = useAppStore();
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([{
@@ -294,6 +296,7 @@ function AIChat({ signedIn }: { signedIn: boolean }) {
         </div>
       </div>
 
+      {subject && <PlannerMemorySettings subject={subject} />}
       {/* Messages */}
       <div className="flex-1 overflow-y-auto space-y-4 pb-4">
         {messages.map((msg, i) => (

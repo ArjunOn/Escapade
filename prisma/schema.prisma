@@ -28,6 +28,8 @@ model User {
   activities   Activity[]
   plannerSlots PlannerSlot[]
   plannerPreference PlannerPreference?
+  plannerMemoryAllowed Boolean @default(false)
+  plannerMemories PlannerMemory[]
   budgetLogs   BudgetLog[]
   budgets      BudgetPeriod[]
   engagement   EngagementMetric[]
@@ -36,6 +38,18 @@ model User {
   availability UserAvailability[]
   savedEvents  SavedEvent[]
   goals        Goal[]
+}
+
+model PlannerMemory {
+  id        String   @id @default(cuid())
+  userId    String
+  interest  String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, interest])
+  @@index([userId, expiresAt])
 }
 
 // ─── Goals ────────────────────────────────────────────────────────────────────

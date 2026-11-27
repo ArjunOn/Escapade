@@ -183,6 +183,18 @@ try {
   assert.equal((await request(other, 'GET', availabilityPath, 200)).availability, null);
 
   const fixtureDb = new PrismaClient();
+  const memoryPath = '/api/v1/ai/memory';
+  const interest = { interest: 'Printmaking' };
+  await request('', 'GET', memoryPath, 401);
+  assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: false, items: [] });
+  await request(owner, 'POST', memoryPath, 403, interest);
+  await request(owner, 'PUT', memoryPath, 200, { allowed: true });
+  const { item: firstMemory } = await request(owner, 'POST', memoryPath, 201, interest);
+  assert.equal((await request(owner, 'POST', memoryPath, 200, interest)).item.id, firstMemory.id);
+  assert.deepEqual(await request(other, 'GET', memoryPath, 200), { allowed: false, items: [] });
+  await request(other, 'DELETE', memoryPath + '/' + firstMemory.id, 404);
+  await request(owner, 'DELETE', memoryPath + '/' + firstMemory.id, 204);
+  const { item: expiringMemory } = await request(owner, 'POST', memoryPath, 201, interest);
   const catalogEvent = (name, startTime, minutes = 30) => ({
     id: 'http-itinerary-' + name, sourceId: name, sourceName: 'local-test-fixture',
     title: 'Synthetic art itinerary ' + name, category: 'Arts', tags: [],
@@ -191,6 +203,15 @@ try {
     url: 'https://example.test/' + name,
   });
   try {
+    await fixtureDb.plannerMemory.update({
+      where: { id: expiringMemory.id }, data: { expiresAt: new Date(0) },
+    });
+    assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: true, items: [] });
+    const { item: renewedMemory } = await request(owner, 'POST', memoryPath, 201, interest);
+    assert.notEqual(renewedMemory.id, expiringMemory.id);
+    await request(owner, 'PUT', memoryPath, 200, { allowed: false });
+    assert.equal(await fixtureDb.plannerMemory.findUnique({ where: { id: renewedMemory.id } }), null);
+    assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: false, items: [] });
     await fixtureDb.externalEvent.createMany({
       data: [catalogEvent('available', hour), catalogEvent('unavailable', hour + hourMs)],
     });
