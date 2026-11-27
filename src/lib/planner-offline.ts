@@ -15,7 +15,8 @@ type QueuedSlotAction = {
   operationId: string;
   slotId: string;
 };
-type PlannerOperation = (QueuedPlannerSlot & { kind?: "create" }) | QueuedSlotAction;
+export type QueuedSlotEdit = QueuedPlannerSlot & { kind: "edit"; version: 1; slotId: string; expectedRevision: number };
+type PlannerOperation = (QueuedPlannerSlot & { kind?: "create" }) | QueuedSlotAction | QueuedSlotEdit;
 export type PlannerQueueEntry = PlannerOperation & { conflict?: string; canRevise?: boolean };
 
 function openQueue(): Promise<IDBDatabase> {
@@ -75,6 +76,24 @@ export function removePlannerSlot(entry: PlannerOperation) {
 }
 
 export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: AbortSignal) {
+  if (entry.kind === "edit") {
+    if (entry.version !== 1) return "pending";
+    const { subject, slotId, operationId, expectedRevision, title, startsAt, endsAt, timeZone } = entry;
+    const response = await fetch("/api/v1/planner/slots/" + encodeURIComponent(slotId), {
+      method: "PATCH", signal, headers: {
+        "Content-Type": "application/json", "X-Escapade-Subject": subject, "X-Escapade-Planner-Replay": "1",
+      },
+      body: JSON.stringify({ operationId, expectedRevision, title, startsAt, endsAt, timeZone }),
+    });
+    if (response.ok) return "saved";
+    const body = [400, 403, 404, 409].includes(response.status) ? await response.json().catch(() => null) : null;
+    if (body?.code === "sync_device_required") return "device_required";
+    if (response.status === 409 || response.status === 404 || response.status === 400) {
+      return { conflict: body?.code === "slot_stale" ? "This slot changed on another device. Review the current schedule."
+        : "The slot edit was rejected. Review the current schedule.", canRevise: true };
+    }
+    return "pending";
+  }
   if ("slotId" in entry) {
     if (entry.version !== 1) return "pending";
     const complete = entry.kind === "complete";
@@ -118,7 +137,7 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: 
 }
 
 
-export async function resolvePlannerConflict(entry: PlannerQueueEntry, replacement?: QueuedPlannerSlot) {
+export async function resolvePlannerConflict(entry: PlannerQueueEntry, replacement?: QueuedPlannerSlot | QueuedSlotEdit) {
   if (replacement && (replacement.subject !== entry.subject || replacement.operationId === entry.operationId)) {
     throw new Error("A replacement must be a new operation for the same account");
   }
@@ -160,7 +179,7 @@ export async function markPlannerConflict(entry: PlannerOperation, result: { con
   } finally { db.close(); }
 }
 
-export function plannerConflictFields(entry: QueuedPlannerSlot) {
+export function plannerConflictFields(entry: Pick<QueuedPlannerSlot, "startsAt" | "endsAt" | "timeZone">) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: entry.timeZone, calendar: "iso8601", numberingSystem: "latn",
     year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",

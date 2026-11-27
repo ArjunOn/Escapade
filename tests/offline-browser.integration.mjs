@@ -249,9 +249,30 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`${schedule}.textContent.includes("It may be out of date.")`), 'offline freshness notice');
     assert.equal(await evaluate(hasSavedSlot), true);
     assert.equal(await evaluate(`${schedule}.textContent.includes("Cancel activity")`), false);
+    await evaluate(`[...[...${schedule}.querySelectorAll("li")].find(row => row.textContent.includes(${JSON.stringify(title)}))
+      .querySelectorAll("button")].find(button => button.textContent.trim() === "Edit activity").click()`);
+    await until(() => evaluate(`Boolean(${schedule}.querySelector('form[aria-label="Edit synced activity"]'))`), 'offline slot editor');
+    const editTitle = 'Synthetic offline title change';
+    await evaluate(`(() => {
+      const input = ${schedule}.querySelector('form[aria-label="Edit synced activity"] input');
+      input.focus();
+      input.select();
+    })()`);
+    await send('Input.insertText', { text: editTitle });
+    await clickButton('Queue activity edit');
+    const rejectedEdit = await until(async () => (await queue()).find(row => row.kind === 'edit'), 'queued edit');
+    assert.equal(rejectedEdit.expectedRevision, saved.revision);
+    assert.equal(rejectedEdit.title, editTitle);
+    assert.equal((await fixture.reviseSlot(saved)).revision, saved.revision + 1);
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await evaluate('window.dispatchEvent(new Event("online"))');
     await until(() => evaluate(`${hasSavedSlot} && !${schedule}.textContent.includes("It may be out of date.")`), 'schedule refreshed');
+    await until(() => evaluate(`${schedule}.textContent.includes("This slot changed on another device")`), 'stale edit shown');
+    assert.equal((await fixture.verify(title, day))[0].revision, saved.revision + 1);
+    await clickButton('Review current activity');
+    await clickButton('Queue activity edit');
+    await until(async () => (await fixture.verify(title, day))[0]?.revision === saved.revision + 2, 'reviewed edit synced');
+    await until(async () => !(await queue()).some(row => row.kind === 'edit'), 'resolved edit removed from queue');
     await openPlannerAs(1);
     await until(() => evaluate(`!${schedule}.textContent.includes("Loading synced activities")`), 'second account schedule loaded');
     assert.equal(await evaluate(`Boolean(${hasSavedSlot})`), false);

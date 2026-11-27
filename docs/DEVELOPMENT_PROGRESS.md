@@ -492,3 +492,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added owner-scoped slot revision checks at the edit API. Edits require the last observed revision and a separate operation ID. Exact retries of the latest edit return the saved revision. Version conflicts, overlaps, and incompatible commitments are rejected. Queued requests use the same device authorization transaction.
 - All 40 unit tests, type checking, scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified revision increments, exact replay, altered retry rejection, cross-account denial, missing-device denial, and database overlap rejection.
 - Browser slot editing and offline conflict recovery remain open. The next slice can connect the queue and editor to this revision contract.
+
+## M7 offline slot edit checkpoint
+
+- Synced schedule edits keep the last observed slot revision in the account-scoped browser queue. Replay uses the configured device authorization. When another device has saved a newer revision, the planner shows the rejected request and lets the user review the current activity before explicitly submitting a replacement or discarding the request.
+- All 40 unit tests, type checking, scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified offline edit persistence, stale revision rejection without overwriting the server, and successful replay after explicit review.
+- Next independent work can advance M8 locale and protected-account foundations. Live protected-user features remain gated.

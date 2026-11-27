@@ -348,6 +348,10 @@ try {
       },
       completionFixtureEnd: scheduled.startsAt,
       createSlot: async input => (await request(owner, 'POST', '/api/v1/planner/slots', 201, input)).slot,
+      reviseSlot: async ({ id, revision, title, startsAt, endsAt, timeZone }) =>
+        (await request(owner, 'PATCH', '/api/v1/planner/slots/' + id, 200, {
+          expectedRevision: revision, operationId: crypto.randomUUID(), title, startsAt, endsAt, timeZone,
+        })).slot,
       readCompletion: async id => (await request(owner, 'GET', '/api/v1/planner/slots/' + id + '/completion', 200)).completion,
       verify: async (title, day) => {
         const range = new URLSearchParams({ from: day + 'T00:00:00.000Z', to: day + 'T23:59:59.999Z' });
