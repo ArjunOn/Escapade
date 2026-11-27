@@ -60,6 +60,7 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
     if (!action || busy) return;
     const values = new FormData(event.currentTarget);
     const date = String(values.get("date") ?? "");
+    const category = String(values.get("category") ?? "");
     const amountMinor = amountInputToMinor(String(values.get("amount") ?? ""), currency);
     const cancelling = action.type === "cancel";
     if (!cancelling && (!date || amountMinor === null || amountMinor === "0")) {
@@ -75,7 +76,7 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
         : await fetch(path + "/expenses", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            commitmentId: action.row.id, amountMinor, occurredAt: date + "T00:00:00.000Z",
+            commitmentId: action.row.id, amountMinor, occurredAt: date + "T00:00:00.000Z", category,
           }),
         });
       if (response.status === 409) {
@@ -87,7 +88,7 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
         return;
       }
       if (!response.ok) {
-        setError(response.status === 400 ? "Choose an expense date within the budget period (UTC)."
+        setError(response.status === 400 ? "Check the category and choose an expense date within the budget period (UTC)."
           : "Could not save the change. Retry with the same details.");
         return;
       }
@@ -136,6 +137,10 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
           </label>
           <label className="block text-sm">Expense date (UTC)
             <input name="date" type="date" required disabled={busy} className="block w-full rounded border border-[var(--color-border)] px-2 py-1" />
+          </label>
+          <label className="block text-sm">Settlement category (optional)
+            <input name="category" maxLength={60} disabled={busy}
+              className="block w-full rounded border border-[var(--color-border)] px-2 py-1" />
           </label>
         </div>}
         <div className="flex flex-wrap gap-2">

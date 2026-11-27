@@ -41,6 +41,7 @@ export type ActivityBudgetLink = {
   amountMinor: string;
   commitmentId?: string;
   settlementAt?: string;
+  settlementCategory?: string;
   settled?: boolean;
 };
 

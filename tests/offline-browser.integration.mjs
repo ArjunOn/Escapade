@@ -574,9 +574,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Record expense');
     await until(() => evaluate(`Boolean(${expenseDate})`), 'JPY expense date field');
     await evaluate(`${expenseDate}.value = ${JSON.stringify(utcDate)}`);
+    await evaluate(`${expenseDate}.form.elements.category.value = "Booking"`);
     await clickButton('Save expense');
     await until(() => evaluate(`${budgetMetric('Spent')} === "¥125" &&
       ${budgetMetric('Remaining')} === "¥1,125"`), 'JPY expense settled without conversion');
+    await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Booking¥125")`),
+      'settlement category reflected in totals');
     const directForm = 'document.querySelector(\'form[aria-label="Direct expense"]\')';
     assert.equal(await evaluate(`${directForm}.textContent.includes("Amount (JPY)")`), true);
     await evaluate(`(() => {

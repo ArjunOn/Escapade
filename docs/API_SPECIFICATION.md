@@ -21,7 +21,7 @@ The current unversioned goal creation, goal update, and profile update routes re
 
 ## Budget commitment settlement
 
-POST /api/v1/budgets/{id}/expenses settles one existing commitment in an owned budget period. Send commitmentId, a positive amountMinor decimal string, and occurredAt as a UTC timestamp with milliseconds. The amount is in the period currency. A successful first request returns 201. Replaying the same commitment, amount and timestamp returns the existing expense with 200. A different amount or timestamp for a settled commitment returns 409. The period uses an inclusive start and exclusive end. A missing or foreign-owned commitment returns 404.
+POST /api/v1/budgets/{id}/expenses settles one existing commitment in an owned budget period. Send commitmentId, a positive amountMinor decimal string, and occurredAt as a UTC timestamp with milliseconds. The optional category uses the same rules as direct expenses. The amount is in the period currency. A successful first request returns 201. Replaying the original normalized settlement returns the current expense with 200, including any subsequent category edit. Changing the original amount, timestamp or category returns 409. The period uses an inclusive start and exclusive end. A missing or foreign-owned commitment returns 404.
 
 ## Budget periods and summaries
 

@@ -214,8 +214,14 @@ try {
   await request(other, 'POST', path + '/commitments', 404, commitment);
   const linked = await request(owner, 'POST', path + '/commitments', 201, commitment);
   assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1250');
-  const payment = { commitmentId: linked.commitment.id, amountMinor: '1199', occurredAt: new Date().toISOString() };
-  await request(owner, 'POST', path + '/expenses', 201, payment);
+  const payment = { commitmentId: linked.commitment.id, amountMinor: '1199', occurredAt: new Date().toISOString(), category: '  Tickets  ' };
+  const paid = await request(owner, 'POST', path + '/expenses', 201, payment);
+  assert.equal(paid.expense.category, 'Tickets');
+  const paidCategoryPath = path + '/expenses/' + paid.expense.id + '/category';
+  const ownerBinding = { 'X-Escapade-Subject': users[0].id };
+  await request(owner, 'PATCH', paidCategoryPath, 204, { category: 'Admission', expectedRevision: 0 }, ownerBinding);
+  assert.equal((await request(owner, 'POST', path + '/expenses', 200, payment)).expense.category, 'Admission');
+  await request(owner, 'POST', path + '/expenses', 409, { ...payment, category: 'Admission' });
   const { budget: summary, pace } = await request(owner, 'GET', path + '/summary', 200);
   assert.equal(summary.remainingMinor, '8801');
   assert.equal(summary.outstandingMinor, '0');

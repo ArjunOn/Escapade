@@ -14,6 +14,7 @@ export function PlannerBudgetPanel() {
   const [activityId, setActivityId] = useState("");
   const [periodId, setPeriodId] = useState("");
   const [date, setDate] = useState("");
+  const [category, setCategory] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -60,7 +61,8 @@ export function PlannerBudgetPanel() {
       return;
     }
 
-    const pending = settling ? { ...current, settlementAt: occurredAt } : current;
+    const settlementCategory = current.settlementAt ? current.settlementCategory ?? "" : category;
+    const pending = settling ? { ...current, settlementAt: occurredAt, settlementCategory } : current;
     const account = useAppStore.getState().currentSubject;
     if (!account) {
       setNotice("Wait for your planner to finish loading, then try again.");
@@ -73,9 +75,9 @@ export function PlannerBudgetPanel() {
     try {
       const response = await fetch(path + (settling ? "/expenses" : "/commitments"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Escapade-Subject": account },
         body: JSON.stringify(settling
-          ? { commitmentId: current.commitmentId, amountMinor, occurredAt }
+          ? { commitmentId: current.commitmentId, amountMinor, occurredAt, category: settlementCategory }
           : { operationId: activity.id, amountMinor }),
       });
       if (useAppStore.getState().currentSubject !== account) return;
@@ -109,7 +111,7 @@ export function PlannerBudgetPanel() {
         <label className="space-y-1 text-sm">
           <span>Activity</span>
           <select className={inputClass} value={activityId} disabled={busy} onChange={event => {
-            setActivityId(event.target.value); setNotice(""); setDate("");
+            setActivityId(event.target.value); setNotice(""); setDate(""); setCategory("");
           }}>
             <option value="">Choose an activity</option>
             {activities.map(item => <option key={item.id} value={item.id}>{item.date} · {item.title}</option>)}
@@ -129,6 +131,11 @@ export function PlannerBudgetPanel() {
           <span>Expense date (UTC)</span>
           <input type="date" className={inputClass} value={link.settlementAt?.slice(0, 10) ?? date}
             disabled={busy || Boolean(link.settlementAt)} onChange={event => setDate(event.target.value)} />
+        </label>}
+        {link?.commitmentId && !link.settled && <label className="space-y-1 text-sm">
+          <span>Settlement category (optional)</span>
+          <input className={inputClass} maxLength={60} value={link.settlementAt ? link.settlementCategory ?? "" : category}
+            disabled={busy || Boolean(link.settlementAt)} onChange={event => setCategory(event.target.value)} />
         </label>}
       </div>
       {link && <p className="text-sm"><LedgerAmount amountMinor={link.amountMinor} currency={"USD"} /> · {link.settled ? "Paid" : link.commitmentId ? "Committed" : "Pending confirmation"}</p>}

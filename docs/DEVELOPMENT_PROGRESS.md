@@ -749,3 +749,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Owners can revise or clear categories for existing expenses through the history panel. Category revisions detect stale concurrent writes. The migration preserves each direct expense's original category for creation replay, and category changes preserve amounts and commitment links.
 - All 52 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified foreign-account denial, exact replay, stale-conflict rejection and pre-edit creation replay. Chromium verified a JPY category edit updates the breakdown without changing spending.
 - Categories can be assigned to settled expenses through history. Setting one during the settlement flow remains open.
+
+## M4 commitment settlement categories checkpoint
+
+- Synced budget and planner settlement forms accept an optional expense category. Settlement retries preserve the original category for replay validation, including after the expense category is revised. Existing uncategorized settlements remain supported.
+- All 52 unit tests, scoped lint, production build with TypeScript checking, local two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified normalized categories, edits followed by original-request replay, and conflict on an altered retry. Chromium verified the settlement category in the JPY spending breakdown.

@@ -37,10 +37,11 @@ function parseExpenseAmountAndDate({ amountMinor, occurredAt }: Record<string, u
 export function parseSettlement(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
-  const { commitmentId } = body;
-  if (typeof commitmentId !== "string" || !commitmentId || commitmentId.length > 120) return null;
+  const { commitmentId, category } = body;
+  if (typeof commitmentId !== "string" || !commitmentId || commitmentId.length > 120 ||
+      (category !== undefined && !validExpenseCategory(category))) return null;
   const parsed = parseExpenseAmountAndDate(body);
-  return parsed ? { commitmentId, ...parsed } : null;
+  return parsed ? { commitmentId, category: (category as string | undefined)?.trim() || null, ...parsed } : null;
 }
 
 export function parseDirectExpense(value: unknown) {
@@ -124,18 +125,21 @@ export async function settleBudgetCommitment(
       return { outcome: "outside_period" } as const;
     }
 
-    const inserted = await tx.budgetExpense.createMany({ data: { ...input, periodId }, skipDuplicates: true });
+    const inserted = await tx.budgetExpense.createMany({
+      data: { ...input, recordedCategory: input.category, periodId }, skipDuplicates: true,
+    });
     const expense = await tx.budgetExpense.findUniqueOrThrow({
       where: { periodId_commitmentId: { periodId, commitmentId: input.commitmentId } },
-      omit: { recordedCategory: true },
     });
-    if (expense.amountMinor !== input.amountMinor || expense.occurredAt.getTime() !== input.occurredAt.getTime()) {
+    const { recordedCategory, ...record } = expense;
+    if (expense.amountMinor !== input.amountMinor || expense.occurredAt.getTime() !== input.occurredAt.getTime() ||
+        recordedCategory !== input.category) {
       return { outcome: "conflict" } as const;
     }
     return {
       outcome: "settled",
       created: inserted.count === 1,
-      expense: { ...expense, amountMinor: expense.amountMinor.toString() },
+      expense: { ...record, amountMinor: expense.amountMinor.toString() },
     } as const;
   }, { isolationLevel: "ReadCommitted" });
 }
