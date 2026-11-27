@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useAppStore } from "@/lib/store";
+import { readBrowserAccountExport } from "@/lib/browser-account-export";
 
 const endpoint = "/api/v1/account/deletion-request";
 type PendingRequest = { id: string };
@@ -16,6 +17,26 @@ export function AccountDeletionRequest({ subject, verifiedEmail }: { subject: st
   const clearLocalAccount = useAppStore(state => state.clearLocalAccount);
   const [confirmLocalClear, setConfirmLocalClear] = useState(false);
   const [localMessage, setLocalMessage] = useState("");
+  const [exportingLocal, setExportingLocal] = useState(false);
+
+  async function downloadLocalData() {
+    setExportingLocal(true);
+    setLocalMessage("");
+    try {
+      const archive = await readBrowserAccountExport(useAppStore.getState, subject, verifiedEmail);
+      if (!archive) throw new Error("Local session changed");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "escapade-browser-data.json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setLocalMessage("Could not download your browser data. Reopen the planner and try again.");
+    } finally {
+      setExportingLocal(false);
+    }
+  }
 
   function clearLocalData() {
     try {
@@ -101,6 +122,8 @@ export function AccountDeletionRequest({ subject, verifiedEmail }: { subject: st
       {busy && <p role="status">Updating request status…</p>}
       {error && <p role="alert">{error}</p>}
     </>}
+    <button type="button" className="btn-secondary" disabled={exportingLocal}
+      onClick={() => void downloadLocalData()}>Download data stored in this browser</button>
     {confirmLocalClear ? <div className="space-y-2">
       <p className="text-sm">This clears your local profile, activities, expenses, and journal from this browser. Close other Escapade tabs first.</p>
       <button type="button" className="btn-secondary" onClick={clearLocalData}>Confirm clear local data</button>

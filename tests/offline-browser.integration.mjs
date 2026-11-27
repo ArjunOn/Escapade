@@ -625,17 +625,18 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     console.log('Verified Chromium deletion request confirmation, account isolation and withdrawal.');
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
-    await evaluate(`new Promise((resolve, reject) => {
+    const seedPending = rows => evaluate(`new Promise((resolve, reject) => {
       const open = indexedDB.open("escapade-planner", 1);
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
         const tx = db.transaction("pending", "readwrite");
-        for (const row of ${JSON.stringify(discarded)}) tx.objectStore("pending").put(row);
+        for (const row of ${JSON.stringify(rows)}) tx.objectStore("pending").put(row);
         tx.oncomplete = () => { db.close(); resolve(true); };
         tx.onabort = () => { db.close(); reject(tx.error); };
       };
     })`);
+    await seedPending(discarded);
     await openPlannerAs(0);
     await clickButton('Discard all pending planner changes');
     await clickButton('Keep pending changes');
@@ -655,9 +656,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const ids = ${JSON.stringify(accountIds)};
       const emails = ${JSON.stringify(emails)};
       envelope.state.legacyAccounts = Object.fromEntries(emails.map((email, index) => [email, envelope.state.accounts[ids[index]]]));
+      envelope.state.legacyAccounts[emails[0]].userProfile.password = "synthetic-legacy-credential";
       localStorage.setItem(name, JSON.stringify(envelope));
     })()`);
+    await seedPending([discarded[0]]);
     await openPlannerAs(0);
+    await clickButton('Download data stored in this browser');
+    const browserFile = await until(() => readFile(join(profile, 'escapade-browser-data.json'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'browser archive downloaded');
+    const browserArchive = JSON.parse(browserFile);
+    assert.equal(browserArchive.local.profile.email, emails[0]);
+    assert.deepEqual(browserArchive.legacy.map(record => record.profile.email), [emails[0]]);
+    assert.deepEqual(browserArchive.pendingChanges.map(row => row.operationId), [discarded[0].operationId]);
+    assert.ok(!('subject' in browserArchive.pendingChanges[0]));
+    assert.doesNotMatch(browserFile, /synthetic-legacy-credential/);
+    assert.ok(!browserFile.includes(emails[1]));
     await clickButton('Clear this browser’s local profile and history');
     await clickButton('Keep local data');
     assert.ok((await evaluate(browserState)).accounts[accountIds[0]]);

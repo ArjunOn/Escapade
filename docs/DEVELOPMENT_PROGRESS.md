@@ -594,3 +594,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The personal archive now includes device metadata, PS AIA grants and access times, deletion request dates, and legacy weekends, owned planned activities, and budget history. Device token hashes are excluded. Legacy planned activities require both source records to belong to the account.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, local two-account HTTP, and isolated PostgreSQL migration and restore passed. Database fixtures covered consent and access history, owner isolation, deletion history, legacy data, and device-field minimization. Chromium was not rerun.
 - Shared and browser-only exports and handling for collections over 1,000 records remain open.
+
+## NFR browser data archive checkpoint
+
+- Account privacy now downloads a browser-generated archive containing the signed-in account's local profile and history, verified-email legacy records, and pending planner changes. The archive excludes profile credential fields and queued account subjects.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium checked the downloaded file for owner data, queued changes, and exclusion of the other account and a synthetic legacy credential.
+- Shared server records and oversized server archives remain open.
