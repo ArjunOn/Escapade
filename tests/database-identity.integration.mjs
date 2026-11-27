@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
-import { createPsAiaAvailabilityGrant, readGrantedPsAiaAvailability, revokePsAiaAvailabilityGrant } from '../src/lib/ps-aia-availability.ts';
+import {
+  createPsAiaAvailabilityGrant, listPsAiaAvailabilityAccess, readGrantedPsAiaAvailability, revokePsAiaAvailabilityGrant,
+} from '../src/lib/ps-aia-availability.ts';
 import {
   authorizePlannerSyncDevice, listPlannerSyncDevices, registerPlannerSyncDevice, revokePlannerSyncDevice,
   runPlannerMutation,
@@ -96,6 +98,12 @@ try {
   assert.equal(await revokePsAiaAvailabilityGrant(db, first.id, grant.id, consentedAt), false);
   assert.equal(await revokePsAiaAvailabilityGrant(db, owner.id, grant.id, consentedAt), true);
   assert.equal(await readGrantedPsAiaAvailability(db, identity, grant.id, grantRange, consentedAt), null);
+  assert.equal(await listPsAiaAvailabilityAccess(db, first.id, grant.id), null);
+  assert.deepEqual(await listPsAiaAvailabilityAccess(db, owner.id, grant.id), {
+    consumerId, accessedAt: [consentedAt.toISOString()],
+  });
+  await db.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });
+  assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 0);
   assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
   assert.deepEqual(Object.keys(published).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
   assert.deepEqual(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), [published]);

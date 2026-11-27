@@ -59,8 +59,18 @@ model PsAiaAvailabilityGrant {
   expiresAt  DateTime @db.Timestamptz(3)
   revokedAt  DateTime? @db.Timestamptz(3)
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accesses   PsAiaAvailabilityAccess[]
 
   @@index([userId, consumerId])
+}
+
+model PsAiaAvailabilityAccess {
+  id         String @id @default(cuid())
+  grantId    String
+  accessedAt DateTime @db.Timestamptz(3)
+  grant      PsAiaAvailabilityGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId, accessedAt, id])
 }
 
 model PlannerSyncDevice {

@@ -529,3 +529,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The internal PS AIA availability path can load an owner- and consumer-bound consent grant from PostgreSQL. Grants have a bounded availability window and lifetime. A read locks the grant through the occupancy query, so revocation waits for admitted reads and prevents later reads.
 - All 43 unit tests, regenerated Prisma client type checking, scoped lint, and isolated PostgreSQL migration, schema parity and restore passed. PostgreSQL fixtures verified clipped owner data, foreign-consumer and expired denial, and owner-only revocation. HTTP and Chromium were not rerun.
 - External client authentication, consent UI, access auditing and transport remain open. The database functions are internal and no external connector has been activated.
+
+## M9 planner availability access audit checkpoint
+
+- Successful durable-grant reads write the grant ID and access time in the same transaction before returning availability. The internal owner lookup returns the consumer ID and the latest 25 timestamps, including after revocation. Access records cascade when their grant is deleted.
+- All 43 unit tests, type checking, scoped lint, isolated PostgreSQL migration and restore, production build and local two-account HTTP passed. Database fixtures verified that denied reads add no records, a foreign account cannot list access, and deleting the grant removes its access records. Chromium was not rerun.
+- External client authentication, consent UI, retention operations and transport remain open. Independent M10 release-readiness work can proceed without activating external integrations.

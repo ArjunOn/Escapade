@@ -91,11 +91,29 @@ export async function readGrantedPsAiaAvailability(
         AND g."consumerId" = ${identities.consumerId} AND u."authUserId" IS NOT NULL
       FOR SHARE OF g, u
     `;
-    return readPsAiaPlannerAvailability(tx, {
+    const accessedAt = asOf ?? new Date();
+    const result = await readPsAiaPlannerAvailability(tx, {
       ...identities, grant: grant ? {
         ...identities, scope: plannerAvailabilityScope, from: grant.startsAt, to: grant.endsAt,
         expiresAt: grant.expiresAt, revokedAt: grant.revokedAt,
       } : null,
-    }, range, asOf ?? new Date());
+    }, range, accessedAt);
+    if (result) await tx.psAiaAvailabilityAccess.create({
+      data: { grantId, accessedAt },
+      select: { id: true },
+    });
+    return result;
   });
+}
+
+export async function listPsAiaAvailabilityAccess(
+  db: Pick<PrismaClient, "psAiaAvailabilityGrant">, ownerId: string, grantId: string,
+) {
+  const grant = await db.psAiaAvailabilityGrant.findFirst({
+    where: { id: grantId, userId: ownerId, user: { authUserId: { not: null } } },
+    select: { consumerId: true, accesses: {
+      orderBy: [{ accessedAt: "desc" }, { id: "desc" }], take: 25, select: { accessedAt: true },
+    } },
+  });
+  return grant ? { consumerId: grant.consumerId, accessedAt: grant.accesses.map(access => access.accessedAt.toISOString()) } : null;
 }
