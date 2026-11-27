@@ -40,7 +40,7 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
         body: JSON.stringify({ ...draft, items }),
       });
       if (!response.ok) {
-        setError(response.status === 409 ? "The schedule, price, or budget changed. Generate a new draft."
+        setError(response.status === 409 ? "The draft expired or its listings, schedule, or budget changed. Generate a new draft."
           : "Could not save the draft. Try again.");
         setStatus("ready");
         return;

@@ -50,7 +50,7 @@ export function selectItinerary(
 }
 
 export function renderItinerary(itinerary: ReturnType<typeof selectItinerary>) {
-  if (!itinerary.items.length) return "No catalog events fit the available time and budget.";
+  if (!itinerary.items.length) return "No recently checked catalog events fit the available time and budget.";
   const rows = itinerary.items.map(item => {
     const title = item.title.replace(/[\r\n]+/g, " ").replace(/\*/g, "");
     const from = item.startsAt.replace("T", " ").slice(0, 16);

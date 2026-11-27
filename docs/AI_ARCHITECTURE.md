@@ -5,3 +5,5 @@ Planner memory starts disabled. The signed-in user can explicitly save an intere
 On the disposable loopback database, `node scripts/cleanup-planner-memory.mjs` reports the number of expired records. Passing `--apply` deletes that set. The command restricts its target to the isolated verifier database and reports counts. A production retention job requires a separate execution and monitoring decision.
 
 Itinerary approval uses a server-issued draft tied to the owner and budget. A user may approve a nonempty subset of the original items within 15 minutes. The transaction revalidates current catalog details, availability, funds, and overlaps. Draft generation can keep up to 24 active drafts for an owned budget and prunes the owner's expired drafts. Approval creates internal slots and budget commitments.
+
+Deterministic itinerary drafting and initial approval require a catalog source check within the preceding 24 hours. Drafting excludes client-supplied fallback listings. Approval locks and rechecks selected catalog rows alongside the budget and availability constraints. Discovery retains older or unchecked listings with a freshness label.

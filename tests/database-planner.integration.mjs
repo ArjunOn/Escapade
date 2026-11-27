@@ -114,6 +114,7 @@ try {
   } });
   const events = [12, 13, 15].map((hour, index) => ({
     id: 'approval-event-' + index, title: 'Approval event ' + index, sourceName: 'fixture',
+    sourceCheckedAt: day,
     sourceId: String(index), startDateTime: new Date(Date.UTC(2026, 11, 5, hour)),
     endDateTime: new Date(Date.UTC(2026, 11, 5, hour + 1)), cost: 10, url: 'https://example.test',
   }));

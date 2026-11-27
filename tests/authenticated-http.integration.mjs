@@ -199,7 +199,8 @@ try {
   const { item: expiringMemory } = await request(owner, 'POST', memoryPath, 201, interest);
   const { item: activeMemory } = await request(owner, 'POST', memoryPath, 201, { interest: 'Ceramics' });
   const catalogEvent = (name, startTime, minutes = 30) => ({
-    id: 'http-itinerary-' + name, sourceId: name, sourceName: 'local-test-fixture',
+    id: 'http-itinerary-' + name.replaceAll(' ', '-'), sourceId: name, sourceName: 'local-test-fixture',
+    sourceCheckedAt: new Date(),
     title: 'Synthetic art itinerary ' + name, category: 'Arts', tags: [],
     startDateTime: new Date(startTime), endDateTime: new Date(startTime + minutes * 60_000),
     cost: 7.25, currency: 'USD', lat: 42.3314, lng: -83.0458,
@@ -226,10 +227,12 @@ try {
     assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: false, items: [] });
     await fixtureDb.externalEvent.createMany({
       data: [
-        { ...catalogEvent('available', hour), sourceCheckedAt: new Date() },
+        catalogEvent('available', hour),
         { ...catalogEvent('unavailable', hour + hourMs), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000),
           url: 'http://example.test/unavailable', imageUrl: 'http://example.test/unavailable.png' },
         catalogEvent('printmaking', hour + 60_000),
+        { ...catalogEvent('rare archive stale', hour + 120_000), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
+        { ...catalogEvent('rare archive unknown', hour + 180_000), sourceCheckedAt: null },
       ],
     });
   } finally {
@@ -243,7 +246,7 @@ try {
   assert.equal(byId.get('http-itinerary-unavailable').sourceStatus.freshness, 'stale');
   assert.equal(byId.get('http-itinerary-unavailable').url, '');
   assert.equal(byId.get('http-itinerary-unavailable').imageUrl, null);
-  assert.equal(byId.get('http-itinerary-printmaking').sourceStatus.freshness, 'unknown');
+  assert.equal(byId.get('http-itinerary-rare-archive-unknown').sourceStatus.freshness, 'unknown');
   const listingPage = await fetch(origin + '/events/http-itinerary-unavailable', { signal: AbortSignal.timeout(15000) });
   assert.equal(listingPage.status, 200);
   const listingHtml = await listingPage.text();
@@ -256,6 +259,8 @@ try {
   assert.equal(draft.approvalBudgetId, created.budget.id);
   assert.deepEqual(draft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);
   assert.equal(draft.itinerary.totalMinor, '725');
+  const archiveDraft = await request(owner, 'POST', draftPath, 200, { ...planning, message: 'Plan a rare archive itinerary' });
+  assert.deepEqual(archiveDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);
   await request(owner, 'PUT', memoryPath, 200, { allowed: true });
   await request(owner, 'POST', memoryPath, 201, interest);
   const personalized = await request(owner, 'POST', draftPath, 200, planning);
@@ -282,6 +287,18 @@ try {
   await request(owner, 'POST', approvalPath, 409, approval);
   assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '0');
   await request(owner, 'PUT', availabilityPath, 200, availability);
+  try {
+    await fixtureDb.externalEvent.update({
+      where: { id: 'http-itinerary-available' }, data: { sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
+    });
+    assert.equal((await request(owner, 'POST', approvalPath, 409, approval)).code, 'itinerary_stale');
+    assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '0');
+    await fixtureDb.externalEvent.update({
+      where: { id: 'http-itinerary-available' }, data: { sourceCheckedAt: new Date() },
+    });
+  } finally {
+    await fixtureDb.$disconnect();
+  }
   await request(owner, 'POST', approvalPath, 201, approval);
   await request(owner, 'POST', approvalPath, 200, approval);
   const itinerarySummary = (await request(owner, 'GET', path + '/summary', 200)).budget;

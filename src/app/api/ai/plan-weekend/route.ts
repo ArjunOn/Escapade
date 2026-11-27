@@ -2,6 +2,7 @@ import { fitsOwnedAvailability } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
 import { issueItineraryDraft } from "@/lib/itinerary-approval";
+import { eventSourceStatus } from "@/lib/event-source";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
@@ -45,6 +46,7 @@ function detectIntent(message: string): { intent: Intent; categoryHint?: string 
 }
 
 interface PlannerEvent {
+  sourceCheckedAt?: Date | null;
   id?: string;
   title: string;
   startDateTime: Date | string;
@@ -237,16 +239,17 @@ export async function POST(request: NextRequest) {
       const budget = constraints?.budget;
       const from = Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime());
       const to = Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime());
-      const eligible = allEvents.filter(event => new Date(event.startDateTime).getTime() >= from &&
+      const eligible = catalogVerified ? allEvents.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent" &&
+        new Date(event.startDateTime).getTime() >= from &&
         event.endDateTime && new Date(event.endDateTime).getTime() <= to &&
-        fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null));
+        fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null)) : [];
       const interests = [...new Set([...(constraints?.preferences?.interests ?? userPrefs), ...(constraints?.memoryInterests ?? [])])];
       const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
       const itinerary = selectItinerary(ranked, budget?.remainingMinor ?? budgetRemaining,
         [...occupied, ...(constraints?.occupied ?? [])], now);
       const approvedItems = itinerary.items.flatMap(item => item.eventId ? [{ ...item, eventId: item.eventId }] : []);
-      const approval = actor && budget && catalogVerified && approvedItems.length && approvedItems.length === itinerary.items.length
+      const approval = actor && budget && approvedItems.length && approvedItems.length === itinerary.items.length
         ? await issueItineraryDraft(prisma, actor.id, budget.id, approvedItems, now) : null;
       return NextResponse.json({
         success: true, plan: renderItinerary(itinerary), itinerary, intent,

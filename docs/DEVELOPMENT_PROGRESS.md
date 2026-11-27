@@ -396,3 +396,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added a nullable source-check timestamp without backfilling listing freshness. A successful ingestion upsert records the check alongside the full refreshed listing. Discovery and event details show recent, stale, or unknown evidence. The display marks records older than 24 hours for source confirmation. Public listing and image links require HTTPS without embedded credentials.
 - All 37 unit tests, type checking, scoped lint with one existing warning, the production build, Chromium regression coverage, and isolated PostgreSQL migration and restore passed. HTTP verified all three freshness states, suppressed unsafe links and images, and checked the stale-source message in event detail HTML.
 - The suite used synthetic catalog data and did not contact the live ingestion providers. Next independent work is to make source freshness a hard constraint for generating and approving saveable itineraries, while keeping discovery available for browsing historical checks.
+
+## M3 itinerary source freshness checkpoint
+
+- Deterministic itinerary drafts require catalog events checked within 24 hours. Client-supplied fallback records cannot enter deterministic drafts. Initial approval locks selected catalog rows and revalidates their freshness, details, budget and availability. Discovery still shows older and unchecked listings with the source status.
+- The two-session HTTP fixture verified that stale and unchecked listings are excluded even when they match the request, and that a source check aging out after drafting blocks approval without changing commitments. Restoring a recent check allows approval.
+- All 37 unit tests, type checking, scoped lint, the production build, Chromium, and isolated PostgreSQL migration and restore passed with synthetic data. The first unit run failed because a test expected the previous empty-draft message. The assertion was updated for the new copy and passed.
+- Next independently executable work can advance M4 finance in the existing exact-money ledger. Live catalog integrations remain gated.

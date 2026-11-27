@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { getBudgetSummary } from "./budget-period.ts";
 import { lockOwnedBudget } from "./budget-lock.ts";
 import { fitsOwnedAvailability, lockAvailability, readAvailability } from "./owned-availability.ts";
 import { selectItinerary } from "./deterministic-itinerary.ts";
+import { eventSourceStatus } from "./event-source.ts";
 
 type ApprovedItem = { eventId: string; title: string; startsAt: string; endsAt: string; amountMinor: string };
 
@@ -89,11 +90,16 @@ export async function applyItinerary(
       await lockAvailability(tx, userId);
       const availability = await readAvailability(tx, userId);
       const summary = await getBudgetSummary(tx, userId, budgetId);
+      await tx.$queryRaw`
+        SELECT id FROM "ExternalEvent" WHERE id IN (${Prisma.join(items.map(item => item.eventId))})
+        ORDER BY id FOR SHARE
+      `;
       const catalog = await tx.externalEvent.findMany({
         where: { id: { in: items.map(item => item.eventId) }, status: "active",
           startDateTime: { gte: budget.startsAt }, endDateTime: { lte: budget.endsAt } },
       });
-      const fresh = selectItinerary(catalog.filter(event => fitsOwnedAvailability(event.startDateTime, event.endDateTime, availability)),
+      const fresh = selectItinerary(catalog.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent" &&
+        fitsOwnedAvailability(event.startDateTime, event.endDateTime, availability)),
         summary.remainingMinor, [], now);
       const unchanged = fresh.items.length === items.length && items.every((item, index) => {
         const current = fresh.items[index];
