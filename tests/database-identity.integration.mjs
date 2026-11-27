@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
+import { readAccountExport } from '../src/lib/account-export.ts';
 import { cancelDeletionRequest, submitDeletionRequest } from '../src/lib/account-deletion-request.ts';
 import { deleteRequestedApplicationAccount } from '../src/lib/fulfill-account-deletion.ts';
 import {
@@ -105,6 +106,10 @@ try {
   assert.deepEqual(await listPsAiaAvailabilityAccess(db, owner.id, grant.id), {
     consumerId, accessedAt: [consentedAt.toISOString()],
   });
+  const consentArchive = await readAccountExport(db, owner.id);
+  assert.equal(consentArchive.archive.privacy.grants[0].consumerId, consumerId);
+  assert.deepEqual(consentArchive.archive.privacy.grantAccesses, [{ grantId: grant.id, accessedAt: consentedAt }]);
+  assert.deepEqual((await readAccountExport(db, first.id)).archive.privacy.grants, []);
   await db.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });
   assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 0);
   assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
@@ -328,6 +333,13 @@ try {
     const ownExpense = await db.budgetExpense.create({
       data: { periodId: ownPeriod.id, commitmentId: ownCommitment.id, amountMinor: 500n, occurredAt: startsAt },
     });
+    await registerPlannerSyncDevice(db, id, 'Disposable archive device', consentedAt);
+    const exported = (await readAccountExport(db, id)).archive;
+    assert.equal(exported.legacy.weekends[0].id, weekend.id);
+    assert.equal(exported.legacy.plannedActivities[0].activityId, activity.id);
+    assert.equal(exported.privacy.deletionRequests.length, 2);
+    assert.equal(exported.privacy.devices[0].label, 'Disposable archive device');
+    assert.equal('tokenHash' in exported.privacy.devices[0], false);
     assert.equal(await deleteRequestedApplicationAccount(db, id, subject, requestId), true);
     assert.equal(await db.user.count({ where: { id } }), 0);
     assert.equal(await db.plannedActivity.count({ where: { id: legacy.id } }), 0);

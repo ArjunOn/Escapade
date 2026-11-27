@@ -13,7 +13,8 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true } } },
     });
     if (!profile) return { outcome: "missing" } as const;
-    const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents] = await Promise.all([
+    const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
+      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
         costMinor: true, baseCost: true, createdAt: true } }),
@@ -29,11 +30,27 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         amountMinor: true, description: true, occurredAt: true } }),
       tx.plannerMemory.findMany({ where: owned, ...page, select: { interest: true, createdAt: true, expiresAt: true } }),
       tx.savedEvent.findMany({ where: owned, ...page, select: { externalEventId: true, savedAt: true, addedToPlanner: true } }),
+      tx.plannerSyncDevice.findMany({ where: owned, ...page,
+        select: { label: true, createdAt: true, expiresAt: true, revokedAt: true } }),
+      tx.psAiaAvailabilityGrant.findMany({ where: owned, ...page,
+        select: { id: true, consumerId: true, startsAt: true, endsAt: true, createdAt: true, expiresAt: true, revokedAt: true } }),
+      tx.psAiaAvailabilityAccess.findMany({ where: { grant: owned }, ...page, select: { grantId: true, accessedAt: true } }),
+      tx.accountDeletionRequest.findMany({ where: owned, ...page, select: { requestedAt: true, cancelledAt: true } }),
+      tx.weekend.findMany({ where: owned, ...page,
+        select: { id: true, title: true, startDate: true, endDate: true, totalSpent: true, budgetTarget: true, score: true, createdAt: true } }),
+      tx.plannedActivity.findMany({ where: { weekend: owned, activity: owned }, ...page,
+        select: { weekendId: true, activityId: true, date: true, startTime: true, durationMin: true, cost: true,
+          completed: true, rating: true } }),
+      tx.budgetLog.findMany({ where: owned, ...page,
+        select: { amount: true, category: true, direction: true, note: true, occurredAt: true } }),
     ]);
-    if ([availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents]
+    if ([availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
+      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory]
       .some(rows => rows.length > limit)) return { outcome: "too_large" } as const;
     return { outcome: "ready", archive: {
       version: 1, profile, availability, slots, goals, memory, savedEvents,
+      privacy: { devices, grants, grantAccesses, deletionRequests },
+      legacy: { weekends, plannedActivities, budgetHistory },
       activities: activities.map(row => ({ ...row, costMinor: row.costMinor?.toString() ?? null })),
       budgets: budgets.map(row => ({ ...row, limitMinor: row.limitMinor.toString() })),
       commitments: commitments.map(row => ({ ...row, amountMinor: row.amountMinor.toString() })),

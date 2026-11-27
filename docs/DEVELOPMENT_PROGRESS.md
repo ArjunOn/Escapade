@@ -588,3 +588,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Account privacy now clears the active account's browser profile and local planner history after confirmation. Legacy records are eligible for removal only when their email matches the account's verified email. Pending sync operations have their separate discard control.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that backing out preserves both profiles, confirmation removes the active account's current and legacy records, and the other account's copies remain.
 - The action is scoped to the current browser and asks the user to close other Escapade tabs before clearing. Cross-tab coordination, identity-provider fulfillment and backup retention remain open.
+
+## NFR privacy and legacy archive checkpoint
+
+- The personal archive now includes device metadata, PS AIA grants and access times, deletion request dates, and legacy weekends, owned planned activities, and budget history. Device token hashes are excluded. Legacy planned activities require both source records to belong to the account.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, local two-account HTTP, and isolated PostgreSQL migration and restore passed. Database fixtures covered consent and access history, owner isolation, deletion history, legacy data, and device-field minimization. Chromium was not rerun.
+- Shared and browser-only exports and handling for collections over 1,000 records remain open.

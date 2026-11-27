@@ -90,7 +90,7 @@ GET /api/v1/planner/reflections/export takes the planner from and to timestamps 
 
 ## Synced personal data export
 
-GET /api/v1/account/export requires an authenticated session and matching X-Escapade-Subject header. It returns a private, uncached version 1 JSON attachment with the owner's profile, planner preferences and availability, activities, schedule and reflections, goals, exact budget ledger, planner memory and saved event references. Money in minor units is encoded as decimal strings. A collection with more than 1,000 records returns HTTP 422. The archive covers the named synced domains. Identity credentials, shared and operational records, legacy records outside those domains, and browser-only records remain outside this export.
+GET /api/v1/account/export requires an authenticated session and matching X-Escapade-Subject header. It returns a private, uncached version 1 JSON attachment with the owner's profile, planner preferences and availability, activities, schedule and reflections, goals, exact budget ledger, planner memory and saved event references. The privacy section includes device metadata, PS AIA grants and access times, and deletion request dates. The legacy section includes owned weekends, their planned activities where both source records belong to the account, and budget history in its original representation. Money in minor units is encoded as decimal strings. A collection with more than 1,000 records returns HTTP 422. Credentials, shared and operational records beyond these sections, and browser-only records remain outside this export.
 
 ## Account deletion request
 
