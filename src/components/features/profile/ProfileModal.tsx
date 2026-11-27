@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -34,6 +34,12 @@ interface ProfileModalProps {
 
 export function ProfileModal({ onClose }: ProfileModalProps) {
   const { signOut } = useAuth();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+  }, []);
   const {
     userProfile, updateUserProfile,
     availabilityWindows, addAvailabilityWindow, removeAvailabilityWindow,
@@ -85,12 +91,13 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
   ] as const;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="profile-settings-title"
+      className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-[var(--color-surface)] text-[var(--color-text-primary)] shadow-2xl backdrop:bg-black/30 backdrop:backdrop-blur-sm">
+      <div className="flex max-h-[90dvh] flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
-          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Settings</h2>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
+          <h2 id="profile-settings-title" className="text-base font-semibold text-[var(--color-text-primary)]">Settings</h2>
+          <button aria-label="Close settings" onClick={() => dialog.current?.close()} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
             <X className="w-4 h-4 text-[var(--color-text-muted)]" />
           </button>
         </div>
@@ -257,7 +264,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
 
         {/* Footer */}
         <div className="border-t border-[var(--color-border)] px-5 py-4 flex items-center justify-between">
-          <button onClick={() => { signOut(); onClose(); }}
+          <button onClick={() => { void signOut(); dialog.current?.close(); }}
             className="flex items-center gap-1.5 text-sm text-[var(--color-error)] hover:bg-red-50 px-3 py-2 rounded-xl transition-colors">
             <LogOut className="w-4 h-4" /> Sign out
           </button>
@@ -271,6 +278,6 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

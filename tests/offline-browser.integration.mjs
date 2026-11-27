@@ -678,6 +678,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`${goal}?.textContent.includes("1 / 1 check-ins")`), 'persisted synced goal progress');
     await evaluate(`document.querySelector('button[aria-label="Account menu"]').click()`);
     await clickButton('Settings & Profile');
+    const profileDialog = 'document.querySelector("dialog[open]")';
+    const accountMenu = 'document.querySelector(\'button[aria-label="Account menu"]\')';
+    await until(() => evaluate(`${profileDialog}?.contains(document.activeElement) &&
+      document.activeElement.getAttribute('aria-label') === 'Close settings'`), 'profile dialog receives initial focus');
+    await evaluate(`${accountMenu}.focus()`);
+    assert.equal(await evaluate(`${profileDialog}.contains(document.activeElement)`), true);
+    await press('Escape', 'Escape', 27);
+    await until(() => evaluate(`!${profileDialog} && document.activeElement === ${accountMenu}`),
+      'Escape dismisses settings and restores account menu focus');
+    await press('Enter', 'Enter', 13);
+    await clickButton('Settings & Profile');
     await clickButton('Sign out');
     await until(() => evaluate('location.pathname === "/login"'), 'interactive sign-out');
     await send('Page.navigate', { url: origin + '/budget?fixture=signed-out' });

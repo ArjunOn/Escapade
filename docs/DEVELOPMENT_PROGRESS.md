@@ -769,3 +769,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Fixed the mobile hamburger so it opens the main navigation at widths below the desktop breakpoint. The control exposes expanded state, opening focuses the current page link, and Escape closes the sidebar and restores focus. Navigation landmarks have distinct labels and active links expose the current page. Removed the nonfunctional notification button from the tab order.
 - Chromium at a 390 CSS-pixel viewport verified that closed navigation is hidden, Enter opens it, the current page link receives focus, and Escape closes it and returns focus. Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Screen-reader and contrast verification remain open.
+
+## M1.11 profile dialog keyboard checkpoint
+
+- Profile settings now use a named native modal dialog. The close button receives initial focus, background controls are inert, and Escape closes the dialog and returns focus to the account menu.
+- Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified initial focus, blocked an attempted background focus change, dismissed the dialog with Escape, and reopened it with Enter before the existing interactive sign-out test. Screen-reader and contrast verification remain open.

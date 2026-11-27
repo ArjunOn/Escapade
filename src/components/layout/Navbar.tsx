@@ -36,6 +36,7 @@ export function Navbar() {
   const mainNavigation = useRef<HTMLElement>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const accountToggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (sidebarOpen && navigationToggle.current?.checkVisibility()) {
@@ -98,6 +99,7 @@ export function Navbar() {
         {user ? (
           <div className="relative">
             <button
+              ref={accountToggle}
               aria-label="Account menu"
               aria-expanded={userMenuOpen}
               onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -206,7 +208,10 @@ export function Navbar() {
       )}
 
       {/* Profile / Settings modal */}
-      {profileOpen && <ProfileModal onClose={() => setProfileOpen(false)} />}
+      {profileOpen && <ProfileModal onClose={() => {
+        setProfileOpen(false);
+        accountToggle.current?.focus();
+      }} />}
     </>
   );
 }
