@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
+import { readGroupExpenseShare, saveGroupExpenseAllocation } from '../src/lib/group-expense.ts';
 import {
   acceptPlanningGroupInvitation, hasPlanningGroupPermission, invitePlanningGroupMember, revokePlanningGroupMember,
 } from '../src/lib/planning-group.ts';
@@ -104,6 +105,25 @@ try {
   assert.equal((await db.planningGroupMember.findUniqueOrThrow({
     where: { groupId_userId: { groupId: group.id, userId: first.id } },
   })).invitationExpiresAt, null);
+  const participants = [owner.id, first.id];
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, first.id, 'expense-a', participants), { outcome: 'denied' });
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', [owner.id, 'test-b']),
+    { outcome: 'invalid_participants' });
+  const publishedExpense = await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants);
+  assert.equal(publishedExpense.created, true);
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', [...participants].reverse()),
+    { outcome: 'saved', id: publishedExpense.id, created: false });
+  const ownerShare = await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id);
+  const viewerShare = await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id);
+  assert.deepEqual(Object.keys(viewerShare).sort(), ['amountMinor', 'currency', 'id']);
+  assert.equal(ownerShare.currency, 'USD');
+  assert.equal(BigInt(ownerShare.amountMinor) + BigInt(viewerShare.amountMinor), 9007199254740997n);
+  assert.equal(await readGroupExpenseShare(db, group.id, 'test-b', publishedExpense.id), null);
+  assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
+  assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
+  assert.equal(await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id), null);
+  assert.equal((await db.budgetExpense.findUniqueOrThrow({ where: { id: 'expense-a' } })).amountMinor, 9007199254740997n);
+  console.log('Verified exact group expense allocations, participant-only reads and revocation.');
   const protectedTables = await db.$queryRaw`
     SELECT relname FROM pg_class
     WHERE relname IN ('GroupItineraryItem', 'PlanningGroup', 'PlanningGroupMember') AND relrowsecurity

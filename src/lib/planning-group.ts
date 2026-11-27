@@ -80,6 +80,7 @@ export async function revokePlanningGroupMember(
     });
     if (result.count) {
       await tx.groupItineraryItem.deleteMany({ where: { groupId, sourceSlot: { userId: memberId } } });
+      await tx.groupExpenseAllocation.deleteMany({ where: { groupId, shares: { some: { userId: memberId } } } });
     }
     return result.count === 1;
   });

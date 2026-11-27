@@ -41,6 +41,7 @@ model User {
   goals        Goal[]
   ownedGroups  PlanningGroup[]
   groupMemberships PlanningGroupMember[]
+  groupExpenseShares GroupExpenseShare[]
 }
 
 enum PlanningGroupRole {
@@ -61,8 +62,33 @@ model PlanningGroup {
   owner   User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   members PlanningGroupMember[]
   itineraryItems GroupItineraryItem[]
+  expenseAllocations GroupExpenseAllocation[]
 
   @@index([ownerId])
+}
+
+model GroupExpenseAllocation {
+  id              String @id @default(cuid())
+  groupId         String
+  sourceExpenseId String
+  participantCount Int
+  group           PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sourceExpense   BudgetExpense @relation(fields: [sourceExpenseId], references: [id], onDelete: Cascade)
+  shares          GroupExpenseShare[]
+
+  @@unique([groupId, sourceExpenseId])
+  @@index([sourceExpenseId])
+}
+
+model GroupExpenseShare {
+  allocationId String
+  userId       String
+  amountMinor  BigInt
+  allocation   GroupExpenseAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([allocationId, userId])
+  @@index([userId])
 }
 
 model GroupItineraryItem {
@@ -306,6 +332,7 @@ model BudgetCommitment {
 }
 
 model BudgetExpense {
+  groupAllocations GroupExpenseAllocation[]
   id           String   @id @default(cuid())
   periodId     String
   commitmentId String?

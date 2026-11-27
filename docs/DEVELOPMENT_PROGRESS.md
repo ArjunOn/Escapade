@@ -451,3 +451,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Pending invitations now expire after seven days. Retrying an unexpired invitation preserves its deadline and identifier. Reissuing an expired invitation rotates its identifier, and acceptance at the deadline is denied. Legacy pending invitations become revoked during migration and must be reissued. Active memberships remain valid until revoked.
 - All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration, parity and restore passed. The database fixture verified the exact deadline, renewal, rejection of the prior identifier, and clearing the deadline after acceptance.
 - Next independent work can persist an exact shared allocation behind the existing group membership boundary. Invitation delivery and public-facing activation remain gated.
+## M4/M5 saved group expense allocation checkpoint
+
+- A group owner or editor can save an equal allocation of an owned expense to explicit active participants, including themselves. The split assigns remainder units in stable participant order and preserves the original integer amount. A repeat with the same participant set reuses the allocation.
+- A reader sees only their own share, currency, and allocation ID. Removing a participant retracts the allocation in the same transaction. The source ledger stays intact and this path has no payment effect.
+- All 40 unit tests, type checking, scoped lint, the production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified role and participant boundaries, exact sums beyond JavaScript's safe integer range, replay, and revocation.
+- This path remains internal. The next independent roadmap work can establish an isolated M6 inventory-hold model with transaction and expiry checks. Public collaboration, merchant onboarding, and payment processing remain gated.

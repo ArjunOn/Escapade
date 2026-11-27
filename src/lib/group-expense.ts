@@ -1,0 +1,67 @@
+import type { PrismaClient } from "@prisma/client";
+import { splitExpenseEqually } from "./expense-split.ts";
+import { hasPlanningGroupPermission, lockPlanningGroup } from "./planning-group.ts";
+
+export async function saveGroupExpenseAllocation(
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, expenseId: string, participantIds: readonly string[],
+) {
+  const participants = [...new Set(participantIds)].sort();
+  if (participants.length !== participantIds.length || participants.length < 2 ||
+      participants.length > 100 || !participants.includes(actorId)) return { outcome: "invalid_participants" } as const;
+  return db.$transaction(async tx => {
+    const [group] = await lockPlanningGroup(tx, groupId);
+    if (!group || !await hasPlanningGroupPermission(tx, groupId, actorId, "edit")) return { outcome: "denied" } as const;
+    const expense = await tx.budgetExpense.findFirst({
+      where: { id: expenseId, period: { userId: actorId } }, select: { amountMinor: true },
+    });
+    if (!expense) return { outcome: "denied" } as const;
+
+    const members = participants.filter(id => id !== group.ownerId);
+    const active = await tx.planningGroupMember.count({
+      where: { groupId, userId: { in: members }, state: "ACTIVE", user: { authUserId: { not: null } } },
+    });
+    if (active !== members.length) return { outcome: "invalid_participants" } as const;
+    const split = splitExpenseEqually(expense.amountMinor.toString(), participants.length);
+    if (!split) return { outcome: "invalid_amount" } as const;
+
+    const key = { groupId, sourceExpenseId: expenseId };
+    const existing = await tx.groupExpenseAllocation.findUnique({
+      where: { groupId_sourceExpenseId: key },
+      select: { id: true, shares: { select: { userId: true }, orderBy: { userId: "asc" } } },
+    });
+    if (existing) {
+      const prior = new Set(existing.shares.map(share => share.userId));
+      if (prior.size === participants.length && participants.every(id => prior.has(id))) {
+        return { outcome: "saved", id: existing.id, created: false } as const;
+      }
+      return { outcome: "conflict" } as const;
+    }
+    const allocation = await tx.groupExpenseAllocation.create({
+      data: { ...key, participantCount: participants.length, shares: { create: participants.map((userId, index) => ({
+        userId, amountMinor: BigInt(index < split.extraCount ? split.extraMinor : split.baseMinor),
+      })) } },
+      select: { id: true },
+    });
+    return { outcome: "saved", id: allocation.id, created: true } as const;
+  });
+}
+
+export async function readGroupExpenseShare(
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, allocationId: string,
+) {
+  return db.$transaction(async tx => {
+    if (!(await lockPlanningGroup(tx, groupId)).length ||
+        !await hasPlanningGroupPermission(tx, groupId, actorId, "read")) return null;
+    const row = await tx.groupExpenseAllocation.findFirst({
+      where: { id: allocationId, groupId },
+      select: {
+        participantCount: true, _count: { select: { shares: true } },
+        shares: { where: { userId: actorId }, select: { amountMinor: true } },
+        sourceExpense: { select: { period: { select: { currency: true } } } },
+      },
+    });
+    const share = row?.shares[0];
+    if (!row || !share || row._count.shares !== row.participantCount) return null;
+    return { id: allocationId, currency: row.sourceExpense.period.currency, amountMinor: share.amountMinor.toString() };
+  });
+}
