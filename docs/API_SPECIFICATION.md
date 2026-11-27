@@ -43,6 +43,8 @@ POST /api/v1/planner/slots accepts operationId, title, startsAt, endsAt, and tim
 
 GET /api/v1/planner/slots lists up to 50 active slots that overlap the requested owner-scoped range. Supply from and to as UTC timestamps with milliseconds, with a maximum span of 31 days. Results sort by start time and ID. Send nextCursor as after for the next page.
 
+GET /api/v1/planner/calendar exports owned, non-cancelled slots in the same range as a private iCalendar attachment. It includes titles, UTC times, and stable opaque event identifiers. The endpoint excludes private reflections, budget data, and raw planner identifiers. An empty range returns 404 and a range with more than 1,000 matching slots returns 422.
+
 DELETE /api/v1/planner/slots/{id} cancels an owned slot and releases its time. Repeated cancellation returns 204. Missing and foreign slots return 404. A cancelled slot is retained for replay protection. POST with its original operationId returns 409.
 
 Budget commitment creation accepts an optional plannerSlotId. The active slot must belong to the same owner and fit entirely inside the selected budget period. One active commitment can link to a slot across all periods. Cancelling the commitment releases the link for a new operation. Listing commitments includes plannerSlotId when available.

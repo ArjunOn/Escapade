@@ -37,6 +37,8 @@ After approval, the browser records an expense against a commitment, checks the 
 
 The HTTP fixture verifies planner-memory ranking before consent, with a saved interest, and after revocation. It checks the second account's ranking independently. It also exercises the memory cleanup command in count and apply modes and checks that an active record survives.
 
+Calendar export coverage includes iCalendar escaping and UTF-8 folding, owner-only HTTP download and private-field exclusion. Chromium uses its disposable profile directory as the download destination and verifies the resulting calendar file.
+
 ## Hosted verification
 
 The Escapade verification workflow is configured for manual dispatch. It installs from the lockfile, runs lint, type checking and unit tests, and invokes the same disposable PostgreSQL, production HTTP and Chromium verifier on the Ubuntu runner. The first hosted run and any change to required checks remain separate release decisions.

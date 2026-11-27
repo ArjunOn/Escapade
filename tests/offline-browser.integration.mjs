@@ -273,6 +273,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Save reflection');
     await press('Enter', 'Enter', 13);
     await until(async () => (await fixture.readCompletion(completionSlot.id)).reflection === draft, 'draft persisted after reconnection');
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
+    await clickButton('Download week as calendar file');
+    const downloaded = await until(() => readFile(join(profile, 'escapade-planner.ics'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'calendar download created');
+    assert.match(downloaded, /SUMMARY:Browser offline completion fixture\r\n/);
+    assert.equal(downloaded.includes(draft), false);
     await send('Page.navigate', { url: origin + '/ai' });
     await until(() => evaluate(`Boolean([...document.querySelectorAll("select option")]
       .find(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}))`), 'itinerary budget loaded');

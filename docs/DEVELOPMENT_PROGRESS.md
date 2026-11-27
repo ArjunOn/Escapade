@@ -372,3 +372,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The isolated HTTP and database fixtures verified rejection of unissued, expired, altered and cross-account drafts, stale availability rejection, concurrent exact replay, and exact replay after expiry when the saved state still matches. Chromium verified edited approval through the normal UI, including retry.
 - All 31 unit tests, scoped lint, the production build and type checks, PostgreSQL migration, schema parity and restore passed. Expired drafts are pruned when the owner requests a new saveable draft. Scheduled cleanup and broader consumer tool coverage remain open.
 - Next independent roadmap work can advance M3 calendar interoperability locally, while hosted Auth, provider activation and release stay separate.
+
+## M3 calendar export checkpoint
+
+- The synced planner can download the selected week as an iCalendar file. The server queries the complete owned range up to 1,000 non-cancelled slots. It emits titles, UTC times, and stable opaque event IDs, with private no-store headers. Reflection, budget, and internal IDs stay out of the export.
+- All 32 unit tests, type checking, scoped lint, the production build, and isolated PostgreSQL migration and restore passed. HTTP verified authentication, account boundaries and the file contents. Chromium downloaded the actual file into its disposable profile, and the fixture checked it contained a synced slot but omitted its reflection. The first browser run wrote a synthetic file to Downloads. It was moved to verification artifacts and the fixture now sets its own download directory.
+- Third-party calendar-client import and synchronization remain unverified. Next independent M3 work can add a bounded local calendar import preview and explicit save.

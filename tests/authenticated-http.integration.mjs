@@ -277,6 +277,22 @@ try {
   const approvedSlots = (await request(await signIn(users[0]), 'GET', approvedPath, 200)).slots;
   assert.deepEqual(approvedSlots.map(slot => slot.title), ['Synthetic art itinerary available']);
   assert.equal((await request(other, 'GET', approvedPath, 200)).slots.length, 0);
+  const calendarRange = new URLSearchParams({ from: budget.startsAt, to: budget.endsAt });
+  const calendarPath = '/api/v1/planner/calendar?' + calendarRange;
+  await request('', 'GET', calendarPath, 401);
+  await request(other, 'GET', calendarPath, 404);
+  await request(other, 'GET', calendarPath, 403, undefined, { 'X-Escapade-Subject': users[0].id });
+  const calendarResponse = await fetch(origin + calendarPath, {
+    headers: { Cookie: owner }, signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(calendarResponse.status, 200);
+  assert.match(calendarResponse.headers.get('content-type'), /^text\/calendar/);
+  assert.match(calendarResponse.headers.get('content-disposition'), /^attachment;/);
+  assert.equal(calendarResponse.headers.get('cache-control'), 'private, no-store');
+  const calendar = await calendarResponse.text();
+  assert.match(calendar, /SUMMARY:Private activity\r\n/);
+  assert.match(calendar, /SUMMARY:Synthetic art itinerary available\r\n/);
+  assert.doesNotMatch(calendar, /Fixture-only private reflection|\r\n(?:DESCRIPTION|X-BUDGET):|http-slot|Synthetic art itinerary unavailable/);
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
   if (process.env.ESCAPADE_BROWSER_PATH) {
     try {

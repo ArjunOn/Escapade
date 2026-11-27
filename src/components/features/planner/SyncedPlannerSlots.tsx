@@ -27,6 +27,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
   const [notice, setNotice] = useState("");
@@ -237,9 +238,41 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     finally { setBusy(false); }
   }
 
+  async function downloadCalendar() {
+    const signal = syncController.current?.signal;
+    if (!signal || signal.aborted || exporting || connectionLost) return;
+    setExporting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/planner/calendar?" + range, {
+        cache: "no-store", signal, headers: { "X-Escapade-Subject": subject },
+      });
+      if (!response.ok) {
+        setError(response.status === 404 ? "There are no synced activities to export for this week."
+          : response.status === 422 ? "This week has too many activities to export."
+          : "Could not download the calendar.");
+        return;
+      }
+      const calendar = await response.blob();
+      if (signal.aborted) return;
+      const url = URL.createObjectURL(calendar);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "escapade-planner.ics";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      if (!signal.aborted) setError("Could not download the calendar.");
+    } finally {
+      if (!signal.aborted) setExporting(false);
+    }
+  }
+
   return (
     <section id="synced-schedule" className="card space-y-4 p-4" aria-label="Synced schedule">
       <h2 className="text-sm font-semibold">Synced schedule</h2>
+      {!connectionLost && slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
+        onClick={downloadCalendar}>{exporting ? "Preparing calendar…" : "Download week as calendar file"}</button>}
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
       {connectionLost && <p role="status" className="text-sm">{lastSyncedAt === null
         ? "Synced activities are unavailable until you reconnect."
