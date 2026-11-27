@@ -774,3 +774,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Profile settings now use a named native modal dialog. The close button receives initial focus, background controls are inert, and Escape closes the dialog and returns focus to the account menu.
 - Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified initial focus, blocked an attempted background focus change, dismissed the dialog with Escape, and reopened it with Enter before the existing interactive sign-out test. Screen-reader and contrast verification remain open.
+
+## M1.11 shared neutral text contrast checkpoint
+
+- Updated muted text in both themes. On the shared hover background, the contrast ratio rose from 2.25 to 4.74 in light mode and from 2.06 to 4.59 in dark mode.
+- All 54 unit tests and scoped lint passed. The two new checks cover primary, secondary and muted text against four shared neutral surfaces in both themes. Component-specific colors, rendered contrast, and screen-reader acceptance remain open. The browser and database suites were not rerun for this token change.
