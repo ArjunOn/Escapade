@@ -18,7 +18,7 @@ export async function listBudgetExpenses(
       { occurredAt: { lt: anchor.occurredAt } }, { occurredAt: anchor.occurredAt, id: { lt: anchor.id } },
     ] }) },
     orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: limit + 1,
-    select: { id: true, commitmentId: true, description: true, amountMinor: true, occurredAt: true },
+    select: { id: true, commitmentId: true, description: true, category: true, amountMinor: true, occurredAt: true },
   });
   const expenses = rows.slice(0, limit).map(row => ({ ...row, amountMinor: row.amountMinor.toString() }));
   return { outcome: "listed", expenses, nextCursor: rows.length > limit ? expenses[limit - 1].id : null } as const;
@@ -46,13 +46,16 @@ export function parseSettlement(value: unknown) {
 export function parseDirectExpense(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
-  const { operationId, description } = body;
+  const { operationId, description, category } = body;
   if (Object.hasOwn(body, "commitmentId") || typeof operationId !== "string" ||
       !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(operationId) ||
       (description !== undefined && (typeof description !== "string" || description.length > 160 ||
-        /[\u0000-\u001f\u007f]/.test(description)))) return null;
+        /[\u0000-\u001f\u007f]/.test(description))) ||
+      (category !== undefined && (typeof category !== "string" || category.length > 60 ||
+        /[\u0000-\u001f\u007f]/.test(category)))) return null;
   const parsed = parseExpenseAmountAndDate(body);
-  return parsed ? { operationId: operationId.toLowerCase(), description: (description as string | undefined)?.trim() || null, ...parsed } : null;
+  return parsed ? { operationId: operationId.toLowerCase(), description: (description as string | undefined)?.trim() || null,
+    category: (category as string | undefined)?.trim() || null, ...parsed } : null;
 }
 
 export async function recordDirectExpense(
@@ -69,7 +72,7 @@ export async function recordDirectExpense(
     const expense = await tx.budgetExpense.findUniqueOrThrow({
       where: { periodId_operationId: { periodId, operationId: input.operationId } },
     });
-    if (expense.amountMinor !== input.amountMinor || expense.description !== input.description ||
+    if (expense.amountMinor !== input.amountMinor || expense.description !== input.description || expense.category !== input.category ||
         +expense.occurredAt !== +input.occurredAt) return { outcome: "conflict" } as const;
     return { outcome: "recorded", created: inserted.count === 1,
       expense: { ...expense, amountMinor: expense.amountMinor.toString() } } as const;

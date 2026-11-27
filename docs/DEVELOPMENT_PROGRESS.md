@@ -737,3 +737,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified that an expense update produces a visible estimate on the owned USD period and that the estimate is absent for the new JPY period and the other account's empty budget.
 - Scoped lint, production build with TypeScript checking, local two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The test-only follow-up did not rerun the unit suite.
+
+## M4 synced expense categories checkpoint
+
+- Direct expenses accept an optional custom category. The normalized label is included in retries, history and exports. The budget shows up to 25 category totals from the same snapshot as its balances. Existing expenses and settled commitments appear as Uncategorized.
+- All 52 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified trimmed labels, invalid and altered replay rejection, and exact aggregate totals above the safe integer limit. Chromium recorded a categorized JPY expense and verified its amount in the category breakdown.
+- Editing categories on existing expenses and assigning categories to commitment settlements remain open.

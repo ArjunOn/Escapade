@@ -21,7 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         currency: true, startsAt: true, endsAt: true, limitMinor: true,
         expenses: {
           take: limit + 1, orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
-          select: { id: true, amountMinor: true, occurredAt: true, description: true, commitmentId: true },
+          select: { id: true, amountMinor: true, occurredAt: true, description: true, category: true, commitmentId: true },
         },
         commitments: {
           take: limit + 1, orderBy: { id: "asc" },

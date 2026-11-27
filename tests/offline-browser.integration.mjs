@@ -584,6 +584,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       form.elements.amount.value = "25";
       form.elements.date.value = ${JSON.stringify(utcDate)};
       form.elements.description.value = "Synthetic direct expense";
+      form.elements.category.value = "Transport";
     })()`);
     await evaluate(`(() => {
       const send = window.fetch.bind(window);
@@ -619,6 +620,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const history = 'document.querySelector(\'section[aria-label="Expense history"]\')';
     await until(() => evaluate(`${history}?.textContent.includes("Synthetic direct expense") &&
       ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
+    await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Transport¥25")`),
+      'JPY amount displayed under the saved expense category');
     await evaluate(`[...document.querySelectorAll('summary')].find(node =>
       node.textContent === "Export selected budget").click()`);
     await clickButton('Download budget ledger');

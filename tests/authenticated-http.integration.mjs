@@ -606,7 +606,7 @@ try {
     });
   }
   const direct = { operationId: crypto.randomUUID(), amountMinor: '125', occurredAt: new Date().toISOString(),
-    description: 'Synthetic direct expense' };
+    description: 'Synthetic direct expense', category: '  Transport  ' };
   await request(other, 'POST', path + '/expenses', 404, direct);
   const expenses = await Promise.all([201, 200].map(async () => {
     const response = await fetch(origin + path + '/expenses', {
@@ -618,21 +618,29 @@ try {
   assert.deepEqual(expenses.map(result => result.status).sort(), [200, 201]);
   assert.equal(expenses[0].data.expense.id, expenses[1].data.expense.id);
   assert.equal(expenses[0].data.expense.commitmentId, null);
+  assert.equal(expenses[0].data.expense.category, 'Transport');
+  await request(owner, 'POST', path + '/expenses', 409, { ...direct, category: 'Dining' });
+  await request(owner, 'POST', path + '/expenses', 400, { ...direct, category: 'a'.repeat(61) });
   await request(owner, 'POST', path + '/expenses', 409, { ...direct, amountMinor: '126' });
   const expensePath = path + '/expenses';
   await request(other, 'GET', expensePath, 404);
   const initialHistory = await request(owner, 'GET', expensePath, 200);
-  assert.ok(initialHistory.expenses.some(row => row.description === direct.description && row.amountMinor === '125'));
+  assert.ok(initialHistory.expenses.some(row => row.description === direct.description && row.amountMinor === '125' &&
+    row.category === 'Transport'));
   assert.ok(initialHistory.expenses.some(row => row.commitmentId === linked.commitment.id && row.amountMinor === '1199'));
   await request(other, 'GET', '/api/v1/budgets/' + otherBudget.budget.id + '/expenses?after=' + initialHistory.expenses[0].id, 400);
   try {
     await fixtureDb.budgetExpense.createMany({ data: Array.from({ length: 26 }, () => ({
       periodId: created.budget.id, occurredAt: new Date(direct.occurredAt), amountMinor: BigInt('9007199254740993'),
+      category: 'Transport',
     })) });
   } finally {
     await fixtureDb.$disconnect();
   }
   const first = await request(owner, 'GET', expensePath, 200);
+  const categoryBalance = await request(owner, 'GET', path + '/summary', 200);
+  assert.deepEqual(categoryBalance.categories[0],
+    { category: 'Transport', spentMinor: (26n * 9007199254740993n + 125n).toString() });
   assert.equal(first.expenses.length, 25);
   const second = await request(owner, 'GET', expensePath + '?after=' + first.nextCursor, 200);
   assert.equal(second.nextCursor, null);

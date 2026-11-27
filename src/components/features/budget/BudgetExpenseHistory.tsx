@@ -5,7 +5,7 @@ import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 import { useEffect, useState } from "react";
 import { ExpenseSplitPreview } from "./ExpenseSplitPreview";
 
-type Expense = { id: string; commitmentId: string | null; description: string | null; amountMinor: string; occurredAt: string };
+type Expense = { id: string; commitmentId: string | null; description: string | null; category: string | null; amountMinor: string; occurredAt: string };
 type Page = { expenses: Expense[]; nextCursor: string | null };
 
 async function loadExpenses(periodId: string, subject: string, cursor: string | null, signal?: AbortSignal): Promise<Page> {
@@ -49,6 +49,7 @@ export function BudgetExpenseHistory({ periodId, subject, currency }: { periodId
     {page && <ul className="divide-y divide-[var(--color-border)]">
       {page.expenses.map(expense => <li key={expense.id} className="flex flex-wrap justify-between gap-2 py-2">
         <span>{expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}</span>
+        {expense.category && <span>{expense.category}</span>}
         <span><time dateTime={expense.occurredAt}>{expense.occurredAt.slice(0, 10)} UTC</time>
           {" · "}<LedgerAmount amountMinor={expense.amountMinor} currency={currency} /></span>
         <ExpenseSplitPreview title={expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}

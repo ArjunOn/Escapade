@@ -12,7 +12,8 @@ import { amountInputToMinor, ledgerCurrencies } from "@/lib/budget-display";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
 type Summary = Period & { spentMinor: string; outstandingMinor: string; remainingMinor: string };
-type Balance = { budget: Summary; pace: { projectedMinor: string } | null };
+type Balance = { budget: Summary; pace: { projectedMinor: string } | null;
+  categories: { category: string | null; spentMinor: string }[] };
 type BudgetPage = { budgets: Period[]; nextCursor: string | null };
 
 const inputClass = "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm";
@@ -170,6 +171,16 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
         <strong><LedgerAmount amountMinor={balance.pace.projectedMinor} currency={summary.currency} /></strong>.
         Based on expenses incurred so far.
       </p>}
+      {summary && balance?.categories.length ? <section aria-label="Spending by category" className="space-y-2 text-sm">
+        <h3 className="font-semibold">Spending by category</h3>
+        {balance.categories.length === 25 && <p>Showing up to 25 categories by spending.</p>}
+        <dl className="grid gap-2 sm:grid-cols-2">
+          {balance.categories.map(({ category, spentMinor }) => <div key={category === null ? "untagged" : "category:" + category}>
+            <dt>{category ?? "Uncategorized"}</dt>
+            <dd><LedgerAmount amountMinor={spentMinor} currency={summary.currency} /></dd>
+          </div>)}
+        </dl>
+      </section> : null}
 
       {summary && <DirectExpenseForm key={"expense:" + selected} periodId={selected} subject={subject}
         currency={summary.currency} onSaved={() => setSummaryRevision(value => value + 1)} />}

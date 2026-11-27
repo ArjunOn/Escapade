@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { getBudgetSpendingPace, getBudgetSummary } from "@/lib/budget-period";
+import { getBudgetExpenseCategories, getBudgetSpendingPace, getBudgetSummary } from "@/lib/budget-period";
 import { db } from "@/lib/db";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -17,7 +17,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       const budget = await getBudgetSummary(tx, actor.id, id);
       if (!budget) return null;
       const pace = await getBudgetSpendingPace(tx, actor.id, id, now);
-      return { budget, pace };
+      const categories = await getBudgetExpenseCategories(tx, actor.id, id);
+      return { budget, pace, categories };
     }, { isolationLevel: "RepeatableRead" }) : null;
     if (!snapshot) return NextResponse.json({ code: "budget_not_found" }, { status: 404 });
     return NextResponse.json(snapshot, { headers: { "Cache-Control": "private, no-store" } });

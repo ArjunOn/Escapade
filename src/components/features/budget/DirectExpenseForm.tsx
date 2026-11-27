@@ -29,6 +29,7 @@ export function DirectExpenseForm({ periodId, subject, currency, onSaved }: {
       pending.current = JSON.stringify({
         operationId: crypto.randomUUID(), amountMinor, occurredAt: date + "T00:00:00.000Z",
         description: String(fields.get("description") ?? ""),
+        category: String(fields.get("category") ?? ""),
       });
     }
     setBusy(true);
@@ -69,6 +70,9 @@ export function DirectExpenseForm({ periodId, subject, currency, onSaved }: {
       </label>
       <label>Description (optional)
         <input name="description" maxLength={160} className="block w-full rounded border px-2 py-1" />
+      </label>
+      <label>Category (optional)
+        <input name="category" maxLength={60} className="block w-full rounded border px-2 py-1" />
       </label>
     </fieldset>
     {error && <p role="alert">{error}</p>}

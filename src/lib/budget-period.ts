@@ -89,6 +89,18 @@ export async function getBudgetSpendingPace(
   return estimate ?? null;
 }
 
+export async function getBudgetExpenseCategories(db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string) {
+  return db.$queryRaw<{ category: string | null; spentMinor: string }[]>`
+    SELECT e.category, SUM(e."amountMinor")::text AS "spentMinor"
+    FROM "BudgetExpense" e
+    JOIN "BudgetPeriod" p ON p.id = e."periodId"
+    WHERE p.id = ${id} AND p."userId" = ${userId}
+    GROUP BY e.category
+    ORDER BY SUM(e."amountMinor") DESC, e.category ASC NULLS LAST
+    LIMIT 25
+  `;
+}
+
 export async function listBudgetPeriods(db: Pick<PrismaClient, "budgetPeriod">, userId: string, after: string | null) {
   const limit = 25;
   const rows = await db.budgetPeriod.findMany({
