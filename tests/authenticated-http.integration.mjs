@@ -44,6 +44,12 @@ const auth = createServer(async (request, response) => {
       }
     } catch { /* Return fixture denial below. */ }
   }
+  if (request.url?.startsWith('/auth/v1/logout?') && request.method === 'POST' &&
+      byToken.has(request.headers.authorization?.replace(/^Bearer /, ''))) {
+    response.writeHead(204);
+    response.end();
+    return;
+  }
   if (request.url === '/auth/v1/user' && request.method === 'GET') {
     const user = byToken.get(request.headers.authorization?.replace(/^Bearer /, ''));
     if (user) { send(200, user); return; }

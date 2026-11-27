@@ -759,3 +759,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified that entering the budget page without the synthetic Auth cookies redirects to login, that the budget API returns 401, and that restoring the owner's fixture session restores the exact JPY balance. The second fixture account then saw only its own empty budget.
 - Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. This browser check restores fixture cookies directly. The interactive sign-out and sign-in flow remains open.
+
+## M1.12 interactive sign-out and return checkpoint
+
+- Chromium used the account menu and profile sign-out control, verified the protected route redirect and budget API denial, then submitted the actual login form against the local Auth fixture. It verified that onboarding remained complete and the owner's JPY spending balance returned. The account menu now has an accessible name and exposes its expanded state.
+- Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration, parity and restore passed. This verifies browser integration against the synthetic Auth service. Hosted Auth verification and broader accessibility acceptance remain open.

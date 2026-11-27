@@ -87,6 +87,8 @@ export function Navbar() {
         {user ? (
           <div className="relative">
             <button
+              aria-label="Account menu"
+              aria-expanded={userMenuOpen}
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors"
             >

@@ -657,15 +657,22 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });
     await until(() => evaluate(`${goal}?.textContent.includes("1 / 1 check-ins")`), 'persisted synced goal progress');
-    for (const part of fixture.cookies[0].split('; ')) {
-      await send('Network.deleteCookies', { url: origin, name: part.slice(0, part.indexOf('=')) });
-    }
+    await evaluate(`document.querySelector('button[aria-label="Account menu"]').click()`);
+    await clickButton('Settings & Profile');
+    await clickButton('Sign out');
+    await until(() => evaluate('location.pathname === "/login"'), 'interactive sign-out');
     await send('Page.navigate', { url: origin + '/budget?fixture=signed-out' });
     await until(() => evaluate(`location.pathname === "/login" &&
       Boolean(document.querySelector('input[type="email"]'))`), 'protected budget directs signed-out browser to login');
     assert.equal(await evaluate(`document.body.textContent.includes("Synthetic direct expense")`), false);
     assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
-    await openPlannerAs(0);
+    for (const [selector, value] of [['input[type="email"]', fixture.users[0].email],
+      ['input[type="password"]', 'fixture-password']]) {
+      await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+      await send('Input.insertText', { text: value });
+    }
+    await clickButton('Sign in');
+    await until(() => evaluate('location.pathname === "/"'), 'interactive sign-in retains onboarding');
     await send('Page.navigate', { url: origin + '/budget' });
     await until(() => evaluate(`[...document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? []]
       .some(option => option.value === ${JSON.stringify(yenBudgetId)})`), 'owned budget available after session restoration');
