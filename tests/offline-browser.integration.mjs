@@ -513,6 +513,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(ledger.period.currency, 'JPY');
     assert.equal(ledger.period.limitMinor, '1250');
     assert.deepEqual(ledger.expenses.map(row => row.amountMinor).sort(), ['125', '25']);
+    const preview = `[...${history}.querySelectorAll("li")].find(row =>
+      row.textContent.includes("Synthetic direct expense")).querySelector("details")`;
+    await evaluate(`(${preview}).querySelector("summary").click()`);
+    await evaluate(`(() => {
+      const input = (${preview}).querySelector("input");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "3");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await until(() => evaluate(`(${preview}).textContent.includes("1 person pays 9 JPY") &&
+      (${preview}).textContent.includes("2 people pay 8 JPY")`), 'JPY equal split preview');
+    assert.equal(await evaluate(budgetMetric('Spent')), '150 JPY');
 
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });

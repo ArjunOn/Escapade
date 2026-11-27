@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatLedgerAmount } from "@/lib/budget-display";
+import { ExpenseSplitPreview } from "./ExpenseSplitPreview";
 
 type Expense = { id: string; commitmentId: string | null; description: string | null; amountMinor: string; occurredAt: string };
 type Page = { expenses: Expense[]; nextCursor: string | null };
@@ -49,6 +50,8 @@ export function BudgetExpenseHistory({ periodId, subject, currency }: { periodId
         <span>{expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}</span>
         <span><time dateTime={expense.occurredAt}>{expense.occurredAt.slice(0, 10)} UTC</time>
           {" · "}{formatLedgerAmount(expense.amountMinor, currency)}</span>
+        <ExpenseSplitPreview title={expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}
+          amountMinor={expense.amountMinor} currency={currency} />
       </li>)}
     </ul>}
     {page?.nextCursor && <button type="button" className="btn-secondary" disabled={loadingMore}

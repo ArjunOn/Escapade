@@ -428,3 +428,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The budget owner can review the scope and download a versioned JSON attachment for the selected period. The export uses one database snapshot and exact minor-unit strings. It includes descriptions, cancellation timestamps, and links between expenses and commitments. Account identifiers, operation IDs, and planner references are excluded.
 - All 38 unit tests, scoped lint, the production build and type checks, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified foreign-account and session-mismatch denial, linkage, private cache headers, and exact values above JavaScript's safe integer range. Chromium verified the actual JPY ledger file in its isolated download directory.
 - Exports exceeding 5,000 rows in either collection return an error without a partial file. Next independent M4 work can establish exact expense allocation for eventual group splitting. External financial services and shared-account authorization remain separate.
+
+## M4 exact expense split checkpoint
+
+- Expense history offers a private equal-split preview for 2–100 people. Integer minor-unit division allocates leftover units across the group while preserving the full amount. The preview is local and transient and leaves the saved ledger intact.
+- All 40 unit tests, production build and type checks, scoped lint, HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium checked that a 25 JPY expense split three ways produces one 9 JPY share and two 8 JPY shares with the ledger balance unchanged.
+- Saved allocations and shared participation remain open. Next independent work can establish the membership and permission model required before anyone shares an expense or itinerary with another account.
