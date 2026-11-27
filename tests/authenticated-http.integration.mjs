@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { verifyOfflineBrowser } from './offline-browser.integration.mjs';
 import { createServerClient } from '@supabase/ssr';
+import { PrismaClient } from '@prisma/client';
 
 const database = new URL(process.env.DATABASE_URL);
 assert.equal(database.hostname, '127.0.0.1');
@@ -161,6 +162,71 @@ try {
   assert.equal(goals.find(row => row.id === goal.id).status, 'completed');
   assert.equal((await request(owner, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 1);
   assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
+
+  const preferencesPath = '/api/v1/planner/preferences';
+  const preferences = { interests: ['Art'], vibes: ['Culture'] };
+  await request(owner, 'PUT', preferencesPath, 200, preferences);
+  assert.deepEqual((await request(await signIn(users[0]), 'GET', preferencesPath, 200)).preferences, preferences);
+  assert.equal((await request(other, 'GET', preferencesPath, 200)).preferences, null);
+
+  const hourMs = 3_600_000;
+  const candidateHour = Math.ceil(Date.now() / hourMs) * hourMs + 3 * hourMs;
+  // The browser replay fixture uses the noon UTC slot.
+  const hour = new Date(candidateHour).getUTCHours() === 12 ? candidateHour + hourMs : candidateHour;
+  const start = new Date(hour);
+  const availabilityPath = '/api/v1/planner/availability';
+  const availability = { timeZone: 'UTC', windows: [{
+    dayOfWeek: start.getUTCDay(), startHour: start.getUTCHours(), endHour: start.getUTCHours() + 1,
+  }] };
+  await request(owner, 'PUT', availabilityPath, 200, availability);
+  assert.deepEqual((await request(owner, 'GET', availabilityPath, 200)).availability, availability);
+  assert.equal((await request(other, 'GET', availabilityPath, 200)).availability, null);
+
+  const fixtureDb = new PrismaClient();
+  const catalogEvent = (name, startTime) => ({
+    id: 'http-itinerary-' + name, sourceId: name, sourceName: 'local-test-fixture',
+    title: 'Synthetic art itinerary ' + name, category: 'Arts', tags: [],
+    startDateTime: new Date(startTime), endDateTime: new Date(startTime + 30 * 60_000),
+    cost: 7.25, currency: 'USD', lat: 42.3314, lng: -83.0458,
+    url: 'https://example.test/' + name,
+  });
+  try {
+    await fixtureDb.externalEvent.createMany({
+      data: [catalogEvent('available', hour), catalogEvent('unavailable', hour + hourMs)],
+    });
+  } finally {
+    await fixtureDb.$disconnect();
+  }
+
+  const planning = { message: 'Plan an art itinerary', budgetId: created.budget.id, budgetRemaining: 0 };
+  const draftPath = '/api/ai/plan-weekend';
+  await request(other, 'POST', draftPath, 404, planning);
+  const draft = await request(owner, 'POST', draftPath, 200, planning);
+  assert.equal(draft.provider, 'deterministic');
+  assert.equal(draft.approvalBudgetId, created.budget.id);
+  assert.deepEqual(draft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);
+  assert.equal(draft.itinerary.totalMinor, '725');
+  const approvalPath = '/api/v1/planner/itineraries';
+  const approval = { budgetId: draft.approvalBudgetId, operationId: crypto.randomUUID(), items: draft.itinerary.items };
+  await request(other, 'POST', approvalPath, 404, approval);
+  await request(owner, 'PUT', availabilityPath, 200, {
+    timeZone: 'UTC', windows: [{ ...availability.windows[0], dayOfWeek: (start.getUTCDay() + 1) % 7 }],
+  });
+  await request(owner, 'POST', approvalPath, 409, approval);
+  assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '0');
+  await request(owner, 'PUT', availabilityPath, 200, availability);
+  await request(owner, 'POST', approvalPath, 201, approval);
+  await request(owner, 'POST', approvalPath, 200, approval);
+  const itinerarySummary = (await request(owner, 'GET', path + '/summary', 200)).budget;
+  assert.equal(itinerarySummary.outstandingMinor, '725');
+  assert.equal(itinerarySummary.remainingMinor, '8076');
+  const approvedRange = new URLSearchParams({
+    from: start.toISOString(), to: new Date(hour + hourMs).toISOString(),
+  });
+  const approvedPath = '/api/v1/planner/slots?' + approvedRange;
+  const approvedSlots = (await request(await signIn(users[0]), 'GET', approvedPath, 200)).slots;
+  assert.deepEqual(approvedSlots.map(slot => slot.title), ['Synthetic art itinerary available']);
+  assert.equal((await request(other, 'GET', approvedPath, 200)).slots.length, 0);
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
   if (process.env.ESCAPADE_BROWSER_PATH) {
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
