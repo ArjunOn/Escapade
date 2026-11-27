@@ -77,12 +77,11 @@ export async function fetchTicketmasterEvents(params: {
   const url = `${BASE_URL}/events.json?${new URLSearchParams(queryParams).toString()}`;
 
   const response = await fetch(url, {
-    cache: "no-store", redirect: "error",
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {
-    console.error("[Ticketmaster] Fetch failed:", response.status);
-    return [];
+    throw new Error("Ticketmaster returned an unsuccessful response");
   }
 
   const data = await response.json();

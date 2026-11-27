@@ -64,6 +64,7 @@ async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): 
       }
     }
   } catch {
+    result.errors++;
     console.error("[Ingestion] Eventbrite fetch failed");
   }
 
@@ -103,6 +104,7 @@ async function ingestTicketmasterEvents(params: IngestionParams, apiKey: string)
       }
     }
   } catch {
+    result.errors++;
     console.error("[Ingestion] Ticketmaster fetch failed");
   }
 

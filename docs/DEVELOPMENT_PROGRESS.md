@@ -668,3 +668,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Eventbrite and Ticketmaster records must supply an explicit UTC or offset-bearing start. Invalid calendar dates and invalid or reversed end timestamps are skipped during ingestion. An absent end remains unknown, which preserves discovery while excluding it from timed itinerary selection. Ticketmaster local wall time is no longer interpreted in the host timezone.
 - All 48 unit tests, type checking, scoped lint and whitespace checks passed. Synthetic provider fixtures exercised local-only timestamps, invalid dates, reversed intervals, explicit offsets and missing end times. Production build, browser and provider calls were not rerun.
 - Previously ingested timestamps remain subject to the existing freshness checks and require a fresh source response for verification under the new rules.
+
+## M3 provider fetch deadline checkpoint
+
+- Eventbrite and Ticketmaster requests now have a 10-second deadline. Provider HTTP failures increment ingestion errors instead of being treated as successful empty catalogs. Failure messages omit provider bodies and credentials.
+- All 50 unit tests passed. Mocked fetch tests checked the request options, provider credentials in their expected fields, zero coordinates, response mapping and sanitized HTTP errors. Type checking and scoped lint were also run. No provider, database or browser was contacted for this slice.

@@ -86,13 +86,12 @@ export async function fetchEventbriteEvents(params: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      cache: "no-store", redirect: "error",
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     }
   );
 
   if (!response.ok) {
-    console.error("[Eventbrite] Fetch failed:", response.status);
-    return [];
+    throw new Error("Eventbrite returned an unsuccessful response");
   }
 
   const data = await response.json();
