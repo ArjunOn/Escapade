@@ -462,3 +462,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Internal inventory records start inactive. Mapped accounts can create ten-minute holds against active inventory. Inventory row locks serialize capacity checks, and exact retries reuse the same hold without extending its expiry. Released and expired holds stop consuming capacity.
 - All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified two competing requests for one unit, foreign-release denial, repeat release, expiry, and capacity reuse.
 - The next independent M6 slice can add explicit hold-to-reservation confirmation and cancellation using synthetic inventory. Merchant onboarding, public availability, and payment processing remain gated.
+## M6 internal reservation checkpoint
+
+- An explicit confirmation converts an owned, unexpired hold into a reservation under the inventory lock. Concurrent confirmations reuse the single reservation. A reservation retains stock after the hold deadline, and owner cancellation returns it. Cancelled reservations cannot be reconfirmed.
+- All 40 unit tests, type checking, scoped lint, production build, local HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified expired confirmation denial, concurrent replay, continued capacity consumption, foreign cancellation denial, and reuse after cancellation.
+- No reservation route or payment integration has been activated. Next independent M6 work can establish exact price snapshots and explicit quote acceptance using the same synthetic inventory.

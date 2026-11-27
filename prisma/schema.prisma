@@ -60,6 +60,8 @@ model InventoryHold {
   quantity    Int
   expiresAt   DateTime @db.Timestamptz(3)
   releasedAt  DateTime? @db.Timestamptz(3)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
   inventory   MarketplaceInventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

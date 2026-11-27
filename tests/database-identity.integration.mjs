@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
-import { createInventoryHold, releaseInventoryHold } from '../src/lib/inventory-hold.ts';
+import {
+  cancelInventoryReservation, confirmInventoryReservation, createInventoryHold, releaseInventoryHold,
+} from '../src/lib/inventory-hold.ts';
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
 import { readGroupExpenseShare, saveGroupExpenseAllocation } from '../src/lib/group-expense.ts';
 import {
@@ -151,15 +153,33 @@ try {
   assert.deepEqual(await createInventoryHold(db, inventory.id, winnerId, { ...operation, quantity: 2 }, now),
     { outcome: 'conflict' });
   assert.equal(await releaseInventoryHold(db, inventory.id, otherId, held.id, now), false);
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, held.id, held.expiresAt),
+    { outcome: 'closed' });
   assert.deepEqual(await createInventoryHold(db, inventory.id, winnerId, operation, held.expiresAt), { outcome: 'closed' });
   const replacement = await createInventoryHold(db, inventory.id, otherId, operation, held.expiresAt);
   assert.equal(replacement.outcome, 'held');
   assert.notEqual(replacement.hold.id, held.id);
   assert.equal(await releaseInventoryHold(db, inventory.id, otherId, replacement.hold.id, held.expiresAt), true);
   assert.equal(await releaseInventoryHold(db, inventory.id, otherId, replacement.hold.id, held.expiresAt), true);
-  assert.equal((await createInventoryHold(db, inventory.id, winnerId, {
+  const finalHold = await createInventoryHold(db, inventory.id, winnerId, {
     ...operation, operationId: crypto.randomUUID(),
-  }, held.expiresAt)).outcome, 'held');
+  }, held.expiresAt);
+  assert.equal(finalHold.outcome, 'held');
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, otherId, finalHold.hold.id, held.expiresAt),
+    { outcome: 'unavailable' });
+  const confirmations = await Promise.all([1, 2].map(() =>
+    confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, held.expiresAt)));
+  assert.deepEqual(confirmations.map(result => result.created).sort(), [false, true]);
+  assert.equal(confirmations[0].reservation.id, confirmations[1].reservation.id);
+  assert.equal(await releaseInventoryHold(db, inventory.id, winnerId, finalHold.hold.id, held.expiresAt), false);
+  const another = { operationId: crypto.randomUUID(), quantity: 1 };
+  const afterExpiry = finalHold.hold.expiresAt;
+  assert.deepEqual(await createInventoryHold(db, inventory.id, otherId, another, afterExpiry), { outcome: 'capacity' });
+  assert.equal(await cancelInventoryReservation(db, inventory.id, otherId, finalHold.hold.id, afterExpiry), false);
+  assert.equal(await cancelInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), true);
+  assert.equal(await cancelInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), true);
+  assert.deepEqual(await confirmInventoryReservation(db, inventory.id, winnerId, finalHold.hold.id, afterExpiry), { outcome: 'closed' });
+  assert.equal((await createInventoryHold(db, inventory.id, otherId, another, afterExpiry)).outcome, 'held');
   await db.marketplaceInventory.delete({ where: { id: inventory.id } });
   console.log('Verified inventory capacity under concurrent requests, replay, expiry and owner-only release.');
   console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');

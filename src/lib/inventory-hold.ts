@@ -2,6 +2,11 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 
 const holdLifetimeMs = 10 * 60_000;
 const holdFields = { id: true, quantity: true, expiresAt: true, releasedAt: true } as const;
+const reservationFields = { id: true, quantity: true, confirmedAt: true, cancelledAt: true } as const;
+
+function ownedHold(inventoryId: string, actorId: string, holdId: string) {
+  return { id: holdId, inventoryId, userId: actorId, user: { authUserId: { not: null } } };
+}
 
 async function lockInventory(tx: Prisma.TransactionClient, inventoryId: string) {
   const [inventory] = await tx.$queryRaw<{ capacity: number; active: boolean }[]>`
@@ -26,16 +31,19 @@ export async function createInventoryHold(
     const now = asOf ?? new Date();
     const key = { inventoryId, userId: actorId, operationId: operationId.toLowerCase() };
     const existing = await tx.inventoryHold.findUnique({
-      where: { inventoryId_userId_operationId: key }, select: holdFields,
+      where: { inventoryId_userId_operationId: key }, select: { ...holdFields, confirmedAt: true },
     });
     if (existing) {
       if (existing.quantity !== quantity) return { outcome: "conflict" } as const;
-      if (existing.releasedAt || existing.expiresAt <= now) return { outcome: "closed" } as const;
-      return { outcome: "held", created: false, hold: existing } as const;
+      const { confirmedAt, ...hold } = existing;
+      if (confirmedAt || hold.releasedAt || hold.expiresAt <= now) return { outcome: "closed" } as const;
+      return { outcome: "held", created: false, hold } as const;
     }
     if (!inventory.active) return { outcome: "unavailable" } as const;
     const reserved = await tx.inventoryHold.aggregate({
-      where: { inventoryId, releasedAt: null, expiresAt: { gt: now } }, _sum: { quantity: true },
+      where: { inventoryId, releasedAt: null, cancelledAt: null, OR: [
+        { confirmedAt: { not: null } }, { expiresAt: { gt: now } },
+      ] }, _sum: { quantity: true },
     });
     if ((reserved._sum.quantity ?? 0) + quantity > inventory.capacity) return { outcome: "capacity" } as const;
     const hold = await tx.inventoryHold.create({
@@ -51,11 +59,49 @@ export async function releaseInventoryHold(
   return db.$transaction(async tx => {
     if (!await lockInventory(tx, inventoryId)) return false;
     const hold = await tx.inventoryHold.findFirst({
-      where: { id: holdId, inventoryId, userId: actorId, user: { authUserId: { not: null } } }, select: holdFields,
+      where: ownedHold(inventoryId, actorId, holdId), select: { ...holdFields, confirmedAt: true },
     });
-    if (!hold) return false;
+    if (!hold || hold.confirmedAt) return false;
     if (!hold.releasedAt) await tx.inventoryHold.update({
       where: { id: hold.id }, data: { releasedAt: asOf ?? new Date() },
+    });
+    return true;
+  });
+}
+
+export async function confirmInventoryReservation(
+  db: Pick<PrismaClient, "$transaction">, inventoryId: string, actorId: string, holdId: string, asOf?: Date,
+) {
+  return db.$transaction(async tx => {
+    const inventory = await lockInventory(tx, inventoryId);
+    if (!inventory) return { outcome: "unavailable" } as const;
+    const hold = await tx.inventoryHold.findFirst({
+      where: ownedHold(inventoryId, actorId, holdId), select: { ...reservationFields, expiresAt: true, releasedAt: true },
+    });
+    if (!hold) return { outcome: "unavailable" } as const;
+    const { expiresAt, releasedAt, ...reservation } = hold;
+    const now = asOf ?? new Date();
+    if (releasedAt || reservation.cancelledAt) return { outcome: "closed" } as const;
+    if (reservation.confirmedAt) return { outcome: "confirmed", created: false, reservation } as const;
+    if (!inventory.active || expiresAt <= now) return { outcome: "closed" } as const;
+    const confirmed = await tx.inventoryHold.update({
+      where: { id: holdId }, data: { confirmedAt: now }, select: reservationFields,
+    });
+    return { outcome: "confirmed", created: true, reservation: confirmed } as const;
+  });
+}
+
+export async function cancelInventoryReservation(
+  db: Pick<PrismaClient, "$transaction">, inventoryId: string, actorId: string, holdId: string, asOf?: Date,
+) {
+  return db.$transaction(async tx => {
+    if (!await lockInventory(tx, inventoryId)) return false;
+    const hold = await tx.inventoryHold.findFirst({
+      where: ownedHold(inventoryId, actorId, holdId), select: reservationFields,
+    });
+    if (!hold?.confirmedAt) return false;
+    if (!hold.cancelledAt) await tx.inventoryHold.update({
+      where: { id: holdId }, data: { cancelledAt: asOf ?? new Date() },
     });
     return true;
   });
