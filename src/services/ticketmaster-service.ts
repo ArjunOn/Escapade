@@ -3,6 +3,8 @@
  * Docs: https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/
  */
 
+import { parseProviderEventTimes } from "../lib/provider-event-time.ts";
+
 const BASE_URL = "https://app.ticketmaster.com/discovery/v2";
 
 export interface TicketmasterEvent {
@@ -88,6 +90,8 @@ export async function fetchTicketmasterEvents(params: {
 }
 
 export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
+  const times = parseProviderEventTimes(event.dates?.start?.dateTime, event.dates?.end?.dateTime);
+  if (!times) return null;
   const venue = event._embedded?.venues?.[0];
   const price = event.priceRanges?.[0];
   const priced = price && Number.isFinite(price.min) && Number.isFinite(price.max) &&
@@ -95,9 +99,6 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
   const classification = event.classifications?.[0];
   const bestImage = event.images?.find(i => i.ratio === "16_9" && i.width > 500)
     || event.images?.[0];
-
-  const startRaw = event.dates.start.dateTime
-    || `${event.dates.start.localDate}T${event.dates.start.localTime || "00:00:00"}`;
 
   const genre = classification?.genre?.name;
   const segment = classification?.segment?.name;
@@ -111,8 +112,7 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
     sourceName: "ticketmaster" as const,
     title: event.name,
     description: event.info?.slice(0, 500) || null,
-    startDateTime: new Date(startRaw),
-    endDateTime: event.dates.end?.dateTime ? new Date(event.dates.end.dateTime) : null,
+    ...times,
     cost: priced ? price.min : 0,
     costMax: priced ? price.max : null,
     currency: priced ? price.currency : "USD",

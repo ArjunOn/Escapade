@@ -49,7 +49,9 @@ async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): 
 
     for (const event of events) {
       try {
-        const mapped = { ...mapEventbriteToExternalEvent(event), sourceCheckedAt: new Date() };
+        const catalogEvent = mapEventbriteToExternalEvent(event);
+        if (!catalogEvent) { result.errors++; continue; }
+        const mapped = { ...catalogEvent, sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
           where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
           create: mapped,
@@ -86,7 +88,9 @@ async function ingestTicketmasterEvents(params: IngestionParams, apiKey: string)
 
     for (const event of events) {
       try {
-        const mapped = { ...mapTicketmasterToExternalEvent(event), sourceCheckedAt: new Date() };
+        const catalogEvent = mapTicketmasterToExternalEvent(event);
+        if (!catalogEvent) { result.errors++; continue; }
+        const mapped = { ...catalogEvent, sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
           where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
           create: mapped,

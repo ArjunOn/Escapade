@@ -4,6 +4,8 @@
  * API Docs: https://www.eventbrite.com/platform/api
  */
 
+import { parseProviderEventTimes } from "../lib/provider-event-time.ts";
+
 export interface EventbriteEvent {
   id: string;
   name: { text: string };
@@ -98,6 +100,8 @@ export async function fetchEventbriteEvents(params: {
 }
 
 export function mapEventbriteToExternalEvent(event: EventbriteEvent) {
+  const times = parseProviderEventTimes(event.start?.utc, event.end?.utc);
+  if (!times) return null;
   const venue = event.venue;
   const ticketing = event.ticket_availability;
   const minimum = ticketing?.minimum_ticket_price;
@@ -112,8 +116,7 @@ export function mapEventbriteToExternalEvent(event: EventbriteEvent) {
     sourceName: "eventbrite" as const,
     title: event.name.text,
     description: event.description?.text?.slice(0, 500) || null,
-    startDateTime: new Date(event.start.utc),
-    endDateTime: event.end?.utc ? new Date(event.end.utc) : null,
+    ...times,
     cost: priced ? cost : 0,
     costMax: priced ? costMax : null,
     currency: priced ? minimum!.currency : "USD",

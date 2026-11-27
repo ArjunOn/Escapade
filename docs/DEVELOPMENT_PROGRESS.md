@@ -662,3 +662,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Provider adapters distinguish missing or invalid prices from verified free events. Deterministic recommendations and itinerary selection require explicit free evidence for a zero-cost event. Discovery, event details, and planner context label unknown prices accordingly.
 - The migration clears historic free labels from Eventbrite and Ticketmaster rows with zero cost and no maximum price. It was applied only in disposable PostgreSQL. Previously explicit provider-free rows with this same legacy shape will need a fresh source check to regain the free label.
 - All 47 unit tests, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. Scoped lint had no errors and one existing unused-variable warning. Synthetic provider mapping tests exercised unknown, malformed and confirmed zero prices. Live providers and Chromium were not exercised.
+
+## M3 provider timestamp validation checkpoint
+
+- Eventbrite and Ticketmaster records must supply an explicit UTC or offset-bearing start. Invalid calendar dates and invalid or reversed end timestamps are skipped during ingestion. An absent end remains unknown, which preserves discovery while excluding it from timed itinerary selection. Ticketmaster local wall time is no longer interpreted in the host timezone.
+- All 48 unit tests, type checking, scoped lint and whitespace checks passed. Synthetic provider fixtures exercised local-only timestamps, invalid dates, reversed intervals, explicit offsets and missing end times. Production build, browser and provider calls were not rerun.
+- Previously ingested timestamps remain subject to the existing freshness checks and require a fresh source response for verification under the new rules.
