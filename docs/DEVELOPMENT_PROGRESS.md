@@ -358,3 +358,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Interests expire for reads after 30 days and are pruned on the next save. Active duplicates reuse the existing item and the owner can save up to 24 active labels. No chat, reflection, or provider content is ingested by this path.
 - All 31 unit tests, type checking, scoped lint, the production build, and isolated PostgreSQL migration, parity and restore passed. Two-session HTTP verified default denial, duplicate handling, cross-account isolation, deletion, expiry and revocation. Chromium exercised the opt-in, add and revoke controls before the itinerary journey.
 - Next independent M2 work: verify the ranking effect and its removal end to end, and add a local expiry cleanup entry point with a verified retention policy. Hosted execution and provider activation remain separate gates.
+
+## M2 memory ranking and expiry checkpoint
+
+- Two overlapping catalog fixtures verified that a remembered interest changes the owner's deterministic ranking, has no effect for a second account, and stops influencing the owner's next draft after revocation.
+- Added a manual expiry cleanup command for the disposable loopback database. The default mode reports a count and `--apply` deletes expired rows. The fixture verified that count mode leaves data intact and apply preserves an active record. A separate check verified that malformed, remote, and wrong-database targets are rejected without exposing the supplied value.
+- All 31 unit tests, scoped lint, the production build and type checks, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Hosted cleanup scheduling remains open.
+- Next feasible M2 work is to verify the consumer tool approval boundary, including idempotency and permission revalidation. Keep paid and cloud provider activation separate.

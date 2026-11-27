@@ -121,7 +121,7 @@ try {
   const budget = { currency: 'USD', limitMinor: '10000',
     startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString() };
   const created = await request(owner, 'POST', '/api/v1/budgets', 201, budget);
-  await request(other, 'POST', '/api/v1/budgets', 201, budget);
+  const otherBudget = await request(other, 'POST', '/api/v1/budgets', 201, budget);
   const path = '/api/v1/budgets/' + created.budget.id;
 
   const { activity } = await request(owner, 'POST', '/api/v1/activities', 201, {
@@ -195,6 +195,7 @@ try {
   await request(other, 'DELETE', memoryPath + '/' + firstMemory.id, 404);
   await request(owner, 'DELETE', memoryPath + '/' + firstMemory.id, 204);
   const { item: expiringMemory } = await request(owner, 'POST', memoryPath, 201, interest);
+  const { item: activeMemory } = await request(owner, 'POST', memoryPath, 201, { interest: 'Ceramics' });
   const catalogEvent = (name, startTime, minutes = 30) => ({
     id: 'http-itinerary-' + name, sourceId: name, sourceName: 'local-test-fixture',
     title: 'Synthetic art itinerary ' + name, category: 'Arts', tags: [],
@@ -206,14 +207,24 @@ try {
     await fixtureDb.plannerMemory.update({
       where: { id: expiringMemory.id }, data: { expiresAt: new Date(0) },
     });
-    assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: true, items: [] });
+    assert.deepEqual((await request(owner, 'GET', memoryPath, 200)).items.map(item => item.id), [activeMemory.id]);
+    for (const args of [[], ['--apply']]) {
+      const cleanup = spawn(process.execPath, ['scripts/cleanup-planner-memory.mjs', ...args], {
+        env, stdio: 'inherit', windowsHide: true,
+      });
+      assert.deepEqual(await once(cleanup, 'exit'), [0, null]);
+      const expired = await fixtureDb.plannerMemory.findUnique({ where: { id: expiringMemory.id } });
+      assert.equal(Boolean(expired), args.length === 0);
+      assert.ok(await fixtureDb.plannerMemory.findUnique({ where: { id: activeMemory.id } }));
+    }
     const { item: renewedMemory } = await request(owner, 'POST', memoryPath, 201, interest);
     assert.notEqual(renewedMemory.id, expiringMemory.id);
     await request(owner, 'PUT', memoryPath, 200, { allowed: false });
     assert.equal(await fixtureDb.plannerMemory.findUnique({ where: { id: renewedMemory.id } }), null);
     assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: false, items: [] });
     await fixtureDb.externalEvent.createMany({
-      data: [catalogEvent('available', hour), catalogEvent('unavailable', hour + hourMs)],
+      data: [catalogEvent('available', hour), catalogEvent('unavailable', hour + hourMs),
+        catalogEvent('printmaking', hour + 60_000)],
     });
   } finally {
     await fixtureDb.$disconnect();
@@ -227,6 +238,15 @@ try {
   assert.equal(draft.approvalBudgetId, created.budget.id);
   assert.deepEqual(draft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);
   assert.equal(draft.itinerary.totalMinor, '725');
+  await request(owner, 'PUT', memoryPath, 200, { allowed: true });
+  await request(owner, 'POST', memoryPath, 201, interest);
+  const personalized = await request(owner, 'POST', draftPath, 200, planning);
+  assert.deepEqual(personalized.itinerary.items.map(item => item.eventId), ['http-itinerary-printmaking']);
+  const otherDraft = await request(other, 'POST', draftPath, 200, { ...planning, budgetId: otherBudget.budget.id });
+  assert.equal(otherDraft.itinerary.items[0].eventId, 'http-itinerary-available');
+  await request(owner, 'PUT', memoryPath, 200, { allowed: false });
+  const revoked = await request(owner, 'POST', draftPath, 200, planning);
+  assert.deepEqual(revoked.itinerary.items, draft.itinerary.items);
   const approvalPath = '/api/v1/planner/itineraries';
   const approval = { budgetId: draft.approvalBudgetId, operationId: crypto.randomUUID(), items: draft.itinerary.items };
   await request(other, 'POST', approvalPath, 404, approval);
