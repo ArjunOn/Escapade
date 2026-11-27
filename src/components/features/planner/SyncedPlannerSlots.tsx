@@ -27,6 +27,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [connectionLost, setConnectionLost] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [linkId, setLinkId] = useState("");
@@ -80,11 +82,14 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   useEffect(() => {
     const controller = new AbortController();
     syncController.current = controller;
-    function onOnline() { void syncQueue(); }
+    function onOnline() { setVersion(value => value + 1); void syncQueue(); }
+    function onOffline() { setConnectionLost(true); }
     window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     void syncQueue();
     return () => {
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       controller.abort();
     };
   }, [syncQueue]);
@@ -116,26 +121,48 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(endpoint + "?" + range, { signal: controller.signal, cache: "no-store" }).then(async response => {
-      if (!response.ok) throw new Error("Planner unavailable");
-      const page: SlotPage = await response.json();
+    async function load() {
+      let response: Response;
+      try {
+        response = await fetch(endpoint + "?" + range, {
+          signal: controller.signal, cache: "no-store", headers: { "X-Escapade-Subject": subject },
+        });
+      } catch {
+        if (!controller.signal.aborted) setConnectionLost(true);
+        return;
+      }
+      const page: SlotPage | null = response.ok ? await response.json().catch(() => null) : null;
       if (controller.signal.aborted) return;
-      setSlots(page.slots);
-      setCursor(page.nextCursor);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError("Could not load synced activities.");
-    }).finally(() => {
+      setSlots(page?.slots ?? []);
+      setCursor(page?.nextCursor ?? null);
+      setLastSyncedAt(page ? Date.now() : null);
+      setConnectionLost(false);
+      if (!page) setError("Could not load synced activities.");
+    }
+    void load().finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [range, version]);
+  }, [range, subject, version]);
+
+  useEffect(() => {
+    if (!connectionLost || lastSyncedAt === null) return;
+    const expiry = window.setTimeout(() => {
+      setSlots([]);
+      setCursor(null);
+      setLastSyncedAt(null);
+    }, Math.max(0, lastSyncedAt + 15 * 60_000 - Date.now()));
+    return () => window.clearTimeout(expiry);
+  }, [connectionLost, lastSyncedAt]);
 
   async function loadMore() {
-    if (!cursor || busy) return;
+    if (!cursor || busy || connectionLost) return;
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(endpoint + "?" + range + "&after=" + encodeURIComponent(cursor), { cache: "no-store" });
+      const response = await fetch(endpoint + "?" + range + "&after=" + encodeURIComponent(cursor), {
+        cache: "no-store", headers: { "X-Escapade-Subject": subject },
+      });
       if (!response.ok) throw new Error("Planner unavailable");
       const page: SlotPage = await response.json();
       setSlots(items => [...items, ...page.slots]);
@@ -212,7 +239,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     <section id="synced-schedule" className="card space-y-4 p-4" aria-label="Synced schedule">
       <h2 className="text-sm font-semibold">Synced schedule</h2>
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
-      {!loading && !error && slots.length === 0 && <p className="text-sm">No synced activities this week.</p>}
+      {connectionLost && <p role="status" className="text-sm">{lastSyncedAt === null
+        ? "Synced activities are unavailable until you reconnect."
+        : `Showing the schedule last synced at ${new Date(lastSyncedAt).toLocaleTimeString()}. It may be out of date.`}</p>}
+      {!connectionLost && !loading && !error && slots.length === 0 && <p className="text-sm">No synced activities this week.</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
       <ul className="divide-y divide-[var(--color-border)]">
@@ -223,7 +253,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
               timeZone: slot.timeZone, dateStyle: "medium", timeStyle: "short",
             })} · {slot.timeZone}</p>
           </div>
-          {slot.budget ? <p>{formatLedgerAmount(slot.budget.amountMinor, slot.budget.currency)} · {slot.budget.settled ? "Settled" : "Committed"}</p>
+          {!connectionLost && <>{slot.budget ? <p>{formatLedgerAmount(slot.budget.amountMinor, slot.budget.currency)} · {slot.budget.settled ? "Settled" : "Committed"}</p>
             : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
           {!slot.completedAt && (cancelId === slot.id ? <>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => cancelSlot(slot.id)}>Confirm cancellation</button>
@@ -243,9 +273,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           }} onSaved={() => {
             setLinkId(""); setNotice("Budget commitment saved."); setVersion(value => value + 1);
           }} />}
+          </>}
         </li>)}
       </ul>
-      {cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}
+      {!connectionLost && cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}
       {queue.length > 0 && <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
         <h3 className="text-sm font-semibold">Pending synced activities</h3>
         {queue.map(entry => <div className="flex flex-wrap items-center gap-2 text-sm" key={entry.operationId}>

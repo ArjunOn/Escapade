@@ -287,3 +287,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Headless Chrome completed the actual onboarding UI for two synthetic Auth sessions. With the planner mutation URL blocked, the first session submitted the planner form and persisted a queue entry in real IndexedDB.
 - After reconnecting, the second account could neither see nor replay the queued entry. Returning to the first account applied the original operation ID exactly once and cleared the queue. The public offline fallback, production build and HTTP workflow, and isolated database migration and restore also passed.
 - The fixture uses local Auth protocol responses. It does not validate a deployed Supabase instance. Next independent task: add offline reads from an account-scoped planner snapshot with explicit freshness and privacy safeguards.
+
+## Open planner offline read checkpoint
+
+- The open planner retains the last loaded schedule for its current account and week in memory. On connection loss it displays the fetch time and hides actions on cached slots. The view expires 15 minutes after the last successful fetch and refreshes on reconnect. Navigating away or changing accounts discards the in-memory view.
+- Planner reads from the UI include the expected Auth subject, which the server checks against the verified session. Successful list responses are private and non-cacheable.
+- All 29 unit tests, type checking, and scoped lint passed. The production HTTP and Chromium fixture verified the stale view, read-only controls, reconnection, and account isolation. Isolated PostgreSQL migration, replay, schema parity, and restore passed.
+- Fresh offline navigation still serves only the public fallback. The snapshot expiry timer has no dedicated browser assertion. Next independent work includes extending versioned offline replay beyond creation.

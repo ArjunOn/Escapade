@@ -33,13 +33,17 @@ export async function GET(request: NextRequest) {
     const supabase = await createServerSupabaseClient();
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
+    const expectedSubject = request.headers.get("X-Escapade-Subject");
+    if (expectedSubject !== null && expectedSubject !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
     const range = parsePlannerRange(request.nextUrl.searchParams);
     if (!range) return NextResponse.json({ code: "invalid_range" }, { status: 400 });
 
     const actor = await resolveAppUser(db.user, user);
     const page = actor ? await listPlannerSlots(db, actor.id, range) : { slots: [], nextCursor: null };
     if (!page) return NextResponse.json({ code: "invalid_cursor" }, { status: 400 });
-    return NextResponse.json(page);
+    return NextResponse.json(page, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ code: "planner_unavailable" }, { status: 500 });
   }

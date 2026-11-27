@@ -182,6 +182,20 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(async () => !(await queue())?.some(row => row.title === title));
     await openPlannerAs(0);
     assert.equal((await fixture.verify(title, day)).length, 1);
+    const schedule = 'document.querySelector("#synced-schedule")';
+    const hasSavedSlot = `${schedule}?.querySelector("ul")?.textContent.includes(${JSON.stringify(title)})`;
+    await until(() => evaluate(hasSavedSlot), 'synced slot rendered');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    await evaluate('window.dispatchEvent(new Event("offline"))');
+    await until(() => evaluate(`${schedule}.textContent.includes("It may be out of date.")`), 'offline freshness notice');
+    assert.equal(await evaluate(hasSavedSlot), true);
+    assert.equal(await evaluate(`${schedule}.textContent.includes("Cancel activity")`), false);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(() => evaluate(`${hasSavedSlot} && !${schedule}.textContent.includes("It may be out of date.")`), 'schedule refreshed');
+    await openPlannerAs(1);
+    await until(() => evaluate(`!${schedule}.textContent.includes("Loading synced activities")`), 'second account schedule loaded');
+    assert.equal(await evaluate(`Boolean(${hasSavedSlot})`), false);
     console.log('Verified authenticated Chromium IndexedDB creation, account isolation and replay after reconnecting.');
   } finally {
     socket?.close();
