@@ -28,3 +28,11 @@ test('currency precision handles whole and three-decimal amounts without convert
   assert.equal(formatLedgerAmount('-7', 'KWD'), '-0.007 KWD');
   assert.equal(amountInputToMinor('1.0001', 'KWD'), null);
 });
+
+test('locale formatting preserves exact minor units, currency precision and native digits', () => {
+  assert.equal(formatLedgerAmount('9007199254740993', 'USD', 'en-US'), '$90,071,992,547,409.93');
+  assert.equal(formatLedgerAmount('-9', 'EUR', 'de-DE'), '-0,09\u00a0€');
+  assert.equal(formatLedgerAmount('125', 'JPY', 'ja-JP'), '￥125');
+  assert.match(formatLedgerAmount('-7', 'KWD', 'ar-KW-u-nu-arab'), /٠٫٠٠٧/);
+  assert.equal(formatLedgerAmount('125', 'ZZZ', 'de-DE'), '125 ZZZ minor units');
+});

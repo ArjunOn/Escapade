@@ -1,7 +1,8 @@
 "use client";
 
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
+
 import { useState } from "react";
-import { formatLedgerAmount } from "@/lib/budget-display";
 import { splitExpenseEqually } from "@/lib/expense-split";
 
 export function ExpenseSplitPreview({ title, amountMinor, currency }: {
@@ -16,8 +17,8 @@ export function ExpenseSplitPreview({ title, amountMinor, currency }: {
         className="ml-2 w-20 rounded border px-2 py-1" />
     </label>
     {split ? <div role="status" className="my-2">
-      {split.extraCount > 0 && <p>{split.extraCount} {split.extraCount === 1 ? "person pays" : "people pay"} {formatLedgerAmount(split.extraMinor, currency)} each.</p>}
-      <p>{split.baseCount} {split.baseCount === 1 ? "person pays" : "people pay"} {formatLedgerAmount(split.baseMinor, currency)} each.</p>
+      {split.extraCount > 0 && <p>{split.extraCount} {split.extraCount === 1 ? "person pays" : "people pay"} <LedgerAmount amountMinor={split.extraMinor} currency={currency} /> each.</p>}
+      <p>{split.baseCount} {split.baseCount === 1 ? "person pays" : "people pay"} <LedgerAmount amountMinor={split.baseMinor} currency={currency} /> each.</p>
     </div> : <p role="status">Enter a whole number from 2 through 100.</p>}
     <p className="text-xs text-[var(--color-text-secondary)]">Private estimate for this expense.</p>
   </details>;

@@ -1,12 +1,14 @@
 "use client";
 
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
+
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { BudgetCommitments } from "./BudgetCommitments";
 import { DirectExpenseForm } from "./DirectExpenseForm";
 import { BudgetExpenseHistory } from "./BudgetExpenseHistory";
 import { BudgetLedgerExport } from "./BudgetLedgerExport";
-import { amountInputToMinor, formatLedgerAmount, ledgerCurrencies } from "@/lib/budget-display";
+import { amountInputToMinor, ledgerCurrencies } from "@/lib/budget-display";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
 type Summary = Period & { spentMinor: string; outstandingMinor: string; remainingMinor: string };
@@ -157,7 +159,7 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
             ["Committed", summary.outstandingMinor], ["Remaining", summary.remainingMinor],
           ].map(([label, amount]) => <div key={label} className="min-w-0">
             <dt className="text-[var(--color-text-secondary)]">{label}</dt>
-            <dd className="break-words font-semibold">{formatLedgerAmount(amount, summary.currency)}</dd>
+            <dd className="break-words font-semibold"><LedgerAmount amountMinor={amount} currency={summary.currency} /></dd>
           </div>)}
         </dl>
       )}

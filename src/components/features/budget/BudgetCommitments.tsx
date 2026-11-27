@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { amountInputToMinor, formatLedgerAmount, ledgerCurrencyUnit, minorToAmountInput } from "@/lib/budget-display";
+import { amountInputToMinor, ledgerCurrencyUnit, minorToAmountInput } from "@/lib/budget-display";
 
 type Commitment = { id: string; amountMinor: string; status: "outstanding" | "settled" | "cancelled" };
 type Page = { commitments: Commitment[]; nextCursor: string | null };
@@ -112,7 +112,7 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
       {!loading && !error && !rows.length && <p className="text-sm">No commitments for this period.</p>}
       <ul className="divide-y divide-[var(--color-border)]">
         {rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-          <span className="font-medium">{formatLedgerAmount(row.amountMinor, currency)}</span>
+          <span className="font-medium"><LedgerAmount amountMinor={row.amountMinor} currency={currency} /></span>
           <span className="capitalize text-[var(--color-text-secondary)]">{row.status}</span>
           <span className="text-xs text-[var(--color-text-secondary)]" title={row.id}>#{row.id.slice(-8)}</span>
           {row.status === "outstanding" && <div className="ml-auto flex flex-wrap gap-2">
@@ -127,7 +127,7 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
       </ul>
       {cursor && <button type="button" disabled={busy || loading} className="btn-secondary" onClick={loadMore}>Load more commitments</button>}
       {action && <form key={action.row.id + action.type} className="space-y-3 rounded-lg border border-[var(--color-border)] p-3" onSubmit={apply}>
-        <p className="text-sm font-medium">{action.type === "cancel" ? "Release" : "Settle"} {formatLedgerAmount(action.row.amountMinor, currency)} from commitment #{action.row.id.slice(-8)}</p>
+        <p className="text-sm font-medium">{action.type === "cancel" ? "Release" : "Settle"} <LedgerAmount amountMinor={action.row.amountMinor} currency={currency} /> from commitment #{action.row.id.slice(-8)}</p>
         {action.type === "settle" && <div className="grid gap-2 sm:grid-cols-2">
           <label className="block text-sm">Amount paid ({ledgerCurrencyUnit(currency)})
             <input name="amount" required inputMode="decimal" disabled={busy}
@@ -146,3 +146,5 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
     </section>
   );
 }
+
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";

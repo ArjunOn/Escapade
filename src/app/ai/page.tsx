@@ -1,7 +1,7 @@
 "use client";
 
 import { summarizeUsdBudget } from "@/lib/usd-budget";
-import { formatLedgerAmount } from "@/lib/budget-display";
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 import { PlannerMemorySettings } from "@/components/features/planner/PlannerMemorySettings";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
@@ -62,10 +62,10 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
               const checked = event.target.checked;
               setSelected(ids => checked ? [...ids, item.eventId] : ids.filter(id => id !== item.eventId));
             }} />
-            <span>{item.title} · {formatLedgerAmount(item.amountMinor, "USD")}</span>
+            <span>{item.title} · <LedgerAmount amountMinor={item.amountMinor} currency="USD" /></span>
           </label>)}
         </fieldset>
-        <p role="status">Selected total {formatLedgerAmount(total.toString(), "USD")}</p>
+        <p role="status">Selected total <LedgerAmount amountMinor={total.toString()} currency="USD" /></p>
         <button type="button" className="btn-primary" disabled={status === "saving" || items.length === 0} onClick={approve}>
           {status === "saving" ? "Saving…" : "Approve and save itinerary"}
         </button>

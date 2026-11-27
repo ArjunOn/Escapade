@@ -1,7 +1,8 @@
 "use client";
 
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
+
 import { useEffect, useState } from "react";
-import { formatLedgerAmount } from "@/lib/budget-display";
 import { ExpenseSplitPreview } from "./ExpenseSplitPreview";
 
 type Expense = { id: string; commitmentId: string | null; description: string | null; amountMinor: string; occurredAt: string };
@@ -49,7 +50,7 @@ export function BudgetExpenseHistory({ periodId, subject, currency }: { periodId
       {page.expenses.map(expense => <li key={expense.id} className="flex flex-wrap justify-between gap-2 py-2">
         <span>{expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}</span>
         <span><time dateTime={expense.occurredAt}>{expense.occurredAt.slice(0, 10)} UTC</time>
-          {" · "}{formatLedgerAmount(expense.amountMinor, currency)}</span>
+          {" · "}<LedgerAmount amountMinor={expense.amountMinor} currency={currency} /></span>
         <ExpenseSplitPreview title={expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}
           amountMinor={expense.amountMinor} currency={currency} />
       </li>)}

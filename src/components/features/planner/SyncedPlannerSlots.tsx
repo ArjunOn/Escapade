@@ -1,5 +1,7 @@
 "use client";
 
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
+
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -8,7 +10,6 @@ import { LinkSlotBudget } from "./LinkSlotBudget";
 import { PlannerCalendarImport } from "./PlannerCalendarImport";
 import { PlannerSyncDevices } from "./PlannerSyncDevices";
 import { PlannerSlotEditor } from "./PlannerSlotEditor";
-import { formatLedgerAmount } from "@/lib/budget-display";
 import { markPlannerConflict, pendingPlannerSlots, plannerConflictFields, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot, QueuedSlotEdit } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
@@ -324,7 +325,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           {!slot.completedAt && !queue.some(entry => entry.kind === "edit" && entry.slotId === slot.id) &&
             <button type="button" className="btn-secondary" disabled={busy || slotEdit !== null}
               onClick={() => setSlotEdit({ slot })}>Edit activity</button>}
-          {!connectionLost && <>{slot.budget ? <p>{formatLedgerAmount(slot.budget.amountMinor, slot.budget.currency)} · {slot.budget.settled ? "Settled" : "Committed"}</p>
+          {!connectionLost && <>{slot.budget ? <p><LedgerAmount amountMinor={slot.budget.amountMinor} currency={slot.budget.currency} /> · {slot.budget.settled ? "Settled" : "Committed"}</p>
             : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
           <button type="button"
             className="btn-secondary" disabled={busy || reflection !== null}

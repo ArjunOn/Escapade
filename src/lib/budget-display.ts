@@ -35,8 +35,18 @@ export function minorToAmountInput(amountMinor: string, currency: string) {
   return (negative ? "-" : "") + digits.slice(0, -fraction) + "." + digits.slice(-fraction);
 }
 
-export function formatLedgerAmount(amountMinor: string, currency: string): string {
+export function formatLedgerAmount(amountMinor: string, currency: string, locales?: string | string[]): string {
   const amount = minorToAmountInput(amountMinor, currency);
+  if (locales && knownCurrencies.has(currency) && /^-?\d+$/.test(amountMinor)) {
+    const [whole, fraction] = amount.split(".");
+    const formatter = new Intl.NumberFormat(locales, { style: "currency", currency });
+    const number = whole === "-0" ? -0 : BigInt(whole);
+    if (!fraction) return formatter.format(number);
+    const digitFormatter = new Intl.NumberFormat(formatter.resolvedOptions().locale, { useGrouping: false });
+    const localizedFraction = Array.from(fraction, digit => digitFormatter.format(BigInt(digit))).join("");
+    return formatter.formatToParts(number).map(part =>
+      part.type === "fraction" ? localizedFraction : part.value).join("");
+  }
   if (currency === "USD") return amount.startsWith("-") ? "-$" + amount.slice(1) : "$" + amount;
   return amount + " " + ledgerCurrencyUnit(currency);
 }

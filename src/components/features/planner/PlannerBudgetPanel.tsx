@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatLedgerAmount, usdInputToMinor } from "@/lib/budget-display";
+import { usdInputToMinor } from "@/lib/budget-display";
 import { useAppStore } from "@/lib/store";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string };
@@ -131,7 +131,7 @@ export function PlannerBudgetPanel() {
             disabled={busy || Boolean(link.settlementAt)} onChange={event => setDate(event.target.value)} />
         </label>}
       </div>
-      {link && <p className="text-sm">{formatLedgerAmount(link.amountMinor, "USD")} · {link.settled ? "Paid" : link.commitmentId ? "Committed" : "Pending confirmation"}</p>}
+      {link && <p className="text-sm"><LedgerAmount amountMinor={link.amountMinor} currency={"USD"} /> · {link.settled ? "Paid" : link.commitmentId ? "Committed" : "Pending confirmation"}</p>}
       <p role="status" className="text-sm">{notice}</p>
       <button type="button" className="btn-primary" disabled={busy || !activity || link?.settled || periods.length === 0} onClick={save}>
         {busy ? "Saving…" : link?.commitmentId ? "Record expense" : "Save commitment"}
@@ -139,3 +139,5 @@ export function PlannerBudgetPanel() {
     </section>
   );
 }
+
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";

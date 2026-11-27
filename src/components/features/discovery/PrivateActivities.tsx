@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { formatLedgerAmount, usdInputToMinor } from "@/lib/budget-display";
+import { usdInputToMinor } from "@/lib/budget-display";
 
 type Activity = { id: string; title: string; category: string; description: string | null; costMinor: string; currency: string };
 type Page = { activities: Activity[]; nextCursor: string | null };
@@ -94,7 +94,7 @@ export function PrivateActivities() {
       {rows.map(row => <li key={row.id} className="flex flex-wrap gap-2 py-2 text-sm">
         <div className="mr-auto">
           <p className="font-medium">{row.title}</p>
-          <p>{row.category} · {formatLedgerAmount(row.costMinor, row.currency)}</p>
+          <p>{row.category} · <LedgerAmount amountMinor={row.costMinor} currency={row.currency} /></p>
           {row.description && <p>{row.description}</p>}
         </div>
         <Link href={"/planner?activity=" + encodeURIComponent(row.id) + "#synced-schedule"} className="btn-secondary self-start">Schedule</Link>
@@ -113,3 +113,5 @@ export function PrivateActivities() {
     </form>
   </section>;
 }
+
+import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
