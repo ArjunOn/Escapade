@@ -89,6 +89,21 @@ try {
   assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
   assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), []);
   assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
+  const inviteTime = new Date('2031-02-01T12:00:00.000Z');
+  const expiry = new Date('2031-02-08T12:00:00.000Z');
+  const expiring = await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER', inviteTime);
+  assert.ok(expiring);
+  assert.equal(await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER', new Date(+expiry - 1)), expiring);
+  assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, expiring, expiry), false);
+  assert.equal(await allowed(first.id, 'read'), false);
+  const renewed = await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER', expiry);
+  assert.ok(renewed && renewed !== expiring);
+  assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, expiring, expiry), false);
+  assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, renewed, expiry), true);
+  assert.equal(await allowed(first.id, 'read'), true);
+  assert.equal((await db.planningGroupMember.findUniqueOrThrow({
+    where: { groupId_userId: { groupId: group.id, userId: first.id } },
+  })).invitationExpiresAt, null);
   const protectedTables = await db.$queryRaw`
     SELECT relname FROM pg_class
     WHERE relname IN ('GroupItineraryItem', 'PlanningGroup', 'PlanningGroupMember') AND relrowsecurity

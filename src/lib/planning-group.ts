@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PlanningGroupRole, Prisma, PrismaClient } from "@prisma/client";
 
 type Permission = "read" | "edit" | "manage_members";
+const invitationLifetimeMs = 7 * 86_400_000;
 
 export async function hasPlanningGroupPermission(
   db: Pick<PrismaClient, "planningGroup">, groupId: string, actorId: string, permission: Permission,
@@ -30,6 +31,7 @@ export function lockPlanningGroup(tx: Prisma.TransactionClient, groupId: string)
 
 export async function invitePlanningGroupMember(
   db: Pick<PrismaClient, "$transaction">, groupId: string, ownerId: string, inviteeId: string, role: PlanningGroupRole,
+  asOf?: Date,
 ) {
   return db.$transaction(async tx => {
     const [group] = await lockPlanningGroup(tx, groupId);
@@ -39,10 +41,14 @@ export async function invitePlanningGroupMember(
     if (existing?.state === "ACTIVE") return null;
     const invitee = await tx.user.findFirst({ where: { id: inviteeId, authUserId: { not: null } }, select: { id: true } });
     if (!invitee) return null;
-    if (existing?.state === "INVITED" && existing.role === role) return existing.invitationId;
+    const now = asOf ?? new Date();
+    if (existing?.state === "INVITED" && existing.role === role && existing.invitationExpiresAt &&
+        existing.invitationExpiresAt > now) return existing.invitationId;
     const invitationId = randomUUID();
+    const invitationExpiresAt = new Date(now.getTime() + invitationLifetimeMs);
     await tx.planningGroupMember.upsert({
-      where: { groupId_userId: key }, create: { ...key, role, invitationId }, update: { role, invitationId, state: "INVITED" },
+      where: { groupId_userId: key }, create: { ...key, role, invitationId, invitationExpiresAt },
+      update: { role, invitationId, invitationExpiresAt, state: "INVITED" },
     });
     return invitationId;
   });
@@ -50,12 +56,14 @@ export async function invitePlanningGroupMember(
 
 export async function acceptPlanningGroupInvitation(
   db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, invitationId: string,
+  asOf?: Date,
 ) {
   return db.$transaction(async tx => {
     if (!(await lockPlanningGroup(tx, groupId)).length) return false;
     const result = await tx.planningGroupMember.updateMany({
-      where: { groupId, userId: actorId, state: "INVITED", invitationId, user: { authUserId: { not: null } } },
-      data: { state: "ACTIVE" },
+      where: { groupId, userId: actorId, state: "INVITED", invitationId,
+        invitationExpiresAt: { gt: asOf ?? new Date() }, user: { authUserId: { not: null } } },
+      data: { state: "ACTIVE", invitationExpiresAt: null },
     });
     return result.count === 1;
   });
@@ -68,7 +76,7 @@ export async function revokePlanningGroupMember(
     const [group] = await lockPlanningGroup(tx, groupId);
     if (group?.ownerId !== ownerId) return false;
     const result = await tx.planningGroupMember.updateMany({
-      where: { groupId, userId: memberId }, data: { state: "REVOKED" },
+      where: { groupId, userId: memberId }, data: { state: "REVOKED", invitationExpiresAt: null },
     });
     if (result.count) {
       await tx.groupItineraryItem.deleteMany({ where: { groupId, sourceSlot: { userId: memberId } } });

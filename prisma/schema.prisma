@@ -85,6 +85,7 @@ model PlanningGroupMember {
   groupId String
   userId  String
   invitationId String @db.Uuid
+  invitationExpiresAt DateTime? @db.Timestamptz(3)
   role    PlanningGroupRole
   state   PlanningGroupMembershipState @default(INVITED)
   group   PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
