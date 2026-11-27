@@ -503,6 +503,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const history = 'document.querySelector(\'section[aria-label="Expense history"]\')';
     await until(() => evaluate(`${history}?.textContent.includes("Synthetic direct expense") &&
       ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
+    await evaluate(`[...document.querySelectorAll('summary')].find(node =>
+      node.textContent === "Export selected budget").click()`);
+    await clickButton('Download budget ledger');
+    const ledger = JSON.parse(await until(() => readFile(join(profile, 'escapade-budget.json'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'private budget ledger downloaded'));
+    assert.equal(ledger.period.currency, 'JPY');
+    assert.equal(ledger.period.limitMinor, '1250');
+    assert.deepEqual(ledger.expenses.map(row => row.amountMinor).sort(), ['125', '25']);
 
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });

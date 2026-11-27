@@ -389,6 +389,24 @@ try {
   assert.equal(all.length, initialHistory.expenses.length + 26);
   assert.equal(new Set(all.map(row => row.id)).size, all.length);
   assert.equal(all.filter(row => row.amountMinor === '9007199254740993').length, 26);
+  const exportPath = path + '/export';
+  await request('', 'GET', exportPath, 401);
+  await request(other, 'GET', exportPath, 404);
+  await request(owner, 'GET', exportPath, 403, undefined, { 'X-Escapade-Subject': users[1].id });
+  const exportResponse = await fetch(origin + exportPath, {
+    headers: { Cookie: owner }, signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(exportResponse.status, 200);
+  assert.equal(exportResponse.headers.get('cache-control'), 'private, no-store');
+  assert.equal(exportResponse.headers.get('content-disposition'), 'attachment; filename="escapade-budget.json"');
+  const exported = await exportResponse.json();
+  assert.equal(exported.version, 1);
+  assert.equal(exported.period.limitMinor, '10000');
+  assert.equal(exported.expenses.filter(row => row.amountMinor === '9007199254740993').length, 26);
+  assert.ok(exported.expenses.some(row => row.commitmentId === linked.commitment.id));
+  assert.ok(exported.commitments.some(row => row.id === linked.commitment.id));
+  assert.ok(exported.expenses.every(row => !('operationId' in row) && !('periodId' in row)));
+  assert.ok(exported.commitments.every(row => !('plannerSlotId' in row)));
 } finally {
   await stopApp();
   auth.closeAllConnections();
