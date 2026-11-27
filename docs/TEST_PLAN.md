@@ -33,6 +33,8 @@ The optional Chrome fixture opens Planner under two synthetic authenticated acco
 
 The same fixture generates an itinerary from synthetic catalog records, excludes an activity, and checks the selected total. After an interrupted approval attempt it checks that the selection stays fixed, retries the save, and verifies the resulting slots and budget commitment through the owner API.
 
+After approval, the browser records an expense against a commitment, checks the spent, committed and remaining balances, and reloads to check persistence. It verifies the owner's synced completion goal, then checks that a second account sees its own empty goal and budget balances.
+
 ## Hosted verification
 
 The Escapade verification workflow is configured for manual dispatch. It installs from the lockfile, runs lint, type checking and unit tests, and invokes the same disposable PostgreSQL, production HTTP and Chromium verifier on the Ubuntu runner. The first hosted run and any change to required checks remain separate release decisions.

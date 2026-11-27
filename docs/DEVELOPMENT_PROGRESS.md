@@ -337,3 +337,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Local YAML parsing and workflow field checks passed. Repository-wide lint passed with 25 warnings, type checking and all 31 unit tests passed. The production build, two-session HTTP, Chromium, and isolated database migration, parity and restore passed on Windows.
 - The Ubuntu runner and fresh hosted dependency installation still need verification. The workflow has no scheduled, push, or pull-request trigger. No remote workflow run, push, or branch protection change was made.
 - Next independent slice: close an M1 browser acceptance gap by verifying actual persisted budget and goal data through normal UI interactions, then continue the foundation risk review.
+
+## M1 budget and goals browser checkpoint
+
+- Chromium recorded a $7.25 expense against a synced itinerary commitment. The budget showed $19.24 spent, $7.25 committed, and $73.51 remaining. The saved expense persisted after reload. The owner saw a completed synced goal at 1 / 1 check-ins. The second account saw zero spent and committed and had an empty goals list.
+- Goals now remounts account-owned state when the authenticated subject changes and labels each goal and its delete action. The fixture checks sequential account navigation, with a dedicated same-page Auth transition assertion still open.
+- All 31 unit tests, scoped lint with four existing warnings, the production build and type checks, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed.
+- Next independent slice: reconcile the foundation risk register with current evidence and address locally executable gaps, including account-scoped legacy browser persistence. Hosted CI, deployed Auth, and broader accessibility acceptance remain open.

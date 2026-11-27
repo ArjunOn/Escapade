@@ -298,6 +298,38 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate('document.body.textContent.includes("Saved to your synced planner and budget.")'), 'edited itinerary saved');
     await fixture.verifyEditedItinerary();
     console.log('Verified Chromium edited itinerary approval and exact selected commitment.');
+
+    await send('Page.navigate', { url: origin + '/budget' });
+    const budgetMetric = label => `[...document.querySelectorAll('[aria-labelledby="synced-budget-heading"] dt')]
+      .find(node => node.textContent === ${JSON.stringify(label)})?.nextElementSibling.textContent`;
+    await until(() => evaluate(`${budgetMetric('Committed')} === "$14.50"`), 'owner committed balance');
+    await clickButton('Record expense');
+    const expenseDate = 'document.querySelector(\'section[aria-label="Budget commitments"] input[name="date"]\')';
+    const utcDate = new Date().toISOString().slice(0, 10);
+    await until(() => evaluate(`Boolean(${expenseDate})`), 'expense date field');
+    await evaluate(`(() => {
+      const input = ${expenseDate};
+      input.value = ${JSON.stringify(utcDate)};
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await clickButton('Save expense');
+    await until(() => evaluate(`${budgetMetric('Spent')} === "$19.24" &&
+      ${budgetMetric('Committed')} === "$7.25" && ${budgetMetric('Remaining')} === "$73.51"`), 'settled budget balance');
+    await send('Page.reload');
+    await until(() => evaluate(`${budgetMetric('Spent')} === "$19.24"`), 'saved expense after reload');
+
+    const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
+    await send('Page.navigate', { url: origin + '/goals' });
+    await until(() => evaluate(`${goal}?.textContent.includes("1 / 1 check-ins")`), 'persisted synced goal progress');
+    await openPlannerAs(1);
+    await send('Page.navigate', { url: origin + '/goals' });
+    await until(() => evaluate('document.body.textContent.includes("No active goals yet")'), 'second account goals loaded');
+    assert.equal(await evaluate(`Boolean(${goal})`), false);
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate(`${budgetMetric('Limit')} === "$100.00"`), 'second account budget loaded');
+    assert.equal(await evaluate(budgetMetric('Spent')), '$0.00');
+    assert.equal(await evaluate(budgetMetric('Committed')), '$0.00');
+    console.log('Verified Chromium expense settlement, reload persistence, synced goal progress and second-account isolation.');
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {
     socket?.close();

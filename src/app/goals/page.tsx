@@ -50,7 +50,7 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
   const done = goal.status === "completed" || pct >= 100;
 
   return (
-    <div className={cn("card p-4 space-y-3 transition-all", done && "opacity-80")}>
+    <section aria-label={goal.title} className={cn("card p-4 space-y-3 transition-all", done && "opacity-80")}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -76,7 +76,7 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
               </span>
             )
           }
-          <button onClick={() => onDelete(goal.id)}
+          <button aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}
             className="p-1 rounded-full hover:bg-red-50 hover:text-red-500 text-[var(--color-text-muted)] transition-colors">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -121,7 +121,7 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -266,13 +266,17 @@ function AddGoalModal({ onClose, onAdd }: {
 
 export default function GoalsPage() {
   const { user } = useAuth();
+  return <AccountGoals key={user?.id ?? "guest"} signedIn={Boolean(user)} />;
+}
+
+function AccountGoals({ signedIn }: { signedIn: boolean }) {
   const { activities, expenses, weeklySavingsGoal } = useAppStore();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
 
   const fetchGoals = useCallback(async () => {
-    if (!user) return;
+    if (!signedIn) return;
     try {
       const res = await fetch("/api/goals");
       if (res.ok) {
@@ -281,7 +285,7 @@ export default function GoalsPage() {
       }
     } catch (_) {}
     finally { setLoading(false); }
-  }, [user]);
+  }, [signedIn]);
 
   useEffect(() => { fetchGoals(); }, [fetchGoals]);
 
@@ -336,7 +340,7 @@ export default function GoalsPage() {
     setShowAdd(true);
   };
 
-  if (!user) {
+  if (!signedIn) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3">
         <Target className="w-10 h-10 text-[var(--color-text-muted)]" />
