@@ -606,3 +606,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The synced archive now includes owned groups, the account's own membership history, its readable itinerary publications, and its own readable expense shares. Invitation credentials and other members' records are excluded. Eligibility and membership are evaluated in the archive snapshot.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified publication isolation, withdrawal of eligibility, exact personal expense shares, and invitation credential exclusion. Chromium was not rerun.
 - Handling for collections over 1,000 records remains open.
+
+## NFR oversized personal archive checkpoint
+
+- The synced archive supports numbered downloads of up to 1,000 records per collection. The planner offers numbered downloads after a single-file limit response. Each part uses its own snapshot, so changes between downloads can affect the combined result.
+- All 43 unit tests, type checking, scoped lint, production build, two-account HTTP, existing Chromium regressions, and isolated PostgreSQL migration and restore passed. HTTP exported all 1,001 synthetic records across two parts in order and verified invalid part rejection and second-account isolation. The Chromium fixture exercised the ordinary archive download. The numbered-download UI was not exercised directly.

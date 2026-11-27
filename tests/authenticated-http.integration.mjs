@@ -372,6 +372,33 @@ try {
   assert.equal(otherArchive.profile.email, users[1].email);
   assert.equal(otherArchive.slots.length, 0);
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
+  const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
+  const exportMarker = 'synthetic-large-archive';
+  try {
+    await fixtureDb.budgetLog.createMany({ data: Array.from({ length: 1001 }, (_, index) => ({
+      id: exportMarker + String(index).padStart(4, '0'), userId: exportOwner.id, category: exportMarker,
+      amount: index, direction: 'spend',
+    })) });
+    await request(owner, 'GET', accountExport, 422, undefined, ownerSubject);
+    for (const part of ['0', '1&part=2', '9999999']) {
+      await request(owner, 'GET', accountExport + '?part=' + part, 400, undefined, ownerSubject);
+    }
+    const firstPart = await fetch(origin + accountExport + '?part=1', { headers: { Cookie: owner, ...ownerSubject } });
+    assert.equal(firstPart.status, 200);
+    assert.equal(firstPart.headers.get('x-escapade-next-part'), '2');
+    assert.match(firstPart.headers.get('content-disposition'), /escapade-account-part-1\.json/);
+    const firstArchive = await firstPart.json();
+    const secondArchive = await request(owner, 'GET', accountExport + '?part=2', 200, undefined, ownerSubject);
+    assert.deepEqual(firstArchive.pagination, { part: 1, nextPart: 2 });
+    assert.deepEqual(secondArchive.pagination, { part: 2, nextPart: null });
+    assert.deepEqual([...firstArchive.legacy.budgetHistory, ...secondArchive.legacy.budgetHistory]
+      .map(row => row.amount), Array.from({ length: 1001 }, (_, index) => index));
+    assert.deepEqual((await request(other, 'GET', accountExport + '?part=1', 200, undefined,
+      { 'X-Escapade-Subject': users[1].id })).legacy.budgetHistory, []);
+  } finally {
+    await fixtureDb.budgetLog.deleteMany({ where: { userId: exportOwner.id, category: exportMarker } });
+    await fixtureDb.$disconnect();
+  }
   const deletionPath = '/api/v1/account/deletion-request';
   const deletion = { id: crypto.randomUUID(), confirmed: true };
   const otherSubject = { 'X-Escapade-Subject': users[1].id };

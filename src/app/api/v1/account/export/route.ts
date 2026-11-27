@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readAccountExport } from "@/lib/account-export";
+import { parseAccountExportPart, readAccountExport } from "@/lib/account-export";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -13,8 +13,13 @@ export async function GET(request: Request) {
     if (request.headers.get("X-Escapade-Subject") !== user.id) {
       return NextResponse.json({ code: "session_changed" }, { status: 403, headers });
     }
+    const params = new URL(request.url).searchParams;
+    const part = parseAccountExportPart(params.get("part"));
+    if (part === null || params.getAll("part").length > 1) {
+      return NextResponse.json({ code: "invalid_part" }, { status: 400, headers });
+    }
     const owner = await resolveAppUser(db.user, user);
-    const result = owner ? await readAccountExport(db, owner.id) : null;
+    const result = owner ? await readAccountExport(db, owner.id, part) : null;
     if (!result || result.outcome === "missing") {
       return NextResponse.json({ code: "profile_unavailable" }, { status: 404, headers });
     }
@@ -23,7 +28,9 @@ export async function GET(request: Request) {
     }
     return NextResponse.json(result.archive, { headers: {
       ...headers,
-      "Content-Disposition": 'attachment; filename="escapade-account.json"',
+      "Content-Disposition": part === undefined ? 'attachment; filename="escapade-account.json"'
+        : `attachment; filename="escapade-account-part-${part}.json"`,
+      ...(result.archive.pagination?.nextPart && { "X-Escapade-Next-Part": String(result.archive.pagination.nextPart) }),
       "X-Content-Type-Options": "nosniff",
     } });
   } catch {

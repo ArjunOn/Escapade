@@ -33,6 +33,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [archivePart, setArchivePart] = useState<number | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
   const [notice, setNotice] = useState("");
@@ -308,12 +309,18 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     setError("");
     try {
       const calendar = kind === "calendar";
-      const path = kind === "account data" ? "/api/v1/account/export"
+      const part = kind === "account data" ? archivePart : null;
+      const path = kind === "account data" ? "/api/v1/account/export" + (part === null ? "" : `?part=${part}`)
         : "/api/v1/planner/" + (calendar ? "calendar" : "reflections/export") + "?" + range;
       const response = await fetch(path, {
         cache: "no-store", signal, headers: { "X-Escapade-Subject": subject },
       });
       if (!response.ok) {
+        if (response.status === 422 && kind === "account data" && part === null) {
+          setArchivePart(1);
+          setNotice("Your archive is available in parts. Download each part and avoid editing data until finished.");
+          return;
+        }
         setError(response.status === 404 && calendar ? "There are no synced activities to export for this week."
           : response.status === 422 ? "There are too many records to download in this file."
           : `Could not download the ${kind}.`);
@@ -324,10 +331,15 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
-      link.download = kind === "account data" ? "escapade-account.json"
+      link.download = kind === "account data" ? (part === null ? "escapade-account.json" : `escapade-account-part-${part}.json`)
         : calendar ? "escapade-planner.ics" : "escapade-reflections.json";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (part !== null) {
+        const next = response.headers.get("X-Escapade-Next-Part");
+        setArchivePart(next ? Number(next) : null);
+        if (!next) setNotice("Downloaded the last part of your archive.");
+      }
     } catch {
       if (!signal.aborted) setError(`Could not download the ${kind}.`);
     } finally {
@@ -344,7 +356,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         {slots.some(slot => slot.completedAt) && <button type="button" className="btn-secondary" disabled={exporting}
           onClick={() => void downloadPlannerFile("reflections")}>Download private reflections for this week</button>}
         <button type="button" className="btn-secondary" disabled={exporting}
-          onClick={() => void downloadPlannerFile("account data")}>Download synced personal data</button>
+          onClick={() => void downloadPlannerFile("account data")}>
+          {archivePart === null ? "Download synced personal data" : `Download archive part ${archivePart}`}</button>
         {exporting && <span role="status">Preparing download…</span>}
       </div>}
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
