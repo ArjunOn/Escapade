@@ -5,6 +5,7 @@
 
 import { fetchEventbriteEvents, mapEventbriteToExternalEvent } from "./eventbrite-service";
 import { fetchTicketmasterEvents, mapTicketmasterToExternalEvent } from "./ticketmaster-service";
+import { invalidateProviderEventCheck } from "../lib/provider-event-verification";
 
 // We use a dynamic import for Prisma to avoid edge runtime issues
 async function getPrisma() {
@@ -50,7 +51,11 @@ async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): 
     for (const event of events) {
       try {
         const catalogEvent = mapEventbriteToExternalEvent(event);
-        if (!catalogEvent) { result.errors++; continue; }
+        if (!catalogEvent) {
+          await invalidateProviderEventCheck(prisma, "eventbrite", event.id);
+          result.errors++;
+          continue;
+        }
         const mapped = { ...catalogEvent, sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
           where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
@@ -58,9 +63,9 @@ async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): 
           update: mapped,
         });
         result.upserted++;
-      } catch (err) {
+      } catch {
         result.errors++;
-        console.error("[Ingestion] Eventbrite upsert error:", err);
+        console.error("[Ingestion] Eventbrite catalog update failed");
       }
     }
   } catch {
@@ -90,7 +95,11 @@ async function ingestTicketmasterEvents(params: IngestionParams, apiKey: string)
     for (const event of events) {
       try {
         const catalogEvent = mapTicketmasterToExternalEvent(event);
-        if (!catalogEvent) { result.errors++; continue; }
+        if (!catalogEvent) {
+          await invalidateProviderEventCheck(prisma, "ticketmaster", event.id);
+          result.errors++;
+          continue;
+        }
         const mapped = { ...catalogEvent, sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
           where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
@@ -98,9 +107,9 @@ async function ingestTicketmasterEvents(params: IngestionParams, apiKey: string)
           update: mapped,
         });
         result.upserted++;
-      } catch (err) {
+      } catch {
         result.errors++;
-        console.error("[Ingestion] Ticketmaster upsert error:", err);
+        console.error("[Ingestion] Ticketmaster catalog update failed");
       }
     }
   } catch {

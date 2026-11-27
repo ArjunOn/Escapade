@@ -673,3 +673,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eventbrite and Ticketmaster requests now have a 10-second deadline. Provider HTTP failures increment ingestion errors instead of being treated as successful empty catalogs. Failure messages omit provider bodies and credentials.
 - All 50 unit tests passed. Mocked fetch tests checked the request options, provider credentials in their expected fields, zero coordinates, response mapping and sanitized HTTP errors. Type checking and scoped lint were also run. No provider, database or browser was contacted for this slice.
+
+## M3 invalid provider timestamp refresh checkpoint
+
+- A provider row whose timestamps fail validation now clears any previous source verification for that same provider and event ID. The listing remains available for reference, while itinerary drafting and approval require a fresh valid check.
+- All 50 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and disposable PostgreSQL migration and restore passed. The database fixture verified that an event with the same external ID at a different provider was unaffected and that repeating the invalidation preserved the listing.
+- Chromium and live provider calls were not run for this slice.

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
 import { readAccountExport } from '../src/lib/account-export.ts';
+import { invalidateProviderEventCheck } from '../src/lib/provider-event-verification.ts';
 import { cancelDeletionRequest, submitDeletionRequest } from '../src/lib/account-deletion-request.ts';
 import { deleteRequestedApplicationAccount } from '../src/lib/fulfill-account-deletion.ts';
 import {
@@ -27,6 +28,26 @@ if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || ta
 
 const db = new PrismaClient();
 try {
+  const sourceId = 'synthetic-verification-invalidation';
+  const sourceCheckedAt = new Date('2031-01-01T10:00:00.000Z');
+  await db.externalEvent.createMany({ data: ['eventbrite', 'ticketmaster'].map(sourceName => ({
+    sourceId, sourceName, sourceCheckedAt, startDateTime: sourceCheckedAt,
+    title: 'Synthetic refresh fixture', url: 'https://example.test/event', tags: [],
+  })) });
+  try {
+    await invalidateProviderEventCheck(db, 'eventbrite', undefined);
+    assert.equal(await db.externalEvent.count({ where: { sourceId, sourceCheckedAt } }), 2);
+    await invalidateProviderEventCheck(db, 'eventbrite', sourceId);
+    await invalidateProviderEventCheck(db, 'eventbrite', sourceId);
+    const events = await db.externalEvent.findMany({ where: { sourceId }, orderBy: { sourceName: 'asc' },
+      select: { sourceName: true, sourceCheckedAt: true, startDateTime: true } });
+    assert.deepEqual(events, [
+      { sourceName: 'eventbrite', sourceCheckedAt: null, startDateTime: sourceCheckedAt },
+      { sourceName: 'ticketmaster', sourceCheckedAt, startDateTime: sourceCheckedAt },
+    ]);
+  } finally {
+    await db.externalEvent.deleteMany({ where: { sourceId } });
+  }
   const ownerSubject = '00000000-0000-4000-8000-000000000001';
   const owner = await resolveAppUser(db.user, { id: ownerSubject });
   assert.deepEqual(owner, { id: 'test-a' });
