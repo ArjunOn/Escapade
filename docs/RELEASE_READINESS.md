@@ -1,0 +1,32 @@
+# Controlled release readiness
+
+## Local candidate evidence
+
+Use the isolated development worktree and synthetic fixtures. Record the candidate commit, command results, and scope of verification in [Development progress](DEVELOPMENT_PROGRESS.md).
+
+```powershell
+git status --short --branch
+git rev-parse HEAD
+npm run lint
+npm run type-check
+npm test
+$env:ESCAPADE_BROWSER_PATH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+./scripts/verify-local-database.ps1 -PostgresBin 'C:/Program Files/PostgreSQL/16/bin' -ScratchRoot '..' -WithHttp
+```
+
+Use the installed Chromium and PostgreSQL paths for the current workstation. The final command covers migration replay, schema parity, backup and restore, the production build, two synthetic Auth sessions over HTTP, and headless Chromium. Check the final exit code and test output. The local Auth fixture validates app behavior under synthetic sessions. Deployed identity, key rotation, and session controls require evidence from an authorized environment.
+
+## Gates for a controlled rollout
+
+| Gate | Required evidence |
+|---|---|
+| Candidate and approvals | Exact reviewed commit and separately authorized target, database operation, deploy and cohort. Confirm the hosting and verification plan stays within the approved budget. |
+| Authentication and database | Verify deployed Auth and account isolation with authorized test accounts. Confirm runtime and migration roles, application schema parity and appropriate access controls. Rehearse restore and record the result before applying changes to a release target. See [Database](DATABASE.md). |
+| Optional features | Keep external ingestion, weather, AI providers, PS AIA transport, live marketplace and protected-user activation gated until the relevant security, privacy, consent, cost and operational evidence exists. Review build-time public flags as well as runtime configuration. |
+| Operational ownership | Assign responsibility for readiness, support, access and security incidents, rollback, and recovery before inviting a cohort. Establish a review point before expansion. |
+
+## Monitor and recover
+
+Probe `GET /api/health` for HTTP 200 and the documented status payload. A 503 indicates the application could not query its configured database. Check authentication, core planner mutations, account isolation, and sync separately with authorized test accounts because a successful readiness probe covers database connectivity. Record the candidate version, time, symptom and outcome. Keep user details, credentials, and raw provider payloads out of shared evidence.
+
+Suspend cohort expansion on a sustained readiness failure, broken authentication, unexpected external cost, or a confirmed privacy or data-integrity issue. Disable an affected optional feature where supported and restrict access during triage. Return to the last verified application version only after checking compatibility with the current schema and queued operations. For suspected data loss or corruption, preserve approved evidence and validate a backup in isolation before any separately authorized restore or forward repair. Before resuming, repeat readiness, authentication, and the affected journey and document the outcome.

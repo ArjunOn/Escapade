@@ -541,3 +541,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The public readiness probe returns only a status field with no-store caching. It checks database connectivity and distinguishes HTTP 200 from 503.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, local two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. The HTTP fixture forced a missing database and then used the isolated database to verify both status codes, the exact response body and cache policy.
 - Deployment monitoring, operational ownership and controlled rollout remain open.
+
+## M10 controlled release runbook checkpoint
+
+- Added the release runbook with candidate evidence commands, separate rollout gates, readiness interpretation, stop criteria, and schema-compatible rollback or restore steps.
+- Full repository lint exited successfully with 25 warnings and zero errors. Type checking passed. The prior readiness checkpoint supplies local production build, HTTP, Chromium, and isolated database evidence. Hosted CI, deployed Auth, release monitoring and cohort recovery have no execution evidence.
