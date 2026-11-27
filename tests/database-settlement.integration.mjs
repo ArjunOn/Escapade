@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { parseSettlement, settleBudgetCommitment } from '../src/lib/budget-settlement.ts';
 
-import { createBudgetPeriod, getBudgetSummary, listBudgetPeriods, parseBudgetPeriod } from '../src/lib/budget-period.ts';
+import { createBudgetPeriod, getBudgetSpendingPace, getBudgetSummary, listBudgetPeriods, parseBudgetPeriod } from '../src/lib/budget-period.ts';
 
 import { cancelBudgetCommitment, createBudgetCommitment, listBudgetCommitments, parseCommitment } from '../src/lib/budget-commitment.ts';
 
@@ -18,6 +18,19 @@ try {
   assert.equal(initial.outstandingMinor, '1');
   assert.equal(initial.spentMinor, '9007199254740997');
   assert.equal(await getBudgetSummary(db, 'test-b', 'budget-a'), null);
+  const asOf = new Date('2026-12-04T00:00:00.000Z');
+  const future = await db.budgetExpense.create({ data: {
+    periodId: 'budget-a', amountMinor: 765n, occurredAt: new Date('2026-12-06T00:00:00.000Z'),
+  } });
+  try {
+    assert.deepEqual(await getBudgetSpendingPace(db, 'test-a', 'budget-a', asOf),
+      { projectedMinor: ((9007199254740997n * 7n + 2n) / 3n).toString() });
+    assert.equal(await getBudgetSpendingPace(db, 'test-b', 'budget-a', asOf), null);
+    assert.equal(await getBudgetSpendingPace(db, 'test-a', 'budget-a', new Date('2026-12-01T23:59:00Z')), null);
+    assert.equal(await getBudgetSpendingPace(db, 'test-a', 'budget-a', new Date('2026-12-08T00:00:00Z')), null);
+  } finally {
+    await db.budgetExpense.delete({ where: { id: future.id } });
+  }
   const period = parseBudgetPeriod({ currency: 'USD', limitMinor: '9007199254740993',
     startsAt: '2026-12-08T00:00:00.000Z', endsAt: '2026-12-15T00:00:00.000Z' });
   assert.ok(period);

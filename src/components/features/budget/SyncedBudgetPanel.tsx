@@ -12,6 +12,7 @@ import { amountInputToMinor, ledgerCurrencies } from "@/lib/budget-display";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string; limitMinor: string };
 type Summary = Period & { spentMinor: string; outstandingMinor: string; remainingMinor: string };
+type Balance = { budget: Summary; pace: { projectedMinor: string } | null };
 type BudgetPage = { budgets: Period[]; nextCursor: string | null };
 
 const inputClass = "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm";
@@ -38,7 +39,7 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
   const [listError, setListError] = useState("");
   const [formError, setFormError] = useState("");
   const [summaryRevision, setSummaryRevision] = useState(0);
-  const [summaryState, setSummaryState] = useState<{ id: string; value?: Summary }>({ id: "" });
+  const [summaryState, setSummaryState] = useState<{ id: string; value?: Balance }>({ id: "" });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,8 +63,8 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
       signal: controller.signal, cache: "no-store",
     }).then(async response => {
       if (!response.ok) throw new Error("Could not load the balance.");
-      const { budget }: { budget: Summary } = await response.json();
-      if (!controller.signal.aborted) setSummaryState({ id: selected, value: budget });
+      const balance: Balance = await response.json();
+      if (!controller.signal.aborted) setSummaryState({ id: selected, value: balance });
     }).catch(() => {
       if (!controller.signal.aborted) setSummaryState({ id: selected });
     });
@@ -127,7 +128,8 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
     }
   }
 
-  const summary = summaryState.id === selected ? summaryState.value : undefined;
+  const balance = summaryState.id === selected ? summaryState.value : undefined;
+  const summary = balance?.budget;
 
   return (
     <section className="card space-y-4 p-5" aria-labelledby="synced-budget-heading">
@@ -163,6 +165,11 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
           </div>)}
         </dl>
       )}
+      {summary && balance?.pace && <p className="text-sm">
+        Projected spending at the current pace{" "}
+        <strong><LedgerAmount amountMinor={balance.pace.projectedMinor} currency={summary.currency} /></strong>.
+        Based on expenses incurred so far.
+      </p>}
 
       {summary && <DirectExpenseForm key={"expense:" + selected} periodId={selected} subject={subject}
         currency={summary.currency} onSaved={() => setSummaryRevision(value => value + 1)} />}

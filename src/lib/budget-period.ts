@@ -67,6 +67,28 @@ export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, user
   return summary ?? null;
 }
 
+export async function getBudgetSpendingPace(
+  db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string, asOf: Date,
+) {
+  const [estimate] = await db.$queryRaw<{ projectedMinor: string }[]>`
+    SELECT DIV(actual.amount * elapsed.total_ms + elapsed.passed_ms - 1,
+      NULLIF(elapsed.passed_ms, 0))::text AS "projectedMinor"
+    FROM "BudgetPeriod" p
+    CROSS JOIN LATERAL (
+      SELECT EXTRACT(EPOCH FROM (p."endsAt" - p."startsAt")) * 1000 AS total_ms,
+        EXTRACT(EPOCH FROM (${asOf}::timestamptz - p."startsAt")) * 1000 AS passed_ms
+    ) elapsed
+    CROSS JOIN LATERAL (
+      SELECT SUM(e."amountMinor") AS amount
+      FROM "BudgetExpense" e WHERE e."periodId" = p.id
+        AND e."occurredAt" >= p."startsAt" AND e."occurredAt" <= ${asOf}
+    ) actual
+    WHERE p.id = ${id} AND p."userId" = ${userId} AND actual.amount > 0
+      AND ${asOf}::timestamptz - p."startsAt" >= interval '24 hours' AND ${asOf} < p."endsAt"
+  `;
+  return estimate ?? null;
+}
+
 export async function listBudgetPeriods(db: Pick<PrismaClient, "budgetPeriod">, userId: string, after: string | null) {
   const limit = 25;
   const rows = await db.budgetPeriod.findMany({

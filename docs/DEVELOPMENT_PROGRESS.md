@@ -727,3 +727,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added a disposable-database cleanup command with an explicit UTC cutoff, a read-only preview, and an opt-in apply step. It prunes only access timestamps strictly before the cutoff, leaving grants and revocation records intact. Added an index for cutoff lookups.
 - All 52 unit tests, type checking, scoped lint, and isolated PostgreSQL migration and restore passed. The fixture verified refusal of a non-loopback target, preview without deletions, the exact cutoff boundary, and preservation of a revoked grant. HTTP and Chromium were not rerun.
 - The production retention period and scheduled execution remain gated.
+
+## M4 exact spending pace checkpoint
+
+- The synced budget shows a period-end estimate based on incurred expenses after at least 24 hours of the active period. The estimate excludes future-dated expenses and outstanding commitments and uses exact integer minor units. It shares a consistent snapshot with the ledger balance.
+- All 52 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. The database fixture verified exact rounding above the safe integer ceiling, future expense exclusion, owner isolation, and period boundaries. HTTP verified the estimate is present for an active budget with spending. Chromium was not rerun.

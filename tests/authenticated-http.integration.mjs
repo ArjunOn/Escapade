@@ -216,9 +216,10 @@ try {
   assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1250');
   const payment = { commitmentId: linked.commitment.id, amountMinor: '1199', occurredAt: new Date().toISOString() };
   await request(owner, 'POST', path + '/expenses', 201, payment);
-  const summary = (await request(owner, 'GET', path + '/summary', 200)).budget;
+  const { budget: summary, pace } = await request(owner, 'GET', path + '/summary', 200);
   assert.equal(summary.remainingMinor, '8801');
   assert.equal(summary.outstandingMinor, '0');
+  assert.ok(BigInt(pace.projectedMinor) > BigInt(summary.spentMinor));
 
   const completion = '/api/v1/planner/slots/' + scheduled.id + '/completion';
   await request(other, 'PUT', completion, 404, { reflection: 'Denied' });

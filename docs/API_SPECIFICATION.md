@@ -29,6 +29,8 @@ POST /api/v1/budgets creates a period for the verified application account. Send
 
 GET /api/v1/budgets/{id}/summary returns the period plus spentMinor, outstandingMinor, and remainingMinor as decimal strings. Remaining is the limit minus recorded expenses and unsettled commitments. It can be negative. Missing and foreign-owned budgets both return 404.
 
+The summary also returns `pace`. For an active period at least 24 hours old with incurred spending, `pace.projectedMinor` extrapolates expenses incurred so far across the full period, rounded up in exact minor units. Future-dated expenses and outstanding commitments are outside this estimate. Other periods return `pace: null`. The ledger balances and the estimate come from one database snapshot.
+
 GET /api/v1/budgets returns up to 25 owned periods in ID order. Pass the previous nextCursor as after to continue. Unmapped sessions receive an empty list.
 
 POST /api/v1/budgets/{id}/commitments accepts operationId (a client-generated key) and amountMinor (a nonnegative decimal string in the budget currency). Reusing a key within a period with the same amount returns the existing commitment. Changing that amount with the same key returns 409. Missing and foreign periods both return 404. The summary reflects an over-budget commitment as a negative balance, allowing the ledger to represent planned costs accurately.
