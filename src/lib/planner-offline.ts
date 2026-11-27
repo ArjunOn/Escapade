@@ -8,14 +8,14 @@ export type QueuedPlannerSlot = {
   customActivityId?: string;
 };
 
-type QueuedCancellation = {
-  kind: "cancel";
+type QueuedSlotAction = {
+  kind: "cancel" | "complete";
   version: 1;
   subject: string;
   operationId: string;
   slotId: string;
 };
-type PlannerOperation = (QueuedPlannerSlot & { kind?: "create" }) | QueuedCancellation;
+type PlannerOperation = (QueuedPlannerSlot & { kind?: "create" }) | QueuedSlotAction;
 export type PlannerQueueEntry = PlannerOperation & { conflict?: string; canRevise?: boolean };
 
 function openQueue(): Promise<IDBDatabase> {
@@ -54,14 +54,20 @@ export function removePlannerSlot(entry: PlannerOperation) {
 }
 
 export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: AbortSignal) {
-  if (entry.kind === "cancel") {
+  if ("slotId" in entry) {
     if (entry.version !== 1) return "pending";
-    const response = await fetch("/api/v1/planner/slots/" + encodeURIComponent(entry.slotId), {
-      method: "DELETE", headers: { "X-Escapade-Subject": entry.subject }, signal,
+    const complete = entry.kind === "complete";
+    const path = "/api/v1/planner/slots/" + encodeURIComponent(entry.slotId);
+    const response = await fetch(path + (complete ? "/completion" : ""), {
+      method: complete ? "PUT" : "DELETE",
+      headers: { "X-Escapade-Subject": entry.subject, ...(complete && { "Content-Type": "application/json" }) },
+      body: complete ? JSON.stringify({ completeOnly: true }) : undefined,
+      signal,
     });
     if (response.ok) return "saved";
     if (response.status === 409 || response.status === 404) {
-      return { conflict: "Cancellation was rejected. Check the synced schedule.", canRevise: false };
+      return { conflict: complete ? "Completion was rejected. Check the synced schedule."
+        : "Cancellation was rejected. Check the synced schedule.", canRevise: false };
     }
     return "pending";
   }

@@ -1,5 +1,5 @@
 # Project status
 
-Autonomous development of M0–M10 is authorized. M0 is in progress. Lint, type checking, the default production build, three regression tests and isolated PostgreSQL migration and restore have passed. Profile and goal routes now resolve ownership through the subject mapping. The mapping and provisioning have isolated PostgreSQL coverage. Real sign-in, cross-user policy verification and M1 remain open.
+Autonomous development of M0–M10 is authorized. Foundation and weekend-planning slices have production-build, isolated PostgreSQL, and two-account HTTP evidence through a local Auth fixture. Chromium has verified onboarding and account-scoped offline planner replay. Deployed Auth, external provider integrations, and controlled release remain open.
 
 See [Development progress](DEVELOPMENT_PROGRESS.md) for the exact resume point and recorded command results.

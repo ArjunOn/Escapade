@@ -59,6 +59,8 @@ POST /api/v1/planner/slots optionally accepts customActivityId. The server verif
 
 GET /api/v1/planner/slots/{id}/completion reads completion and the private reflection for the verified owner. PUT records completion after the slot has started and replaces the optional reflection (null clears it). Later edits preserve the first completion timestamp. Planner lists include completedAt and omit reflection text. Completed slots cannot be cancelled.
 
+Completion reads and writes accept the `X-Escapade-Subject` header. A mismatch with the authenticated session returns 403. PUT with `{"completeOnly":true}` returns the original completion timestamp on replay and preserves the reflection. The reflection editor sends `previousReflection` with its update. If the saved text changed and differs from the requested text, the server returns 409. Responses containing reflection text use private, no-store caching.
+
 GET /api/v1/planner/progress reports owner-scoped scheduled and completed slot counts for the preceding 30 days. It does not return titles or reflections.
 
 A goal created with unit check-ins can opt into syncedCompletion. Its displayed progress counts that owner's synced completions since creation through its stored UTC deadline when set. The progress and completed state are computed on read; manual progress changes are unavailable for these goals.

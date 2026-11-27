@@ -215,7 +215,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'cancellation synced');
     await until(async () => (await fixture.verify(title, day)).length === 0, 'server slot cancelled');
-    console.log('Verified authenticated Chromium creation and cancellation replay, account isolation and offline schedule reads.');
+    const endsAt = new Date(fixture.completionFixtureEnd);
+    const completionSlot = await fixture.createSlot({
+      operationId: crypto.randomUUID(), title: 'Browser offline completion fixture',
+      startsAt: new Date(+endsAt - 60_000).toISOString(), endsAt: endsAt.toISOString(), timeZone: 'UTC',
+    });
+    const completionRow = `[...${schedule}.querySelectorAll("li")].find(item => item.textContent.includes(
+      ${JSON.stringify(completionSlot.title)}))`;
+    await openPlannerAs(0);
+    await until(() => evaluate(`Boolean(${completionRow})`), 'completion fixture rendered');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    await evaluate('window.dispatchEvent(new Event("offline"))');
+    await clickButton('Queue completion');
+    const completion = await until(async () => (await queue()).find(row => row.kind === 'complete'), 'queued completion');
+    assert.equal(completion.slotId, completionSlot.id);
+    assert.equal(completion.subject, fixture.users[0].id);
+    assert.equal('reflection' in completion, false);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(() => evaluate(`(${completionRow})?.textContent.includes("Completed · Edit reflection")`), 'completion replay rendered');
+    console.log('Verified Chromium offline schedule reads, account isolation, and creation, cancellation and completion replay.');
   } finally {
     socket?.close();
     if (browser.exitCode === null && browser.signalCode === null) {

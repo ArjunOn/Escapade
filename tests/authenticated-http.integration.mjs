@@ -151,6 +151,10 @@ try {
   const completion = '/api/v1/planner/slots/' + scheduled.id + '/completion';
   await request(other, 'PUT', completion, 404, { reflection: 'Denied' });
   await request(owner, 'PUT', completion, 200, { reflection: 'Fixture-only private reflection' });
+  await request(owner, 'PUT', completion, 409, { reflection: 'Stale edit', previousReflection: null });
+  const completedAt = (await request(owner, 'PUT', completion, 200, { completeOnly: true })).completion.completedAt;
+  assert.equal((await request(owner, 'PUT', completion, 200, { completeOnly: true })).completion.completedAt, completedAt);
+  await request(other, 'PUT', completion, 404, { completeOnly: true });
   await request(other, 'GET', completion, 404);
   assert.equal((await request(owner, 'GET', completion, 200)).completion.reflection, 'Fixture-only private reflection');
   const goals = (await request(owner, 'GET', '/api/goals', 200)).goals;
@@ -161,6 +165,8 @@ try {
   if (process.env.ESCAPADE_BROWSER_PATH) {
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
+      completionFixtureEnd: scheduled.startsAt,
+      createSlot: async input => (await request(owner, 'POST', '/api/v1/planner/slots', 201, input)).slot,
       verify: async (title, day) => {
         const range = new URLSearchParams({ from: day + 'T00:00:00.000Z', to: day + 'T23:59:59.999Z' });
         return (await request(owner, 'GET', '/api/v1/planner/slots?' + range, 200))

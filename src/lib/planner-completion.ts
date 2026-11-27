@@ -17,12 +17,27 @@ export function readSlotCompletion(db: Pick<PrismaClient, "plannerSlot">, userId
 
 export async function completePlannerSlot(
   db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string, reflection: string | null, now: Date,
+  previousReflection?: string | null,
 ) {
   const [row] = await db.$queryRaw<{ completedAt: Date; reflection: string | null }[]>`
     UPDATE "PlannerSlot"
     SET "completedAt" = COALESCE("completedAt", ${now}::timestamptz), reflection = ${reflection}
     WHERE id = ${id} AND "userId" = ${userId} AND "cancelledAt" IS NULL AND "startsAt" <= ${now}
+      AND (${previousReflection === undefined} OR reflection IS NOT DISTINCT FROM ${previousReflection ?? null}
+        OR reflection IS NOT DISTINCT FROM ${reflection})
     RETURNING "completedAt", reflection
+  `;
+  return row ?? null;
+}
+
+export async function markPlannerSlotComplete(
+  db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string, now: Date,
+) {
+  const [row] = await db.$queryRaw<{ completedAt: Date }[]>`
+    UPDATE "PlannerSlot"
+    SET "completedAt" = COALESCE("completedAt", ${now}::timestamptz)
+    WHERE id = ${id} AND "userId" = ${userId} AND "cancelledAt" IS NULL AND "startsAt" <= ${now}
+    RETURNING "completedAt"
   `;
   return row ?? null;
 }

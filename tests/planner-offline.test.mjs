@@ -47,3 +47,15 @@ test('queued cancellation preserves account binding and handles an incompatible 
     assert.equal(call.arguments[1].headers['X-Escapade-Subject'], operation.subject);
   }
 });
+
+test('completion replay sends only status and account binding', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ completion: {} }));
+  assert.equal(await submitQueuedPlannerSlot({
+    kind: 'complete', version: 1, operationId: 'complete:slot-a', slotId: 'slot-a', subject: 'subject-a',
+  }), 'saved');
+  const [[url, request]] = fetch.mock.calls.map(call => call.arguments);
+  assert.equal(url, '/api/v1/planner/slots/slot-a/completion');
+  assert.equal(request.method, 'PUT');
+  assert.equal(request.headers['X-Escapade-Subject'], 'subject-a');
+  assert.deepEqual(JSON.parse(request.body), { completeOnly: true });
+});
