@@ -535,3 +535,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Successful durable-grant reads write the grant ID and access time in the same transaction before returning availability. The internal owner lookup returns the consumer ID and the latest 25 timestamps, including after revocation. Access records cascade when their grant is deleted.
 - All 43 unit tests, type checking, scoped lint, isolated PostgreSQL migration and restore, production build and local two-account HTTP passed. Database fixtures verified that denied reads add no records, a foreign account cannot list access, and deleting the grant removes its access records. Chromium was not rerun.
 - External client authentication, consent UI, retention operations and transport remain open. Independent M10 release-readiness work can proceed without activating external integrations.
+
+## M10 public readiness probe checkpoint
+
+- The public readiness probe returns only a status field with no-store caching. It checks database connectivity and distinguishes HTTP 200 from 503.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, local two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. The HTTP fixture forced a missing database and then used the isolated database to verify both status codes, the exact response body and cache policy.
+- Deployment monitoring, operational ownership and controlled rollout remain open.

@@ -95,9 +95,9 @@ async function stopApp() {
   }
 }
 
-async function startApp() {
+async function startApp(databaseUrl = env.DATABASE_URL) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
-    env, stdio: 'inherit', windowsHide: true,
+    env: { ...env, DATABASE_URL: databaseUrl }, stdio: 'inherit', windowsHide: true,
   });
   await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Local app did not become ready')), 20000);
@@ -113,11 +113,24 @@ async function startApp() {
   });
 }
 
+async function verifyHealth(status, outcome) {
+  const response = await fetch(origin + '/api/health', { signal: AbortSignal.timeout(15000) });
+  assert.equal(response.status, status);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { status: outcome });
+}
+
 try {
   const build = spawn(process.execPath, [next, 'build'], { env, stdio: 'inherit', windowsHide: true });
   const [exit] = await once(build, 'exit');
   assert.equal(exit, 0, 'Production build');
+  const missingDatabase = new URL(env.DATABASE_URL);
+  missingDatabase.pathname = '/missing_health_fixture_' + crypto.randomUUID().replaceAll('-', '');
+  await startApp(missingDatabase.toString());
+  await verifyHealth(503, 'unhealthy');
+  await stopApp();
   await startApp();
+  await verifyHealth(200, 'healthy');
 
   const [owner, other] = await Promise.all(users.map(signIn));
   const budget = { currency: 'USD', limitMinor: '10000',
