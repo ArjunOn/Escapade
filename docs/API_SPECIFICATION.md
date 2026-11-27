@@ -101,3 +101,7 @@ For oversized archives, use `?part=1` and follow `pagination.nextPart` until it 
 GET, POST and DELETE /api/v1/account/deletion-request require a verified session and matching X-Escapade-Subject header. GET returns the owner's pending request or null. POST requires a UUID id and confirmed set to true. An identical pending request returns HTTP 200 after the first HTTP 201. A different ID while a request is pending, or replay of a cancelled ID, returns HTTP 409. DELETE accepts the request id and returns HTTP 204 for an owned request, including an already cancelled one. Responses are private and uncached.
 
 The workflow records and cancels requests. Fulfillment requires the account and identity deletion procedure, associated records and backup policy, and operational review before activation.
+
+## Operator event ingestion
+
+POST /api/events/ingest requires the operator bearer token and accepts an optional JSON object. Supported overrides are lat and lng within geographic bounds, city up to 120 characters, radiusMiles from 1 to 100, and daysAhead from 1 to 90. Radius and horizon are whole numbers. Omitting the body uses the configured defaults in code. Malformed or out-of-range input returns HTTP 400 before provider calls. GET is unsupported. Provider activation remains a separate release decision.

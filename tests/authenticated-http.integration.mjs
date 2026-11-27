@@ -55,6 +55,7 @@ await once(auth, 'listening');
 const authUrl = 'http://127.0.0.1:' + auth.address().port;
 const key = 'fixture-anon-key';
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+  CRON_SECRET: 'synthetic-ingestion-token',
   NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key,
   NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true', ESCAPADE_REQUIRE_SYNC_DEVICE: 'true' };
 const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
@@ -156,6 +157,16 @@ try {
   await offlinePage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));
+  const ingest = origin + '/api/events/ingest';
+  const operator = { Authorization: 'Bearer synthetic-ingestion-token' };
+  assert.equal((await fetch(ingest, { headers: operator, signal: AbortSignal.timeout(15000) })).status, 405);
+  await request(owner, 'POST', '/api/events/ingest', 401, {});
+  const invalidIngestion = await fetch(ingest, {
+    method: 'POST', headers: { ...operator, 'Content-Type': 'application/json' },
+    body: '{', signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(invalidIngestion.status, 400);
+  assert.equal(invalidIngestion.headers.get('cache-control'), 'no-store');
   const foreignOrigin = { Origin: 'https://foreign.example.test', 'Sec-Fetch-Site': 'same-site' };
   const sameOrigin = { Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
   const budget = { currency: 'USD', limitMinor: '10000',

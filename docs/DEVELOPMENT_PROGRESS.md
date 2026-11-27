@@ -645,3 +645,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added an origin check before session handling on unsafe API requests. It uses the canonical application URL when configured. Safe API methods and metadata-free clients retain existing behavior and route authorization.
 - All 44 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified mismatched and opaque origins are denied and same-origin writes succeed. Chromium passed the existing authenticated mutations.
 - Proxy and canonical URL configuration still require verification in an authorized deployment.
+
+## M3 operator ingestion request boundary checkpoint
+
+- Event ingestion is POST-only and requires the operator bearer token. It validates input before invoking providers and rejects malformed JSON, unsupported fields, and out-of-range inputs. Responses from the POST handler are uncached. Scheduled provider activation remains gated.
+- All 45 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified rejection of GET, missing bearer credentials, and malformed authorized input without calling a provider. Chromium was not rerun.
