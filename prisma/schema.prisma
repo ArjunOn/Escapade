@@ -109,6 +109,7 @@ model ExternalEvent {
   id           String   @id @default(cuid())
   sourceId     String   // external ID from the source platform
   sourceName   String   // "eventbrite" | "ticketmaster" | "meetup"
+  sourceCheckedAt DateTime? @db.Timestamptz(3)
   title        String
   description  String?
   startDateTime DateTime

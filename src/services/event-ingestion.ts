@@ -48,21 +48,11 @@ export async function ingestEventbriteEvents(params: IngestionParams): Promise<I
 
     for (const event of events) {
       try {
-        const mapped = mapEventbriteToExternalEvent(event);
+        const mapped = { ...mapEventbriteToExternalEvent(event), sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
           where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
           create: mapped,
-          update: {
-            title: mapped.title,
-            cost: mapped.cost,
-            costMax: mapped.costMax,
-            isFree: mapped.isFree,
-            status: mapped.status,
-            imageUrl: mapped.imageUrl,
-            startDateTime: mapped.startDateTime,
-            endDateTime: mapped.endDateTime,
-            updatedAt: new Date(),
-          },
+          update: mapped,
         });
         result.upserted++;
       } catch (err) {
@@ -94,21 +84,11 @@ export async function ingestTicketmasterEvents(params: IngestionParams): Promise
 
     for (const event of events) {
       try {
-        const mapped = mapTicketmasterToExternalEvent(event);
+        const mapped = { ...mapTicketmasterToExternalEvent(event), sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
           where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
           create: mapped,
-          update: {
-            title: mapped.title,
-            cost: mapped.cost,
-            costMax: mapped.costMax,
-            isFree: mapped.isFree,
-            status: mapped.status,
-            imageUrl: mapped.imageUrl,
-            startDateTime: mapped.startDateTime,
-            endDateTime: mapped.endDateTime,
-            updatedAt: new Date(),
-          },
+          update: mapped,
         });
         result.upserted++;
       } catch (err) {

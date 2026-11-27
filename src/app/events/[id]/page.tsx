@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { eventSourceLabel, eventSourceMessage, eventSourceStatus, safeEventUrl } from "@/lib/event-source";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -13,13 +14,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const event = await db.externalEvent.findUnique({ where: { id } });
   if (!event) return { title: "Event not found — Escapade" };
+  const imageUrl = safeEventUrl(event.imageUrl);
   return {
     title: `${event.title} — Escapade`,
     description: event.description?.slice(0, 160) ?? `${event.title} in ${event.city ?? "your area"}`,
     openGraph: {
       title: event.title,
       description: event.description?.slice(0, 200) ?? "",
-      images: event.imageUrl ? [{ url: event.imageUrl }] : [],
+      images: imageUrl ? [{ url: imageUrl }] : [],
       type: "article",
     },
   };
@@ -29,6 +31,9 @@ export default async function EventPage({ params }: Props) {
   const { id } = await params;
   const event = await db.externalEvent.findUnique({ where: { id } });
   if (!event) notFound();
+  const imageUrl = safeEventUrl(event.imageUrl);
+  const sourceUrl = safeEventUrl(event.url);
+  const sourceLabel = eventSourceLabel(event.sourceName);
 
   const categoryColor: Record<string, string> = {
     Music: "#e91e63", "Sports & Fitness": "#f57c00", Arts: "#00838f",
@@ -54,9 +59,9 @@ export default async function EventPage({ params }: Props) {
 
       <div className="max-w-2xl mx-auto p-4 space-y-5">
         {/* Hero */}
-        {event.imageUrl ? (
+        {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={event.imageUrl} alt={event.title}
+          <img src={imageUrl} alt={event.title} referrerPolicy="no-referrer"
             className="w-full h-64 object-cover rounded-2xl" />
         ) : (
           <div className="w-full h-48 rounded-2xl flex items-center justify-center"
@@ -80,6 +85,9 @@ export default async function EventPage({ params }: Props) {
 
         {/* Details card */}
         <div className="card p-5 space-y-3">
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            {sourceLabel} · {eventSourceMessage(eventSourceStatus(event.sourceCheckedAt))}
+          </p>
           <div className="flex items-center gap-3 text-sm text-[var(--color-text-secondary)]">
             <Calendar className="w-4 h-4 flex-shrink-0 text-[var(--color-primary)]" />
             <div>
@@ -128,10 +136,10 @@ export default async function EventPage({ params }: Props) {
 
         {/* CTAs */}
         <div className="space-y-3 pb-8">
-          <a href={event.url} target="_blank" rel="noopener noreferrer"
+          {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
             className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[var(--color-primary)] text-white font-medium text-sm hover:bg-[var(--color-primary-dark)] transition-colors">
-            <ExternalLink className="w-4 h-4" /> Get Tickets on {event.sourceName}
-          </a>
+            <ExternalLink className="w-4 h-4" /> View listing on {sourceLabel}
+          </a>}
           <Link href="/signup"
             className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl border border-[var(--color-border)] text-[var(--color-text-secondary)] text-sm font-medium hover:bg-[var(--color-bg-alt)] transition-colors">
             <Compass className="w-4 h-4" /> Plan this with Escapade — it&apos;s free

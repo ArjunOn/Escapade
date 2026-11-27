@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-utils";
+import { eventSourceStatus, safeEventUrl } from "@/lib/event-source";
 
 const DEFAULT_LAT = 42.3314;
 const DEFAULT_LNG = -83.0458;
@@ -59,7 +60,11 @@ export async function GET(request: NextRequest) {
         if (!e.lat || !e.lng) return e.isVirtual;
         return haversineMiles(lat, lng, e.lat, e.lng) <= radius;
       })
-      .slice(0, limit);
+      .slice(0, limit)
+      .map(event => ({
+        ...event, url: safeEventUrl(event.url) ?? "", imageUrl: safeEventUrl(event.imageUrl),
+        sourceStatus: eventSourceStatus(event.sourceCheckedAt, startDate),
+      }));
 
     return NextResponse.json({ events: filtered, count: filtered.length });
   } catch (error) {

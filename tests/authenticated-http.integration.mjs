@@ -225,14 +225,30 @@ try {
     assert.equal(await fixtureDb.plannerMemory.findUnique({ where: { id: renewedMemory.id } }), null);
     assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: false, items: [] });
     await fixtureDb.externalEvent.createMany({
-      data: [catalogEvent('available', hour), catalogEvent('unavailable', hour + hourMs),
-        catalogEvent('printmaking', hour + 60_000)],
+      data: [
+        { ...catalogEvent('available', hour), sourceCheckedAt: new Date() },
+        { ...catalogEvent('unavailable', hour + hourMs), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000),
+          url: 'http://example.test/unavailable', imageUrl: 'http://example.test/unavailable.png' },
+        catalogEvent('printmaking', hour + 60_000),
+      ],
     });
   } finally {
     await fixtureDb.$disconnect();
   }
 
   const planning = { message: 'Plan an art itinerary', budgetId: created.budget.id, budgetRemaining: 0 };
+  const { events: listings } = await request('', 'GET', '/api/events', 200);
+  const byId = new Map(listings.map(row => [row.id, row]));
+  assert.equal(byId.get('http-itinerary-available').sourceStatus.freshness, 'recent');
+  assert.equal(byId.get('http-itinerary-unavailable').sourceStatus.freshness, 'stale');
+  assert.equal(byId.get('http-itinerary-unavailable').url, '');
+  assert.equal(byId.get('http-itinerary-unavailable').imageUrl, null);
+  assert.equal(byId.get('http-itinerary-printmaking').sourceStatus.freshness, 'unknown');
+  const listingPage = await fetch(origin + '/events/http-itinerary-unavailable', { signal: AbortSignal.timeout(15000) });
+  assert.equal(listingPage.status, 200);
+  const listingHtml = await listingPage.text();
+  assert.match(listingHtml, /Confirm with source/);
+  assert.doesNotMatch(listingHtml, /href="http:\/\/example.test\/unavailable"/);
   const draftPath = '/api/ai/plan-weekend';
   await request(other, 'POST', draftPath, 404, planning);
   const draft = await request(owner, 'POST', draftPath, 200, planning);

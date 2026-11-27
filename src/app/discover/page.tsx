@@ -4,6 +4,7 @@ import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
 import { useAuth } from "@/contexts/AuthContext";
 import type { CatalogEvent } from "@/lib/types/catalog";
+import { eventSourceLabel, eventSourceMessage } from "@/lib/event-source";
 import { useState, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
@@ -51,7 +52,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
       <div className="relative h-36 overflow-hidden bg-[var(--color-bg-alt)] flex-shrink-0">
         {event.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={event.imageUrl} alt={event.title}
+          <img src={event.imageUrl} alt={event.title} referrerPolicy="no-referrer"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         ) : (
           <div className="w-full h-full flex items-center justify-center" style={{ background: color + "18" }}>
@@ -77,7 +78,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
             color: SOURCE_COLORS[event.sourceName] || "#5f6368",
             backdropFilter: "blur(8px)",
           }}>
-          {event.sourceName}
+          {eventSourceLabel(event.sourceName)}
         </span>
       </div>
 
@@ -96,6 +97,9 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
             <span className="truncate">{event.locationName}{event.city ? `, ${event.city}` : ""}</span>
           </div>
         )}
+        {event.sourceStatus && <p className="text-xs text-[var(--color-text-secondary)]">
+          {eventSourceMessage(event.sourceStatus)}
+        </p>}
 
         {/* Footer row */}
         <div className="flex items-center justify-between pt-2 border-t border-[var(--color-border-light)]">
@@ -104,12 +108,12 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
             {event.isFree ? "Free" : `$${event.cost}${event.costMax && event.costMax !== event.cost ? `–$${event.costMax}` : ""}`}
           </span>
           <div className="flex items-center gap-1">
-            <a href={event.url} target="_blank" rel="noopener noreferrer"
+            {event.url && <a href={event.url} target="_blank" rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
               title="View event page"
               className="p-1.5 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] hover:text-[var(--color-text-secondary)] transition-colors">
               <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+            </a>}
             <button onClick={e => { e.stopPropagation(); onAddToPlanner(); }}
               title="Add to My Week"
               className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white transition-colors text-xs font-medium">
