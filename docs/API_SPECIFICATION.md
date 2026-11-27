@@ -107,3 +107,7 @@ The workflow records and cancels requests. Fulfillment requires the account and 
 POST /api/events/ingest requires the operator bearer token and accepts an optional JSON object. Supported overrides are lat and lng within geographic bounds, city up to 120 characters, radiusMiles from 1 to 100, and daysAhead from 1 to 90. Radius and horizon are whole numbers. Omitting the body uses the configured defaults in code. Malformed or out-of-range input returns HTTP 400 before provider calls. GET is unsupported. Provider activation remains a separate release decision.
 
 Ingestion is disabled by default. Following provider approval, a deployment may set the server-only `ESCAPADE_EVENT_INGESTION_SOURCES` to `eventbrite`, `ticketmaster`, or both separated by a comma, and supply the corresponding server-only credentials. An empty, unknown, or incompletely credentialed selection returns HTTP 503 before any provider is called.
+
+## Availability sharing grants
+
+GET /api/v1/account/availability-grants lists the signed-in account's grants in pages of 25. Use the returned next cursor as the after parameter. GET with an id returns the consumer and latest 25 access timestamps for that grant. DELETE with an id revokes an owned grant. Requests require a verified session and a matching X-Escapade-Subject. Responses are private and uncached. A revoked grant remains visible with its access history. This API offers no grant creation or external consumer access.

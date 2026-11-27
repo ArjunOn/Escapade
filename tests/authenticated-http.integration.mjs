@@ -416,6 +416,33 @@ try {
   assert.equal(otherArchive.slots.length, 0);
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
+  const grantsPath = '/api/v1/account/availability-grants';
+  const accessTime = new Date();
+  const seededGrant = await fixtureDb.psAiaAvailabilityGrant.create({
+    data: { userId: exportOwner.id, consumerId: 'fixture-consumer', startsAt: accessTime,
+      endsAt: new Date(+accessTime + 3600_000), expiresAt: new Date(+accessTime + 3600_000),
+      accesses: { create: { accessedAt: accessTime } } },
+  });
+  const grantPath = grantsPath + '?id=' + seededGrant.id;
+  const grantOtherSubject = { 'X-Escapade-Subject': users[1].id };
+  try {
+    await request('', 'GET', grantsPath, 401);
+    await request(other, 'GET', grantsPath, 403, undefined, ownerSubject);
+    const grants = await request(owner, 'GET', grantsPath, 200, undefined, ownerSubject);
+    assert.deepEqual(grants.grants.map(grant => grant.id), [seededGrant.id]);
+    assert.equal(grants.grants[0].revokedAt, null);
+    assert.deepEqual(await request(other, 'GET', grantsPath, 200, undefined, grantOtherSubject), { grants: [], next: null });
+    await request(other, 'GET', grantPath, 404, undefined, grantOtherSubject);
+    await request(other, 'DELETE', grantPath, 404, undefined, grantOtherSubject);
+    assert.deepEqual(await request(owner, 'GET', grantPath, 200, undefined, ownerSubject),
+      { access: { consumerId: 'fixture-consumer', accessedAt: [accessTime.toISOString()] } });
+    await request(owner, 'DELETE', grantPath, 204, undefined, ownerSubject);
+    const revoked = await request(owner, 'GET', grantsPath, 200, undefined, ownerSubject);
+    assert.ok(revoked.grants[0].revokedAt);
+    assert.equal((await request(owner, 'GET', grantPath, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
+  } finally {
+    await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: seededGrant.id } });
+  }
   const exportMarker = 'synthetic-large-archive';
   const withLargeArchive = async check => {
     const data = Array.from({ length: 1001 }, (_, index) => ({

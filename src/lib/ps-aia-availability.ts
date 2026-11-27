@@ -117,3 +117,16 @@ export async function listPsAiaAvailabilityAccess(
   });
   return grant ? { consumerId: grant.consumerId, accessedAt: grant.accesses.map(access => access.accessedAt.toISOString()) } : null;
 }
+
+export async function listPsAiaAvailabilityGrants(
+  db: Pick<PrismaClient, "psAiaAvailabilityGrant">, ownerId: string, after: string | null,
+) {
+  const limit = 25;
+  const rows = await db.psAiaAvailabilityGrant.findMany({
+    where: { userId: ownerId, user: { authUserId: { not: null } }, ...(after && { id: { gt: after } }) },
+    orderBy: { id: "asc" }, take: limit + 1,
+    select: { id: true, consumerId: true, startsAt: true, endsAt: true, createdAt: true, expiresAt: true, revokedAt: true },
+  });
+  const grants = rows.slice(0, limit);
+  return { grants, next: rows.length > limit ? grants[limit - 1].id : null };
+}

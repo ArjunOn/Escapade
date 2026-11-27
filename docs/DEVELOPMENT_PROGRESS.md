@@ -679,3 +679,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - A provider row whose timestamps fail validation now clears any previous source verification for that same provider and event ID. The listing remains available for reference, while itinerary drafting and approval require a fresh valid check.
 - All 50 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and disposable PostgreSQL migration and restore passed. The database fixture verified that an event with the same external ID at a different provider was unaffected and that repeating the invalidation preserved the listing.
 - Chromium and live provider calls were not run for this slice.
+
+## M9 owner availability grant controls checkpoint
+
+- Added an authenticated, uncached account API to list availability grants, inspect recent access timestamps, and revoke a grant. The account can still inspect audit history after revocation.
+- All 50 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified listing and access history, mismatched subject and foreign grant denial, and owner revocation.
+- Browser controls, grant issuance through explicit user consent, and external client authentication and transport remain open. Chromium was not rerun.
