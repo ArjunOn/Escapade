@@ -633,3 +633,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Production CSP allows same-origin scripts and blocks inline event handlers and eval. Inline script blocks remain allowed for Next.js hydration on prerendered pages.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified the directive and Chromium checked that an inline event handler was blocked while the planner exercised normal hydration and interaction.
 - A nonce or hash strategy for inline script blocks and deployed-provider verification remain open.
+
+## M10 nonce-based document script policy checkpoint
+
+- Production HTML now uses a per-request CSP nonce for Next.js scripts and is rendered dynamically with private, no-store responses. The static offline document disallows scripts.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. HTTP checked changing nonces, matching inline script attributes and cache headers. Chromium blocked unapproved inline script and preserved hydration, offline navigation and planner workflows.
+- Deployed header preservation and the performance and cost impact of dynamic rendering remain unverified.

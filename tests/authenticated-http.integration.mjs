@@ -137,10 +137,22 @@ try {
   assert.equal(loginPage.headers.get('x-frame-options'), 'DENY');
   assert.equal(loginPage.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(loginPage.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
-  assert.equal(loginPage.headers.get('content-security-policy'),
-    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; connect-src 'self' " +
-      authUrl + " https://api.open-meteo.com; script-src 'self' 'unsafe-inline'; script-src-attr 'none'");
-  await loginPage.text();
+  const policy = loginPage.headers.get('content-security-policy');
+  const nonce = /script-src 'self' 'nonce-([A-Za-z0-9+/=]+)'/.exec(policy)?.[1];
+  assert.ok(nonce);
+  assert.equal(policy, "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; connect-src 'self' " +
+    authUrl + " https://api.open-meteo.com; script-src 'self' 'nonce-" + nonce + "'; script-src-attr 'none'");
+  assert.match(loginPage.headers.get('cache-control'), /no-store/);
+  const loginHtml = await loginPage.text();
+  const inlineScripts = [...loginHtml.matchAll(/<script\b([^>]*)>([^<]+)<\/script>/g)];
+  assert.ok(inlineScripts.length);
+  assert.ok(inlineScripts.every(([, attributes]) => attributes.includes('nonce="' + nonce + '"')));
+  const anotherLogin = await fetch(origin + '/login', { signal: AbortSignal.timeout(15000) });
+  assert.ok(!anotherLogin.headers.get('content-security-policy').includes(nonce));
+  await anotherLogin.text();
+  const offlinePage = await fetch(origin + '/offline.html', { signal: AbortSignal.timeout(15000) });
+  assert.match(offlinePage.headers.get('content-security-policy'), /script-src 'none'/);
+  await offlinePage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));
   const budget = { currency: 'USD', limitMinor: '10000',

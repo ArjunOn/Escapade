@@ -16,6 +16,8 @@ $env:ESCAPADE_BROWSER_PATH = 'C:/Program Files/Google/Chrome/Application/chrome.
 
 Use the installed Chromium and PostgreSQL paths for the current workstation. The final command covers migration replay, schema parity, backup and restore, the production build, two synthetic Auth sessions over HTTP, and headless Chromium. Check the final exit code and test output. The local Auth fixture validates app behavior under synthetic sessions. Deployed identity, key rotation, and session controls require evidence from an authorized environment.
 
+Production HTML is rendered per request to issue a fresh CSP nonce. Confirm that the release target preserves private, uncached document responses and account for dynamic rendering in the hosting capacity and budget review.
+
 ## Gates for a controlled rollout
 
 | Gate | Required evidence |

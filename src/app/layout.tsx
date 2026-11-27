@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import "./globals.css";
 import { OfflineRegistration } from "@/components/layout/OfflineRegistration";
 import { ShellWrapper } from "@/components/layout/ShellWrapper";
@@ -24,7 +25,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  if (process.env.NODE_ENV === "production") await connection();
   return (
     <html lang="en">
       <body suppressHydrationWarning className="antialiased">
