@@ -639,3 +639,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Production HTML now uses a per-request CSP nonce for Next.js scripts and is rendered dynamically with private, no-store responses. The static offline document disallows scripts.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. HTTP checked changing nonces, matching inline script attributes and cache headers. Chromium blocked unapproved inline script and preserved hydration, offline navigation and planner workflows.
 - Deployed header preservation and the performance and cost impact of dynamic rendering remain unverified.
+
+## M10 API origin verification checkpoint
+
+- Added an origin check before session handling on unsafe API requests. It uses the canonical application URL when configured. Safe API methods and metadata-free clients retain existing behavior and route authorization.
+- All 44 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified mismatched and opaque origins are denied and same-origin writes succeed. Chromium passed the existing authenticated mutations.
+- Proxy and canonical URL configuration still require verification in an authorized deployment.

@@ -59,6 +59,7 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true', ESCAPADE_REQUIRE_SYNC_DEVICE: 'true' };
 const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
 const origin = 'http://127.0.0.1:' + port;
+env.NEXT_PUBLIC_APP_URL = origin;
 const next = 'node_modules/next/dist/bin/next';
 
 async function signIn(user) {
@@ -155,9 +156,13 @@ try {
   await offlinePage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));
+  const foreignOrigin = { Origin: 'https://foreign.example.test', 'Sec-Fetch-Site': 'same-site' };
+  const sameOrigin = { Origin: origin, 'Sec-Fetch-Site': 'same-origin' };
   const budget = { currency: 'USD', limitMinor: '10000',
     startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString() };
-  const created = await request(owner, 'POST', '/api/v1/budgets', 201, budget);
+  assert.equal((await request(owner, 'POST', '/api/v1/budgets', 403, budget, foreignOrigin)).code, 'origin_denied');
+  assert.equal((await request(owner, 'POST', '/api/v1/budgets', 403, budget, { Origin: 'null' })).code, 'origin_denied');
+  const created = await request(owner, 'POST', '/api/v1/budgets', 201, budget, sameOrigin);
   const otherBudget = await request(other, 'POST', '/api/v1/budgets', 201, budget);
   const path = '/api/v1/budgets/' + created.budget.id;
 
