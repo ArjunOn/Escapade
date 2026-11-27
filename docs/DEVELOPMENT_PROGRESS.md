@@ -434,3 +434,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Expense history offers a private equal-split preview for 2–100 people. Integer minor-unit division allocates leftover units across the group while preserving the full amount. The preview is local and transient and leaves the saved ledger intact.
 - All 40 unit tests, production build and type checks, scoped lint, HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium checked that a 25 JPY expense split three ways produces one 9 JPY share and two 8 JPY shares with the ledger balance unchanged.
 - Saved allocations and shared participation remain open. Next independent work can establish the membership and permission model required before anyone shares an expense or itinerary with another account.
+
+## M5 planning-group membership checkpoint
+
+- Added an internal planning-group model with an owner and invited, active, or revoked membership. Active viewers can read, active editors can read and edit, and only the owner can manage membership. Invitation acceptance binds both the verified account and the invitation instance. Revocation and re-invitation invalidate older invitations.
+- All 40 unit tests, type checking, scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. The database fixture covered concurrent acceptance, role separation, revoked access, and row-level security flags on both tables. This checkpoint introduces no new browser surface.
+- Next independent work can add transaction-scoped authorization for a private shared itinerary projection. Public discovery, invitation delivery, and user-facing social activation remain gated on operational and protected-account review.

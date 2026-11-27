@@ -39,6 +39,42 @@ model User {
   availability UserAvailability[]
   savedEvents  SavedEvent[]
   goals        Goal[]
+  ownedGroups  PlanningGroup[]
+  groupMemberships PlanningGroupMember[]
+}
+
+enum PlanningGroupRole {
+  VIEWER
+  EDITOR
+}
+
+enum PlanningGroupMembershipState {
+  INVITED
+  ACTIVE
+  REVOKED
+}
+
+model PlanningGroup {
+  id      String @id @default(cuid())
+  ownerId String
+  name    String
+  owner   User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members PlanningGroupMember[]
+
+  @@index([ownerId])
+}
+
+model PlanningGroupMember {
+  groupId String
+  userId  String
+  invitationId String @db.Uuid
+  role    PlanningGroupRole
+  state   PlanningGroupMembershipState @default(INVITED)
+  group   PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId, state])
 }
 
 model ItineraryDraft {
