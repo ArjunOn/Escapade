@@ -764,3 +764,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium used the account menu and profile sign-out control, verified the protected route redirect and budget API denial, then submitted the actual login form against the local Auth fixture. It verified that onboarding remained complete and the owner's JPY spending balance returned. The account menu now has an accessible name and exposes its expanded state.
 - Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration, parity and restore passed. This verifies browser integration against the synthetic Auth service. Hosted Auth verification and broader accessibility acceptance remain open.
+
+## M1.11 mobile navigation accessibility checkpoint
+
+- Fixed the mobile hamburger so it opens the main navigation at widths below the desktop breakpoint. The control exposes expanded state, opening focuses the current page link, and Escape closes the sidebar and restores focus. Navigation landmarks have distinct labels and active links expose the current page. Removed the nonfunctional notification button from the tab order.
+- Chromium at a 390 CSS-pixel viewport verified that closed navigation is hidden, Enter opens it, the current page link receives focus, and Escape closes it and returns focus. Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Screen-reader and contrast verification remain open.

@@ -357,6 +357,25 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         : { type: 'rawKeyDown', ...params });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
     }
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, mobile: false, deviceScaleFactor: 1 });
+    const mobileToggle = 'document.querySelector(\'button[aria-controls="main-navigation-sidebar"]\')';
+    const mainNavigation = 'document.querySelector(\'#main-navigation-sidebar nav\')';
+    await until(() => evaluate(`${mobileToggle}.checkVisibility() && !${mainNavigation}.checkVisibility()`),
+      'closed mobile navigation is hidden');
+    await evaluate(`${mobileToggle}.focus()`);
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate(`${mobileToggle}.getAttribute('aria-expanded') === 'true' &&
+      ${mainNavigation}.checkVisibility()`), 'keyboard opens mobile navigation');
+    const currentNavigationLink = `${mainNavigation}.querySelector('[aria-current="page"]')`;
+    assert.equal(await evaluate(`${currentNavigationLink}.getAttribute('href')`), '/planner');
+    assert.equal(await evaluate(`document.activeElement === ${currentNavigationLink}`), true);
+    await press('Escape', 'Escape', 27);
+    await until(() => evaluate(`document.activeElement === ${mobileToggle} &&
+      ${mobileToggle}.getAttribute('aria-expanded') === 'false' && !${mainNavigation}.checkVisibility()`),
+      'Escape closes mobile navigation and restores focus');
+    await send('Emulation.clearDeviceMetricsOverride');
+    console.log('Verified Chromium mobile navigation visibility, current page and keyboard dismissal.');
+
     const week = 'document.querySelector("#planner-week").textContent';
     const currentWeek = await evaluate(week);
     await evaluate('document.querySelector(\'button[aria-label="Previous week"]\').focus()');

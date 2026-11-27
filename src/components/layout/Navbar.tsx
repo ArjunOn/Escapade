@@ -1,7 +1,7 @@
 "use client";
 
 import { summarizeUsdBudget } from "@/lib/usd-budget";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,7 +9,7 @@ import { useAppStore } from "@/store";
 import {
   LayoutDashboard, Compass, CalendarDays, Wallet,
   Sparkles, BarChart2, BookOpen, Settings,
-  Menu, X, MapPin, Bell, ChevronDown, DollarSign, Star, Target
+  Menu, X, MapPin, ChevronDown, DollarSign, Star, Target
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ProfileModal } from "@/components/features/profile/ProfileModal";
@@ -32,8 +32,19 @@ export function Navbar() {
   const { user } = useAuth();
   const { userProfile, weeklySavingsGoal, expenses, savedEventIds } = useAppStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigationToggle = useRef<HTMLButtonElement>(null);
+  const mainNavigation = useRef<HTMLElement>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  useEffect(() => {
+    if (sidebarOpen && navigationToggle.current?.checkVisibility()) {
+      const navigation = mainNavigation.current;
+      const link = navigation?.querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+        ?? navigation?.querySelector<HTMLAnchorElement>("a");
+      link?.focus();
+    }
+  }, [sidebarOpen]);
 
   const initials = userProfile?.name
     ? userProfile.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
@@ -49,6 +60,10 @@ export function Navbar() {
         {/* Hamburger (mobile) */}
         <button
           className="lg:hidden mr-2 p-2 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors"
+          ref={navigationToggle}
+          aria-label="Main navigation"
+          aria-expanded={sidebarOpen}
+          aria-controls="main-navigation-sidebar"
           onClick={() => setSidebarOpen(!sidebarOpen)}
         >
           {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -78,10 +93,6 @@ export function Navbar() {
         {/* Dark mode toggle */}
         <DarkModeToggle />
 
-        {/* Notifications */}
-        <button className="relative p-2 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors mr-1">
-          <Bell className="w-5 h-5 text-[var(--color-text-secondary)]" />
-        </button>
 
         {/* User avatar */}
         {user ? (
@@ -129,22 +140,25 @@ export function Navbar() {
 
       {/* ── Sidebar ─────────────────────────────────────── */}
       <aside
-        className={cn(
-          "app-sidebar",
-          // Mobile: fixed overlay; Desktop: sticky in grid
-          "fixed lg:relative top-[64px] lg:top-[64px] left-0 z-40 w-[240px] lg:w-auto",
-          "lg:translate-x-0 transition-transform duration-300",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        )}
+        id="main-navigation-sidebar"
+        className="app-sidebar"
+        data-open={sidebarOpen}
+        onKeyDown={event => {
+          if (event.key === "Escape" && sidebarOpen && navigationToggle.current?.checkVisibility()) {
+            setSidebarOpen(false);
+            navigationToggle.current.focus();
+          }
+        }}
       >
-        <nav className="py-2">
+        <nav ref={mainNavigation} aria-label="Main" className="py-2">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href ||
-              (item.href !== "/" && pathname.startsWith(item.href));
+              (item.href !== "/" && pathname.startsWith(item.href + "/"));
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => setSidebarOpen(false)}
                 className={cn("nav-item", isActive && "active")}
               >

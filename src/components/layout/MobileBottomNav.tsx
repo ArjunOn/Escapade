@@ -17,13 +17,13 @@ export function MobileBottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[var(--color-surface)] border-t border-[var(--color-border)] safe-area-pb">
+    <nav aria-label="Quick access" className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[var(--color-surface)] border-t border-[var(--color-border)] safe-area-pb">
       <div className="flex items-center justify-around px-2 py-1">
         {BOTTOM_NAV.map(item => {
           const isActive = pathname === item.href ||
-            (item.href !== "/" && pathname.startsWith(item.href));
+            (item.href !== "/" && pathname.startsWith(item.href + "/"));
           return (
-            <Link key={item.href} href={item.href}
+            <Link key={item.href} href={item.href} aria-current={isActive ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-colors min-w-[56px]",
                 isActive

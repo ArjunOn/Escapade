@@ -571,13 +571,23 @@ h4 { font-size: 1rem; }
 
 /* ─── Responsive ─────────────────────────────────────────────────────────────*/
 
-@media (max-width: 1024px) {
+@media (width < 64rem) {
   .app-shell {
     grid-template-columns: 1fr;
     grid-template-rows: 56px 1fr;
   }
   .app-topbar { height: 56px; padding: 0 16px; }
-  .app-sidebar { display: none; }
+  .app-sidebar {
+    display: none;
+    position: fixed;
+    top: 56px;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: min(240px, 100vw);
+    height: auto;
+  }
+  .app-sidebar[data-open="true"] { display: block; }
   .app-main {
     grid-column: 1;
     grid-row: 2;
