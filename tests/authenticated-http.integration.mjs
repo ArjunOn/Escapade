@@ -512,6 +512,21 @@ try {
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
       withLargeArchive,
+      withAvailabilityGrant: async check => {
+        const now = new Date();
+        const grant = await fixtureDb.psAiaAvailabilityGrant.create({
+          data: { userId: exportOwner.id, consumerId: 'browser-fixture-consumer', startsAt: now,
+            endsAt: new Date(+now + 3600_000), expiresAt: new Date(+now + 3600_000),
+            accesses: { create: { accessedAt: now } } },
+        });
+        try {
+          await check();
+          assert.ok((await fixtureDb.psAiaAvailabilityGrant.findUniqueOrThrow({ where: { id: grant.id } })).revokedAt);
+        } finally {
+          await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });
+          await fixtureDb.$disconnect();
+        }
+      },
       revokeDevice: async id => request(owner, 'DELETE', '/api/v1/planner/devices', 204, { id },
         { 'X-Escapade-Subject': users[0].id }),
       itineraryBudgetId: created.budget.id,

@@ -7,6 +7,7 @@ import { SyncedPreferences } from "@/components/features/planner/SyncedPreferenc
 import { SyncedAvailability } from "@/components/features/planner/SyncedAvailability";
 import { SyncedPlannerSlots } from "@/components/features/planner/SyncedPlannerSlots";
 import { AccountDeletionRequest } from "@/components/features/profile/AccountDeletionRequest";
+import { AvailabilityGrants } from "@/components/features/profile/AvailabilityGrants";
 import { PlannerBudgetPanel } from "@/components/features/planner/PlannerBudgetPanel";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
@@ -325,6 +326,7 @@ export default function PlannerPage() {
       {user && <PlannerBudgetPanel key={user.id} />}
       {user && <AccountDeletionRequest key={user.id} subject={user.id}
         verifiedEmail={user.email_confirmed_at ? user.email : undefined} />}
+      {user && <AvailabilityGrants key={"availability-grants-" + user.id} subject={user.id} />}
 
       {/* Add Activity Modal */}
       {showForm && (

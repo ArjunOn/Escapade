@@ -685,3 +685,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added an authenticated, uncached account API to list availability grants, inspect recent access timestamps, and revoke a grant. The account can still inspect audit history after revocation.
 - All 50 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified listing and access history, mismatched subject and foreign grant denial, and owner revocation.
 - Browser controls, grant issuance through explicit user consent, and external client authentication and transport remain open. Chromium was not rerun.
+
+## M9 availability sharing controls checkpoint
+
+- The signed-in planner now displays availability grants and recent access times and prompts the owner before revoking access. Revoked grants remain visible. The controls do not issue new grants.
+- All 50 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. The browser exercised grant history, backing out of revocation, persisted revocation and second-account isolation. The first browser run surfaced a preexisting navigation assertion race, which was corrected before the passing rerun.
+- Consent-based grant issuance and authenticated external access remain open.

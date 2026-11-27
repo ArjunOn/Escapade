@@ -641,7 +641,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`${goal}?.textContent.includes("1 / 1 check-ins")`), 'persisted synced goal progress');
     await openPlannerAs(1);
     await send('Page.navigate', { url: origin + '/goals' });
-    await until(() => evaluate('document.body.textContent.includes("No active goals yet")'), 'second account goals loaded');
+    await until(() => evaluate('location.pathname === "/goals" && document.body?.textContent.includes("No active goals yet")'), 'second account goals loaded');
     assert.equal(await evaluate(`Boolean(${goal})`), false);
     await send('Page.navigate', { url: origin + '/budget' });
     await until(() => evaluate(`${budgetMetric('Limit')} === "$100.00"`), 'second account budget loaded');
@@ -674,6 +674,24 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Withdraw deletion request');
     await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'request withdrawn');
     console.log('Verified Chromium deletion request confirmation, account isolation and withdrawal.');
+    await fixture.withAvailabilityGrant(async () => {
+      const sharing = 'document.querySelector(\'section[aria-label="Availability sharing"]\')';
+      await clickButton('View sharing grants');
+      await until(() => evaluate(`${sharing}.textContent.includes("browser-fixture-consumer")`), 'owner grant displayed');
+      await clickButton('View access history');
+      await until(() => evaluate(`${sharing}.querySelectorAll('[aria-label="Recent access times"] li').length === 1`), 'access history displayed');
+      await clickButton('Revoke availability access');
+      await clickButton('Keep access');
+      await clickButton('Revoke availability access');
+      await clickButton('Confirm revoke access');
+      await until(() => evaluate(`${sharing}.textContent.includes("Access revoked")`), 'revocation displayed');
+      await openPlannerAs(1);
+      await clickButton('View sharing grants');
+      await until(() => evaluate(`${sharing}.textContent.includes("No availability sharing grants")`), 'foreign grants hidden');
+      await openPlannerAs(0);
+      await clickButton('View sharing grants');
+      await until(() => evaluate(`${sharing}.textContent.includes("Access revoked")`), 'revocation persisted');
+    });
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     const seedPending = rows => evaluate(`new Promise((resolve, reject) => {
