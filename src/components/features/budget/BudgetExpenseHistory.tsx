@@ -2,10 +2,11 @@
 
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ExpenseSplitPreview } from "./ExpenseSplitPreview";
 
-type Expense = { id: string; commitmentId: string | null; description: string | null; category: string | null; amountMinor: string; occurredAt: string };
+type Expense = { id: string; commitmentId: string | null; description: string | null; category: string | null;
+  categoryRevision: number; amountMinor: string; occurredAt: string };
 type Page = { expenses: Expense[]; nextCursor: string | null };
 
 async function loadExpenses(periodId: string, subject: string, cursor: string | null, signal?: AbortSignal): Promise<Page> {
@@ -17,10 +18,15 @@ async function loadExpenses(periodId: string, subject: string, cursor: string | 
   return response.json();
 }
 
-export function BudgetExpenseHistory({ periodId, subject, currency }: { periodId: string; subject: string; currency: string }) {
+export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryChange }: {
+  periodId: string; subject: string; currency: string; onCategoryChange: () => void;
+}) {
   const [page, setPage] = useState<Page | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [stale, setStale] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     loadExpenses(periodId, subject, null, controller.signal)
@@ -41,9 +47,34 @@ export function BudgetExpenseHistory({ periodId, subject, currency }: { periodId
     } finally { setLoadingMore(false); }
   }
 
+  async function saveCategory(event: FormEvent<HTMLFormElement>, expense: Expense) {
+    event.preventDefault();
+    if (savingCategory || stale) return;
+    const category = String(new FormData(event.currentTarget).get("category") ?? "");
+    setSavingCategory(true);
+    setError("");
+    try {
+      const url = "/api/v1/budgets/" + encodeURIComponent(periodId) + "/expenses/" + encodeURIComponent(expense.id) + "/category";
+      const response = await fetch(url, { method: "PATCH",
+        headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject },
+        body: JSON.stringify({ category, expectedRevision: expense.categoryRevision }),
+      });
+      if (response.status === 409) {
+        setStale(true);
+        setError("This category changed elsewhere. Reload expense history before editing.");
+      } else if (!response.ok) throw new Error("Category update unavailable");
+      else onCategoryChange();
+    } catch {
+      setError("Could not save the category. Try again.");
+    } finally {
+      setSavingCategory(false);
+    }
+  }
+
   return <section aria-label="Expense history" className="space-y-2 border-t pt-3 text-sm">
     <h3 className="font-semibold">Expense history</h3>
     {error && <p role="alert">{error}</p>}
+    {stale && <button type="button" className="btn-secondary" onClick={onCategoryChange}>Reload expense history</button>}
     {!page && !error && <p role="status">Loading expenses…</p>}
     {page?.expenses.length === 0 && <p>No expenses recorded for this budget.</p>}
     {page && <ul className="divide-y divide-[var(--color-border)]">
@@ -54,6 +85,13 @@ export function BudgetExpenseHistory({ periodId, subject, currency }: { periodId
           {" · "}<LedgerAmount amountMinor={expense.amountMinor} currency={currency} /></span>
         <ExpenseSplitPreview title={expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}
           amountMinor={expense.amountMinor} currency={currency} />
+        {editingId === expense.id ? <form aria-label="Edit expense category" onSubmit={event => void saveCategory(event, expense)}>
+          <label>Category <input name="category" defaultValue={expense.category ?? ""} maxLength={60}
+            className="rounded border px-2 py-1" disabled={savingCategory || stale} /></label>
+          <button type="submit" className="btn-secondary" disabled={savingCategory || stale}>Save category</button>
+          <button type="button" className="btn-secondary" disabled={savingCategory} onClick={() => setEditingId(null)}>Cancel category edit</button>
+        </form> : <button type="button" className="btn-secondary" disabled={editingId !== null || stale}
+          onClick={() => { setError(""); setEditingId(expense.id); }}>Edit category</button>}
       </li>)}
     </ul>}
     {page?.nextCursor && <button type="button" className="btn-secondary" disabled={loadingMore}

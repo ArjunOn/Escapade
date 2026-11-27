@@ -622,6 +622,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
     await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Transport¥25")`),
       'JPY amount displayed under the saved expense category');
+    await evaluate(`[...${history}.querySelectorAll("li")].find(row => row.textContent.includes("Synthetic direct expense"))
+      .querySelector('button').click()`);
+    await until(() => evaluate(`Boolean(${history}.querySelector('form[aria-label="Edit expense category"]'))`), 'expense category editor opened');
+    await evaluate(`${history}.querySelector('form[aria-label="Edit expense category"] input').value = "Transit"`);
+    await clickButton('Save category');
+    await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Transit¥25")`),
+      'revised expense category reflected in totals');
     await evaluate(`[...document.querySelectorAll('summary')].find(node =>
       node.textContent === "Export selected budget").click()`);
     await clickButton('Download budget ledger');

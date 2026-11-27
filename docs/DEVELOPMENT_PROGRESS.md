@@ -743,3 +743,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Direct expenses accept an optional custom category. The normalized label is included in retries, history and exports. The budget shows up to 25 category totals from the same snapshot as its balances. Existing expenses and settled commitments appear as Uncategorized.
 - All 52 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified trimmed labels, invalid and altered replay rejection, and exact aggregate totals above the safe integer limit. Chromium recorded a categorized JPY expense and verified its amount in the category breakdown.
 - Editing categories on existing expenses and assigning categories to commitment settlements remain open.
+
+## M4 expense category editing checkpoint
+
+- Owners can revise or clear categories for existing expenses through the history panel. Category revisions detect stale concurrent writes. The migration preserves each direct expense's original category for creation replay, and category changes preserve amounts and commitment links.
+- All 52 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified foreign-account denial, exact replay, stale-conflict rejection and pre-edit creation replay. Chromium verified a JPY category edit updates the breakdown without changing spending.
+- Categories can be assigned to settled expenses through history. Setting one during the settlement flow remains open.

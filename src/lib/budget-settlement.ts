@@ -18,7 +18,7 @@ export async function listBudgetExpenses(
       { occurredAt: { lt: anchor.occurredAt } }, { occurredAt: anchor.occurredAt, id: { lt: anchor.id } },
     ] }) },
     orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: limit + 1,
-    select: { id: true, commitmentId: true, description: true, category: true, amountMinor: true, occurredAt: true },
+    select: { id: true, commitmentId: true, description: true, category: true, categoryRevision: true, amountMinor: true, occurredAt: true },
   });
   const expenses = rows.slice(0, limit).map(row => ({ ...row, amountMinor: row.amountMinor.toString() }));
   return { outcome: "listed", expenses, nextCursor: rows.length > limit ? expenses[limit - 1].id : null } as const;
@@ -51,11 +51,38 @@ export function parseDirectExpense(value: unknown) {
       !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(operationId) ||
       (description !== undefined && (typeof description !== "string" || description.length > 160 ||
         /[\u0000-\u001f\u007f]/.test(description))) ||
-      (category !== undefined && (typeof category !== "string" || category.length > 60 ||
-        /[\u0000-\u001f\u007f]/.test(category)))) return null;
+      (category !== undefined && !validExpenseCategory(category))) return null;
   const parsed = parseExpenseAmountAndDate(body);
   return parsed ? { operationId: operationId.toLowerCase(), description: (description as string | undefined)?.trim() || null,
     category: (category as string | undefined)?.trim() || null, ...parsed } : null;
+}
+
+function validExpenseCategory(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 60 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+export function parseExpenseCategoryEdit(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { category, expectedRevision } = value as Record<string, unknown>;
+  if (!validExpenseCategory(category) || typeof expectedRevision !== "number" ||
+      !Number.isInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 2_147_483_647) return null;
+  return { category: category.trim() || null, expectedRevision };
+}
+
+export async function editExpenseCategory(
+  db: Pick<PrismaClient, "budgetExpense">, userId: string, periodId: string, id: string,
+  input: NonNullable<ReturnType<typeof parseExpenseCategoryEdit>>,
+) {
+  const scope = { id, periodId, period: { userId } };
+  const { category, expectedRevision } = input;
+  const updated = await db.budgetExpense.updateMany({
+    where: { ...scope, categoryRevision: expectedRevision },
+    data: { category, categoryRevision: { increment: 1 } },
+  });
+  if (updated.count) return "saved";
+  const current = await db.budgetExpense.findFirst({ where: scope, select: { category: true, categoryRevision: true } });
+  if (!current) return "missing";
+  return current.category === category && current.categoryRevision === expectedRevision + 1 ? "saved" : "stale";
 }
 
 export async function recordDirectExpense(
@@ -68,14 +95,17 @@ export async function recordDirectExpense(
     if (input.occurredAt < budget.startsAt || input.occurredAt >= budget.endsAt) {
       return { outcome: "outside_period" } as const;
     }
-    const inserted = await tx.budgetExpense.createMany({ data: { ...input, periodId }, skipDuplicates: true });
+    const inserted = await tx.budgetExpense.createMany({
+      data: { ...input, recordedCategory: input.category, periodId }, skipDuplicates: true,
+    });
     const expense = await tx.budgetExpense.findUniqueOrThrow({
       where: { periodId_operationId: { periodId, operationId: input.operationId } },
     });
-    if (expense.amountMinor !== input.amountMinor || expense.description !== input.description || expense.category !== input.category ||
+    const { recordedCategory, ...record } = expense;
+    if (expense.amountMinor !== input.amountMinor || expense.description !== input.description || recordedCategory !== input.category ||
         +expense.occurredAt !== +input.occurredAt) return { outcome: "conflict" } as const;
     return { outcome: "recorded", created: inserted.count === 1,
-      expense: { ...expense, amountMinor: expense.amountMinor.toString() } } as const;
+      expense: { ...record, amountMinor: expense.amountMinor.toString() } } as const;
   }, { isolationLevel: "ReadCommitted" });
 }
 
@@ -97,6 +127,7 @@ export async function settleBudgetCommitment(
     const inserted = await tx.budgetExpense.createMany({ data: { ...input, periodId }, skipDuplicates: true });
     const expense = await tx.budgetExpense.findUniqueOrThrow({
       where: { periodId_commitmentId: { periodId, commitmentId: input.commitmentId } },
+      omit: { recordedCategory: true },
     });
     if (expense.amountMinor !== input.amountMinor || expense.occurredAt.getTime() !== input.occurredAt.getTime()) {
       return { outcome: "conflict" } as const;

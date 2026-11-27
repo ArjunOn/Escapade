@@ -619,6 +619,16 @@ try {
   assert.equal(expenses[0].data.expense.id, expenses[1].data.expense.id);
   assert.equal(expenses[0].data.expense.commitmentId, null);
   assert.equal(expenses[0].data.expense.category, 'Transport');
+  const categoryPath = path + '/expenses/' + expenses[0].data.expense.id + '/category';
+  const categoryEdit = { category: 'Dining', expectedRevision: 0 };
+  await request(other, 'PATCH', categoryPath, 404, categoryEdit, { 'X-Escapade-Subject': users[1].id });
+  await request(owner, 'PATCH', categoryPath, 204, categoryEdit, ownerSubject);
+  await request(owner, 'PATCH', categoryPath, 204, categoryEdit, ownerSubject);
+  await request(owner, 'PATCH', categoryPath, 409, { ...categoryEdit, category: 'Other' }, ownerSubject);
+  const replayed = await request(owner, 'POST', path + '/expenses', 200, direct);
+  assert.equal(replayed.expense.category, 'Dining');
+  assert.equal(replayed.expense.amountMinor, '125');
+  await request(owner, 'PATCH', categoryPath, 204, { category: 'Transport', expectedRevision: 1 }, ownerSubject);
   await request(owner, 'POST', path + '/expenses', 409, { ...direct, category: 'Dining' });
   await request(owner, 'POST', path + '/expenses', 400, { ...direct, category: 'a'.repeat(61) });
   await request(owner, 'POST', path + '/expenses', 409, { ...direct, amountMinor: '126' });
