@@ -61,7 +61,7 @@ export function PlannerBudgetPanel() {
     }
 
     const pending = settling ? { ...current, settlementAt: occurredAt } : current;
-    const account = useAppStore.getState().currentUserEmail;
+    const account = useAppStore.getState().currentSubject;
     if (!account) {
       setNotice("Wait for your planner to finish loading, then try again.");
       return;
@@ -78,7 +78,7 @@ export function PlannerBudgetPanel() {
           ? { commitmentId: current.commitmentId, amountMinor, occurredAt }
           : { operationId: activity.id, amountMinor }),
       });
-      if (useAppStore.getState().currentUserEmail !== account) return;
+      if (useAppStore.getState().currentSubject !== account) return;
       if (!response.ok) {
         setNotice(response.status === 409 ? "This amount conflicts with the saved ledger entry."
           : "Could not save to the ledger. Try again with the same details.");
@@ -89,7 +89,7 @@ export function PlannerBudgetPanel() {
         setNotice("Expense recorded in the synced budget.");
       } else {
         const { commitment }: { commitment: { id: string } } = await response.json();
-        if (useAppStore.getState().currentUserEmail !== account) return;
+        if (useAppStore.getState().currentSubject !== account) return;
         linkActivityBudget(activity.id, { ...pending, commitmentId: commitment.id });
         setNotice("Commitment recorded in the synced budget.");
       }

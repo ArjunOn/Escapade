@@ -107,8 +107,9 @@ export interface UserData {
 
 export interface AppState {
   // Global Session State
-  currentUserEmail: string | null;
+  currentSubject: string | null;
   accounts: Record<string, UserData>;
+  legacyAccounts: Record<string, UserData>;
 
   // Computed/Active State
   activities: Activity[];
@@ -122,7 +123,7 @@ export interface AppState {
 
   // Actions
   logout: () => void;
-  setAuthUser: (email: string, username?: string | null) => void;
+  setAuthUser: (subject: string, email: string, username?: string | null) => void;
 
   addActivity: (activity: Activity, expenseDescription?: string) => string | null;
   linkActivityBudget: (id: string, link: ActivityBudgetLink) => void;

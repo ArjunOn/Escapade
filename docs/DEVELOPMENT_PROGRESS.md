@@ -344,3 +344,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Goals now remounts account-owned state when the authenticated subject changes and labels each goal and its delete action. The fixture checks sequential account navigation, with a dedicated same-page Auth transition assertion still open.
 - All 31 unit tests, scoped lint with four existing warnings, the production build and type checks, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed.
 - Next independent slice: reconcile the foundation risk register with current evidence and address locally executable gaps, including account-scoped legacy browser persistence. Hosted CI, deployed Auth, and broader accessibility acceptance remain open.
+
+## Auth subject browser storage checkpoint
+
+- New browser data is keyed by the Auth subject. Signing in with the same subject after an email change preserves data. A different subject cannot select that record by presenting the same email. The active subject and active state are kept out of the persisted payload.
+- Version 0 and 1 email-keyed accounts migrate to a separate local archive and legacy profile passwords are removed. These records are unavailable in the regular signed-in UI pending a trusted recovery flow. Email alone does not prove ownership of an older browser record.
+- All 31 unit tests passed, including both legacy versions, same-email account separation, subject reuse after email changes, and rehydration. Type checking, scoped lint with five existing warnings, production build, local two-account HTTP and Chromium, and isolated database migration and restore passed. The risk register now reflects the local evidence.
+- Remaining foundation gates include legacy recovery, deployed Auth, hosted CI, and dependency review. Next independent work can advance purpose-specific AI memory controls without activating external providers.

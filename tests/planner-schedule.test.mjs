@@ -24,7 +24,7 @@ test('rejected catalog activity leaves the planner and expense list untouched', 
   try {
     const { useAppStore } = await import('../src/lib/store.ts');
     const store = useAppStore.getState();
-    store.setAuthUser('planner@example.test');
+    store.setAuthUser('subject-planner', 'planner@example.test');
     const event = { title: 'Example', category: 'Events', date: '2026-12-01', time: '10:00', location: 'Local' };
     store.initializeEvent({ ...event, id: 'first', cost: 0 });
     store.initializeEvent({ ...event, id: 'second', cost: 20 });
@@ -39,7 +39,7 @@ test('rejected catalog activity leaves the planner and expense list untouched', 
 test('booking records a linked expense in one store update and removing the slot preserves the expense', async () => {
   const { useAppStore } = await import('../src/lib/store.ts');
   const store = useAppStore.getState();
-  store.setAuthUser('settlement@example.test');
+  store.setAuthUser('subject-settlement', 'settlement@example.test');
   const activity = { id: 'booking', title: 'Show', category: 'Events', cost: 12.34,
     date: '2026-12-03', startTime: '12:00', completed: false };
   let updates = 0;
@@ -50,7 +50,7 @@ test('booking records a linked expense in one store update and removing the slot
     assert.equal(updates, 1);
     assert.equal(expenses[0].amount, 12.34);
     assert.equal(activities[0].expenseId, expenses[0].id);
-    assert.deepEqual(accounts['settlement@example.test'].expenses, expenses);
+    assert.deepEqual(accounts['subject-settlement'].expenses, expenses);
     store.removeActivity(activity.id);
     assert.equal(useAppStore.getState().activities.length, 0);
     assert.deepEqual(useAppStore.getState().expenses, expenses);
@@ -62,16 +62,16 @@ test('booking records a linked expense in one store update and removing the slot
 test('planner ledger links survive account switches without appearing in another account', async () => {
   const { useAppStore } = await import('../src/lib/store.ts');
   const store = useAppStore.getState();
-  store.setAuthUser('link-a@example.test');
+  store.setAuthUser('subject-link-a', 'link-a@example.test');
   const activity = { id: 'link-item', title: 'Show', category: 'Events', cost: 5,
     date: '2026-12-03', startTime: '12:00', completed: false };
   assert.equal(store.addActivity(activity), null);
   const link = { periodId: 'period', amountMinor: '500', commitmentId: 'commitment',
     settlementAt: '2026-12-03T00:00:00.000Z' };
   store.linkActivityBudget(activity.id, link);
-  store.setAuthUser('link-b@example.test');
+  store.setAuthUser('subject-link-b', 'link-b@example.test');
   assert.deepEqual(useAppStore.getState().activities, []);
   store.linkActivityBudget(activity.id, { ...link, settled: true });
-  store.setAuthUser('link-a@example.test');
+  store.setAuthUser('subject-link-a', 'link-a@example.test');
   assert.deepEqual(useAppStore.getState().activities[0].budgetLink, link);
 });

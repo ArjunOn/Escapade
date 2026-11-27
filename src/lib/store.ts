@@ -10,8 +10,9 @@ export const useAppStore = create<AppState>()(
     persist(
         (set, get) => ({
             // Global Session State
-            currentUserEmail: null,
+            currentSubject: null,
             accounts: {},
+            legacyAccounts: {},
 
             // Computed/Active State
             activities: [],
@@ -27,7 +28,7 @@ export const useAppStore = create<AppState>()(
             // Session actions
             logout: () => {
                 set({
-                    currentUserEmail: null,
+                    currentSubject: null,
                     activities: [],
                     expenses: [],
                     journalEntries: [],
@@ -40,11 +41,11 @@ export const useAppStore = create<AppState>()(
                 });
             },
 
-            setAuthUser: (email: string, username?: string | null) => {
-                if (!email) return;
+            setAuthUser: (subject: string, email: string, username?: string | null) => {
+                if (!subject || !email) return;
 
                 const accounts = get().accounts;
-                const existing = accounts[email];
+                const existing = Object.hasOwn(accounts, subject) ? accounts[subject] : undefined;
 
                 if (!existing) {
                     const safeName = username?.trim() || email.split('@')[0] || 'Explorer';
@@ -71,20 +72,22 @@ export const useAppStore = create<AppState>()(
                     };
 
                     set((state) => ({
-                        accounts: { ...state.accounts, [email]: newUserContent },
-                        currentUserEmail: email,
+                        accounts: { ...state.accounts, [subject]: newUserContent },
+                        currentSubject: subject,
                         ...newUserContent
                     }));
                     return;
                 }
 
+                const userProfile = { ...existing.userProfile, email };
                 set({
-                    currentUserEmail: email,
+                    accounts: { ...accounts, [subject]: { ...existing, userProfile } },
+                    currentSubject: subject,
                     activities: existing.activities || [],
                     expenses: existing.expenses || [],
                     journalEntries: existing.journalEntries || [],
                     weeklySavingsGoal: existing.weeklySavingsGoal || 0,
-                    userProfile: existing.userProfile,
+                    userProfile,
                     history: existing.history || [],
                     initializedEventIds: existing.initializedEventIds || [],
                     availabilityWindows: existing.availabilityWindows || [],
@@ -94,8 +97,8 @@ export const useAppStore = create<AppState>()(
 
             // Data Actions (These update both active state AND the account record)
             addActivity: (activity: Activity, expenseDescription?: string) => {
-                const { currentUserEmail: email, activities } = get();
-                if (!email) return "Sign in to add an activity.";
+                const { currentSubject: subject, activities } = get();
+                if (!subject) return "Sign in to add an activity.";
                 const problem = validateActivitySlot(activity, activities);
                 if (problem) return problem;
                 if (!Number.isFinite(activity.cost) || activity.cost < 0) return "Enter a valid activity cost.";
@@ -113,7 +116,7 @@ export const useAppStore = create<AppState>()(
                         expenses: nextExpenses,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], activities: nextActivities, expenses: nextExpenses }
+                            [subject]: { ...state.accounts[subject], activities: nextActivities, expenses: nextExpenses }
                         }
                     };
                 });
@@ -121,22 +124,22 @@ export const useAppStore = create<AppState>()(
             },
 
             linkActivityBudget: (id, budgetLink) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
                 set((state) => {
                     if (!state.activities.some(activity => activity.id === id)) return state;
                     const activities = state.activities.map(activity =>
                         activity.id === id ? { ...activity, budgetLink } : activity);
                     return {
                         activities,
-                        accounts: { ...state.accounts, [email]: { ...state.accounts[email], activities } },
+                        accounts: { ...state.accounts, [subject]: { ...state.accounts[subject], activities } },
                     };
                 });
             },
 
             removeActivity: (id: string) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const activityToRemove = state.activities.find(a => a.id === id);
@@ -154,8 +157,8 @@ export const useAppStore = create<AppState>()(
                         initializedEventIds: nextIds,
                         accounts: {
                             ...state.accounts,
-                            [email]: {
-                                ...state.accounts[email],
+                            [subject]: {
+                                ...state.accounts[subject],
                                 activities: nextActivities,
                                 initializedEventIds: nextIds
                             }
@@ -165,8 +168,8 @@ export const useAppStore = create<AppState>()(
             },
 
             toggleActivity: (id: string) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const nextActivities = state.activities.map((a) => {
@@ -182,28 +185,28 @@ export const useAppStore = create<AppState>()(
                         activities: nextActivities,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], activities: nextActivities }
+                            [subject]: { ...state.accounts[subject], activities: nextActivities }
                         }
                     };
                 });
             },
 
             setWeeklySavingsGoal: (goal: number) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => ({
                     weeklySavingsGoal: goal,
                     accounts: {
                         ...state.accounts,
-                        [email]: { ...state.accounts[email], weeklySavingsGoal: goal }
+                        [subject]: { ...state.accounts[subject], weeklySavingsGoal: goal }
                     }
                 }));
             },
 
             updateUserProfile: (profile: Partial<UserProfile>) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const nextProfile = { ...state.userProfile!, ...profile };
@@ -211,15 +214,15 @@ export const useAppStore = create<AppState>()(
                         userProfile: nextProfile,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], userProfile: nextProfile }
+                            [subject]: { ...state.accounts[subject], userProfile: nextProfile }
                         }
                     };
                 });
             },
 
             addExpense: (expense: Omit<Expense, 'id'>) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const nextExpenses = [...state.expenses, { ...expense, id: crypto.randomUUID() }];
@@ -227,15 +230,15 @@ export const useAppStore = create<AppState>()(
                         expenses: nextExpenses,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], expenses: nextExpenses }
+                            [subject]: { ...state.accounts[subject], expenses: nextExpenses }
                         }
                     };
                 });
             },
 
             removeExpense: (id: string) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const nextExpenses = state.expenses.filter((e) => e.id !== id);
@@ -243,15 +246,15 @@ export const useAppStore = create<AppState>()(
                         expenses: nextExpenses,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], expenses: nextExpenses }
+                            [subject]: { ...state.accounts[subject], expenses: nextExpenses }
                         }
                     };
                 });
             },
 
             editExpense: (id: string, updates: Partial<Expense>) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const nextExpenses = state.expenses.map((e) =>
@@ -261,15 +264,15 @@ export const useAppStore = create<AppState>()(
                         expenses: nextExpenses,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], expenses: nextExpenses }
+                            [subject]: { ...state.accounts[subject], expenses: nextExpenses }
                         }
                     };
                 });
             },
 
             addJournalEntry: (entry: JournalEntry) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const nextEntries = [entry, ...state.journalEntries];
@@ -277,7 +280,7 @@ export const useAppStore = create<AppState>()(
                         journalEntries: nextEntries,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], journalEntries: nextEntries }
+                            [subject]: { ...state.accounts[subject], journalEntries: nextEntries }
                         }
                     };
                 });
@@ -285,7 +288,7 @@ export const useAppStore = create<AppState>()(
 
             resetStore: () =>
                 set(() => ({
-                    currentUserEmail: null,
+                    currentSubject: null,
                     accounts: {},
                     activities: [],
                     expenses: [],
@@ -299,8 +302,8 @@ export const useAppStore = create<AppState>()(
                 })),
 
             initializeEvent: (event) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 const activity: Activity = {
                     id: crypto.randomUUID(),
@@ -323,15 +326,15 @@ export const useAppStore = create<AppState>()(
                         initializedEventIds: nextIds,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], initializedEventIds: nextIds }
+                            [subject]: { ...state.accounts[subject], initializedEventIds: nextIds }
                         }
                     };
                 });
             },
 
             completeMission: () => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 const state = get();
                 const totalSpent = sumUsd(state.expenses.map(e => e.amount));
@@ -354,8 +357,8 @@ export const useAppStore = create<AppState>()(
                     initializedEventIds: [],
                     accounts: {
                         ...state.accounts,
-                        [email]: {
-                            ...state.accounts[email],
+                        [subject]: {
+                            ...state.accounts[subject],
                             history: nextHistory,
                             activities: [],
                             expenses: [],
@@ -367,8 +370,8 @@ export const useAppStore = create<AppState>()(
             },
 
             syncStore: () => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
 
                 set((state) => {
                     const activeOriginalIds = state.activities.map(a => a.originalEventId).filter(Boolean) as string[];
@@ -387,8 +390,8 @@ export const useAppStore = create<AppState>()(
                         expenses: nextExpenses,
                         accounts: {
                             ...state.accounts,
-                            [email]: {
-                                ...state.accounts[email],
+                            [subject]: {
+                                ...state.accounts[subject],
                                 initializedEventIds: nextIds,
                                 expenses: nextExpenses
                             }
@@ -398,50 +401,50 @@ export const useAppStore = create<AppState>()(
             },
 
             setAvailabilityWindows: (windows: AvailabilityWindow[]) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
                 set((state) => ({
                     availabilityWindows: windows,
                     accounts: {
                         ...state.accounts,
-                        [email]: { ...state.accounts[email], availabilityWindows: windows }
+                        [subject]: { ...state.accounts[subject], availabilityWindows: windows }
                     }
                 }));
             },
 
             addAvailabilityWindow: (window: AvailabilityWindow) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
                 set((state) => {
                     const next = [...state.availabilityWindows, window];
                     return {
                         availabilityWindows: next,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], availabilityWindows: next }
+                            [subject]: { ...state.accounts[subject], availabilityWindows: next }
                         }
                     };
                 });
             },
 
             removeAvailabilityWindow: (id: string) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
                 set((state) => {
                     const next = state.availabilityWindows.filter(w => w.id !== id);
                     return {
                         availabilityWindows: next,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], availabilityWindows: next }
+                            [subject]: { ...state.accounts[subject], availabilityWindows: next }
                         }
                     };
                 });
             },
 
             toggleSavedEvent: (eventId: string) => {
-                const email = get().currentUserEmail;
-                if (!email) return;
+                const subject = get().currentSubject;
+                if (!subject) return;
                 set((state) => {
                     const current = state.savedEventIds || [];
                     const next = current.includes(eventId)
@@ -451,7 +454,7 @@ export const useAppStore = create<AppState>()(
                         savedEventIds: next,
                         accounts: {
                             ...state.accounts,
-                            [email]: { ...state.accounts[email], savedEventIds: next }
+                            [subject]: { ...state.accounts[subject], savedEventIds: next }
                         }
                     };
                 });
@@ -460,8 +463,8 @@ export const useAppStore = create<AppState>()(
         {
             name: 'escapade-v2-auth-storage',
             storage: createJSONStorage(() => localStorage),
-            version: 1,
-            partialize: (state) => ({ accounts: state.accounts }),
+            version: 2,
+            partialize: (state) => ({ accounts: state.accounts, legacyAccounts: state.legacyAccounts }),
             migrate: (persisted) => {
                 const legacy = persisted as Partial<Pick<AppState, 'accounts'>> | undefined;
                 const accounts = Object.fromEntries(
@@ -471,11 +474,12 @@ export const useAppStore = create<AppState>()(
                         return [email, { ...data, userProfile }];
                     })
                 );
-                return { accounts };
+                return { accounts: {}, legacyAccounts: accounts };
             },
             merge: (persisted, current) => ({
                 ...current,
                 accounts: (persisted as Partial<Pick<AppState, 'accounts'>> | undefined)?.accounts ?? {},
+                legacyAccounts: (persisted as Partial<Pick<AppState, 'legacyAccounts'>> | undefined)?.legacyAccounts ?? {},
             }),
         }
     )

@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.email, getDisplayName(user))
+        setAuthUser(user.id, user.email, getDisplayName(user))
       } else {
         clearStore()
       }
@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_UP' && !user) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.email, getDisplayName(user))
+        setAuthUser(user.id, user.email, getDisplayName(user))
       } else {
         clearStore()
       }
@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (result.hasSession) {
         // Session exists — user is fully authenticated, set them as current user
         setState(s => ({ ...s, user: result.user, error: null }))
-        if (result.user?.email) setAuthUser(result.user.email, username)
+        if (result.user?.email) setAuthUser(result.user.id, result.user.email, username)
       }
       // No session (email confirmation required) — leave state unchanged; show verify-email UI
       return { hasSession: result.hasSession }
@@ -90,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState(s => ({ ...s, error: null }))
     try {
       const user = await authService.signIn({ email, password })
+      if (user.email) setAuthUser(user.id, user.email, getDisplayName(user))
       setState(s => ({ ...s, user, error: null }))
     } catch (error) {
       setState(s => ({ ...s, error: error instanceof Error ? error.message : "Authentication failed" }))

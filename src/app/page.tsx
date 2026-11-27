@@ -185,7 +185,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 // ─── Main Dashboard ────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const { user, loading: authLoading } = useAuth();
-  const { userProfile, expenses, weeklySavingsGoal, activities, syncStore, currentUserEmail, availabilityWindows } = useAppStore();
+  const { userProfile, expenses, weeklySavingsGoal, activities, syncStore, currentSubject, availabilityWindows } = useAppStore();
   const router = useRouter();
   const { toast } = useToast();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -195,7 +195,7 @@ export default function Dashboard() {
   const [eventsLoading, setEventsLoading] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
-  useEffect(() => { if (currentUserEmail) syncStore(); }, [currentUserEmail, syncStore]);
+  useEffect(() => { if (currentSubject) syncStore(); }, [currentSubject, syncStore]);
 
   useEffect(() => {
     // Only redirect to onboarding once auth is settled and profile is loaded

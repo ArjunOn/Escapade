@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-test('legacy storage retains activities but removes credentials and the persisted session', async () => {
+test('legacy storage preserves data separately and keys active data to the auth subject', async () => {
   const email = 'legacy@example.test';
   const userProfile = { email, name: 'Legacy', password: 'synthetic-test-password' };
   const activities = [{ id: 'activity-1' }];
@@ -18,19 +18,38 @@ test('legacy storage retains activities but removes credentials and the persiste
   try {
     const { useAppStore } = await import('../src/lib/store.ts');
     const state = useAppStore.getState();
-    assert.equal(state.currentUserEmail, null);
+    assert.equal(state.currentSubject, null);
     assert.equal(state.userProfile, null);
     assert.deepEqual(state.activities, []);
     assert.equal(state.login, undefined);
     assert.equal(state.signup, undefined);
     const persisted = JSON.parse(stored).state;
-    assert.deepEqual(persisted.accounts[email].activities, activities);
-    assert.equal(persisted.accounts[email].userProfile.password, undefined);
+    assert.deepEqual(persisted.legacyAccounts[email].activities, activities);
+    assert.equal(persisted.legacyAccounts[email].userProfile.password, undefined);
+    assert.deepEqual(persisted.accounts, {});
     assert.equal(persisted.currentUserEmail, undefined);
     assert.equal(persisted.userProfile, undefined);
-    state.setAuthUser(email);
-    assert.deepEqual(useAppStore.getState().activities, activities);
-    assert.equal(JSON.parse(stored).state.currentUserEmail, undefined);
+    state.setAuthUser('subject-a', email);
+    assert.deepEqual(useAppStore.getState().activities, []);
+    state.setWeeklySavingsGoal(32);
+    state.setAuthUser('subject-b', email);
+    assert.equal(useAppStore.getState().weeklySavingsGoal, 0);
+    state.setAuthUser('subject-a', 'renamed@example.test');
+    assert.equal(useAppStore.getState().weeklySavingsGoal, 32);
+    assert.equal(useAppStore.getState().userProfile.email, 'renamed@example.test');
+    state.logout();
+    assert.equal(useAppStore.getState().currentSubject, null);
+    assert.equal(JSON.parse(stored).state.currentSubject, undefined);
+    await useAppStore.persist.rehydrate();
+    state.setAuthUser('subject-a', 'renamed@example.test');
+    assert.equal(useAppStore.getState().weeklySavingsGoal, 32);
+
+    state.logout();
+    stored = JSON.stringify({ version: 1, state: { accounts: { [email]: { userProfile: { email }, activities } } } });
+    await useAppStore.persist.rehydrate();
+    state.setAuthUser('subject-a', email);
+    assert.deepEqual(useAppStore.getState().activities, []);
+    assert.deepEqual(JSON.parse(stored).state.legacyAccounts[email].activities, activities);
   } finally {
     delete globalThis.localStorage;
   }
