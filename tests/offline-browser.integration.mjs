@@ -362,6 +362,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       throw error;
     }), 'calendar download created');
     assert.match(downloaded, /SUMMARY:Browser offline completion fixture\r\n/);
+    await clickButton('Download private reflections for this week');
+    const reflectionFile = await until(() => readFile(join(profile, 'escapade-reflections.json'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'private reflection download created');
+    assert.ok(JSON.parse(reflectionFile).reflections.some(row => row.reflection === draft));
     assert.equal(downloaded.includes(draft), false);
     const importItem = 'Synthetic calendar import';
     const skippedItem = 'Unselected calendar event';

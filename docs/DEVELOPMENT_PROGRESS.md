@@ -546,3 +546,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added the release runbook with candidate evidence commands, separate rollout gates, readiness interpretation, stop criteria, and schema-compatible rollback or restore steps.
 - Full repository lint exited successfully with 25 warnings and zero errors. Type checking passed. The prior readiness checkpoint supplies local production build, HTTP, Chromium, and isolated database evidence. Hosted CI, deployed Auth, release monitoring and cohort recovery have no execution evidence.
+
+## NFR private reflection export checkpoint
+
+- The synced planner downloads an owner-only JSON file of saved reflections for the displayed week. The API requires a session subject match and sends an uncached attachment with an explicit field projection. Calendar exports continue to exclude private reflections.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified anonymous and mismatched subject denial, account isolation, and exact export fields. Chromium downloaded the file and verified the saved reflection.
+- Full account export and deletion workflows remain open.

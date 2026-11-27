@@ -83,3 +83,7 @@ PATCH /api/v1/planner/slots/{id} revises an owned, open slot. Send the last obse
 ## Readiness probe
 
 GET /api/health is public and uncached. It returns HTTP 200 with status healthy when the app can query its configured database, or HTTP 503 with status unhealthy when the query fails. The payload contains only status. This probe covers application-to-database readiness.
+
+## Private reflection export
+
+GET /api/v1/planner/reflections/export takes the planner from and to timestamps for a range of up to 31 days. It requires an authenticated session and a matching X-Escapade-Subject header. The private, uncached JSON attachment contains only the owner's completed activities with saved reflections, selected by overlap with the requested window. The response includes version and reflections. Each reflection contains title, startsAt, endsAt, timeZone, completedAt and reflection. Empty results return an empty array, and an export exceeding 1,000 records returns HTTP 422. The separate calendar download excludes reflections.

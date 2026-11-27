@@ -340,6 +340,21 @@ try {
   assert.match(calendar, /SUMMARY:Private activity\r\n/);
   assert.match(calendar, /SUMMARY:Synthetic art itinerary available\r\n/);
   assert.doesNotMatch(calendar, /Fixture-only private reflection|\r\n(?:DESCRIPTION|X-BUDGET):|http-slot|Synthetic art itinerary unavailable/);
+  const reflectionExport = '/api/v1/planner/reflections/export?' + calendarRange;
+  const ownerSubject = { 'X-Escapade-Subject': users[0].id };
+  await request('', 'GET', reflectionExport, 401);
+  await request(owner, 'GET', reflectionExport, 403);
+  await request(other, 'GET', reflectionExport, 403, undefined, ownerSubject);
+  assert.deepEqual(await request(other, 'GET', reflectionExport, 200, undefined, { 'X-Escapade-Subject': users[1].id }),
+    { version: 1, reflections: [] });
+  const privateExport = await fetch(origin + reflectionExport, { headers: { Cookie: owner, ...ownerSubject } });
+  assert.equal(privateExport.status, 200);
+  assert.equal(privateExport.headers.get('cache-control'), 'private, no-store');
+  assert.match(privateExport.headers.get('content-disposition'), /^attachment;/);
+  const { reflections } = await privateExport.json();
+  assert.equal(reflections.length, 1);
+  assert.deepEqual(Object.keys(reflections[0]).sort(), ['completedAt', 'endsAt', 'reflection', 'startsAt', 'timeZone', 'title']);
+  assert.equal(reflections[0].reflection, 'Fixture-only private reflection');
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
   if (process.env.ESCAPADE_BROWSER_PATH) {
     try {

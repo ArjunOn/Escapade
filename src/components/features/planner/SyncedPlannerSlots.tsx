@@ -272,31 +272,33 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     finally { setBusy(false); }
   }
 
-  async function downloadCalendar() {
+  async function downloadPlannerFile(kind: "calendar" | "reflections") {
     const signal = syncController.current?.signal;
     if (!signal || signal.aborted || exporting || connectionLost) return;
     setExporting(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/planner/calendar?" + range, {
+      const calendar = kind === "calendar";
+      const path = calendar ? "calendar" : "reflections/export";
+      const response = await fetch("/api/v1/planner/" + path + "?" + range, {
         cache: "no-store", signal, headers: { "X-Escapade-Subject": subject },
       });
       if (!response.ok) {
         setError(response.status === 404 ? "There are no synced activities to export for this week."
           : response.status === 422 ? "This week has too many activities to export."
-          : "Could not download the calendar.");
+          : `Could not download the ${kind}.`);
         return;
       }
-      const calendar = await response.blob();
+      const file = await response.blob();
       if (signal.aborted) return;
-      const url = URL.createObjectURL(calendar);
+      const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "escapade-planner.ics";
+      link.download = calendar ? "escapade-planner.ics" : "escapade-reflections.json";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      if (!signal.aborted) setError("Could not download the calendar.");
+      if (!signal.aborted) setError(`Could not download the ${kind}.`);
     } finally {
       if (!signal.aborted) setExporting(false);
     }
@@ -305,8 +307,13 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   return (
     <section id="synced-schedule" className="card space-y-4 p-4" aria-label="Synced schedule">
       <h2 className="text-sm font-semibold">Synced schedule</h2>
-      {!connectionLost && slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
-        onClick={downloadCalendar}>{exporting ? "Preparing calendar…" : "Download week as calendar file"}</button>}
+      {!connectionLost && slots.length > 0 && <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-secondary" disabled={exporting}
+          onClick={() => void downloadPlannerFile("calendar")}>Download week as calendar file</button>
+        {slots.some(slot => slot.completedAt) && <button type="button" className="btn-secondary" disabled={exporting}
+          onClick={() => void downloadPlannerFile("reflections")}>Download private reflections for this week</button>}
+        {exporting && <span role="status">Preparing download…</span>}
+      </div>}
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
       {connectionLost && <p role="status" className="text-sm">{lastSyncedAt === null
         ? "Synced activities are unavailable until you reconnect."
