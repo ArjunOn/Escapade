@@ -1,11 +1,21 @@
 import { randomUUID } from "node:crypto";
-import type { PlanningGroupRole, Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PlanningGroupRole, type PrismaClient } from "@prisma/client";
 
 type Permission = "read" | "edit" | "manage_members";
 const invitationLifetimeMs = 7 * 86_400_000;
 
+export async function lockEligibleGroupAccounts(db: Pick<PrismaClient, "$queryRaw">, ids: readonly string[]) {
+  const accounts = [...new Set(ids)];
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User"
+    WHERE id IN (${Prisma.join(accounts)}) AND "authUserId" IS NOT NULL AND "privatePlanningGroupAllowed"
+    ORDER BY id FOR SHARE
+  `;
+  return rows.length === accounts.length;
+}
+
 export async function hasPlanningGroupPermission(
-  db: Pick<PrismaClient, "planningGroup">, groupId: string, actorId: string, permission: Permission,
+  db: Pick<PrismaClient, "planningGroup" | "$queryRaw">, groupId: string, actorId: string, permission: Permission,
 ) {
   const group = await db.planningGroup.findFirst({
     where: {
@@ -20,9 +30,9 @@ export async function hasPlanningGroupPermission(
         }]),
       ],
     },
-    select: { id: true },
+    select: { ownerId: true },
   });
-  return group !== null;
+  return group !== null && await lockEligibleGroupAccounts(db, [actorId, group.ownerId]);
 }
 
 export function lockPlanningGroup(tx: Prisma.TransactionClient, groupId: string) {
@@ -35,12 +45,11 @@ export async function invitePlanningGroupMember(
 ) {
   return db.$transaction(async tx => {
     const [group] = await lockPlanningGroup(tx, groupId);
-    if (group?.ownerId !== ownerId || ownerId === inviteeId) return null;
+    if (group?.ownerId !== ownerId || ownerId === inviteeId ||
+        !await lockEligibleGroupAccounts(tx, [ownerId, inviteeId])) return null;
     const key = { groupId, userId: inviteeId };
     const existing = await tx.planningGroupMember.findUnique({ where: { groupId_userId: key } });
     if (existing?.state === "ACTIVE") return null;
-    const invitee = await tx.user.findFirst({ where: { id: inviteeId, authUserId: { not: null } }, select: { id: true } });
-    if (!invitee) return null;
     const now = asOf ?? new Date();
     if (existing?.state === "INVITED" && existing.role === role && existing.invitationExpiresAt &&
         existing.invitationExpiresAt > now) return existing.invitationId;
@@ -59,7 +68,8 @@ export async function acceptPlanningGroupInvitation(
   asOf?: Date,
 ) {
   return db.$transaction(async tx => {
-    if (!(await lockPlanningGroup(tx, groupId)).length) return false;
+    const [group] = await lockPlanningGroup(tx, groupId);
+    if (!group || !await lockEligibleGroupAccounts(tx, [group.ownerId, actorId])) return false;
     const result = await tx.planningGroupMember.updateMany({
       where: { groupId, userId: actorId, state: "INVITED", invitationId,
         invitationExpiresAt: { gt: asOf ?? new Date() }, user: { authUserId: { not: null } } },

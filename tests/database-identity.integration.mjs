@@ -47,6 +47,13 @@ try {
   assert.equal((await db.goal.findUnique({ where: { id: 'goal-a', userId: owner.id } })).title, 'Synthetic goal');
   const group = await db.planningGroup.create({ data: { ownerId: owner.id, name: 'Synthetic planning group' } });
   const allowed = (actorId, permission) => hasPlanningGroupPermission(db, group.id, actorId, permission);
+  const setGroupEligibility = (id, allowed) => db.$executeRaw`
+    UPDATE "User" SET "privatePlanningGroupAllowed" = ${allowed} WHERE id = ${id}
+  `;
+  assert.equal(await allowed(owner.id, 'manage_members'), false);
+  await setGroupEligibility(owner.id, true);
+  assert.equal(await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER'), null);
+  await setGroupEligibility(first.id, true);
   assert.equal(await allowed(owner.id, 'manage_members'), true);
   assert.equal(await allowed(first.id, 'read'), false);
   assert.equal(await invitePlanningGroupMember(db, group.id, first.id, 'test-b', 'VIEWER'), null);
@@ -56,6 +63,9 @@ try {
   assert.equal(await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER'), invitation);
   assert.equal(await allowed(first.id, 'read'), false);
   assert.equal(await acceptPlanningGroupInvitation(db, group.id, 'test-b', invitation), false);
+  await setGroupEligibility(first.id, false);
+  assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, invitation), false);
+  await setGroupEligibility(first.id, true);
   const accepted = await Promise.all([1, 2].map(() => acceptPlanningGroupInvitation(db, group.id, first.id, invitation)));
   assert.deepEqual(accepted.sort(), [false, true]);
   assert.equal(await allowed(first.id, 'read'), true);
@@ -89,6 +99,10 @@ try {
   const editorItem = await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
   assert.ok(editorItem);
   assert.equal('reflection' in editorItem, false);
+  await setGroupEligibility(first.id, false);
+  assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
+  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [published]);
+  await setGroupEligibility(first.id, true);
   assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
   assert.equal(await removeGroupItineraryItem(db, group.id, owner.id, editorItem.id), true);
   await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
@@ -126,6 +140,10 @@ try {
   assert.equal(ownerShare.currency, 'USD');
   assert.equal(BigInt(ownerShare.amountMinor) + BigInt(viewerShare.amountMinor), 9007199254740997n);
   assert.equal(await readGroupExpenseShare(db, group.id, 'test-b', publishedExpense.id), null);
+  await setGroupEligibility(first.id, false);
+  assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants),
+    { outcome: 'invalid_participants' });
   assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
   assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
   assert.equal(await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id), null);

@@ -511,3 +511,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The internal marketplace denies holds and confirmations by default, including retries after eligibility is withdrawn. Owner release and cancellation remain available. Eligibility is server-managed, omitted from profile responses, and excluded from the profile update schema.
 - All 41 unit tests, regenerated Prisma client type checking, scoped lint, isolated PostgreSQL migration, schema parity and restore passed. Database fixtures covered unapproved mapped users, policy withdrawal after a hold, and owner cancellation after withdrawal. HTTP and browser checks were not rerun for this slice.
 - Protected-account enrollment, guardian verification, and region-specific activation remain open. The next independent safeguard can cover group invitations and discoverability.
+
+## M8 private group eligibility checkpoint
+
+- Private group invitation, membership access and sharing now require separate server-managed eligibility. Withdrawal denies group access, hides the account's published itinerary items from other members, and withholds affected expense shares. Owner membership revocation still supports cleanup.
+- All 41 unit tests, regenerated Prisma client type checking, scoped lint, isolated PostgreSQL migration, schema parity and restore passed. Database fixtures verified denial by default, denial at invitation acceptance after withdrawal, and protection of shared itinerary and expense data. HTTP and browser suites were not rerun.
+- Guardian verification and regional activation remain gated. Independent work can proceed on the M9 permission-scoped integration contract.

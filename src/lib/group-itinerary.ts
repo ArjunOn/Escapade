@@ -10,7 +10,8 @@ export async function listGroupItinerary(
     if (!(await lockPlanningGroup(tx, groupId)).length ||
         !await hasPlanningGroupPermission(tx, groupId, actorId, "read")) return null;
     return tx.groupItineraryItem.findMany({
-      where: { groupId, startsAt: { lt: to }, endsAt: { gt: from }, sourceSlot: { cancelledAt: null } },
+      where: { groupId, startsAt: { lt: to }, endsAt: { gt: from },
+        sourceSlot: { cancelledAt: null, user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } } },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: sharedFields,
     });
   });
