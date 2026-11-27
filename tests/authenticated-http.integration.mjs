@@ -131,6 +131,15 @@ try {
   await stopApp();
   await startApp();
   await verifyHealth(200, 'healthy');
+  const loginPage = await fetch(origin + '/login', { signal: AbortSignal.timeout(15000) });
+  assert.equal(loginPage.status, 200);
+  assert.equal(loginPage.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(loginPage.headers.get('x-frame-options'), 'DENY');
+  assert.equal(loginPage.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(loginPage.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  assert.equal(loginPage.headers.get('content-security-policy'),
+    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+  await loginPage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));
   const budget = { currency: 'USD', limitMinor: '10000',

@@ -616,3 +616,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The follow-up Chromium suite used the HTTP fixture's 1,001-record seed to trigger the numbered download controls, downloaded both files, checked the exact 1,000/1 record split and final status, and cleaned up the fixtures.
 - Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The test-only follow-up did not rerun the unit suite.
+
+## M10 browser response policy checkpoint
+
+- Added application-wide restrictions for framing, document base URLs, plug-in objects and form targets, plus no-referrer and browser capability headers. Removed verbose fetch URL logging. Script and connection restrictions remain open.
+- All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. HTTP asserted the response policies on the login page. The first Chromium run hit a navigation timeout and a fresh run passed.

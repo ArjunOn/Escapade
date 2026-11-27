@@ -19,3 +19,5 @@ The planner sync device registry issues a random credential once and stores only
 Device-authorized planner replay locks the matching device record until the planner change commits. Revocation and replay are serialized: an earlier replay can commit before revocation succeeds, and a later replay is denied. This applies to queued creation, cancellation, and completion when device enforcement is enabled.
 
 The planner's Account privacy section exports browser-local records as a versioned JSON file. It reads only the active account's local profile and history, matching verified-email legacy profiles, and its pending sync entries. The export is generated in the browser and excludes the account subject from queued operations and credential fields from profiles.
+
+Application responses deny framing and plug-in objects, limit document base URLs and form submissions to the application origin, omit referrers, and disable browser camera, microphone, and geolocation access. The current CSP covers frame, base, object, and form directives. Script and connection policies still require a deployment-compatible design and browser verification.
