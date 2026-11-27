@@ -62,6 +62,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return result.result?.value;
     }
 
+    const setBrowserLanguage = async acceptLanguage => send('Network.setUserAgentOverride', {
+      userAgent: await evaluate('navigator.userAgent'), acceptLanguage,
+    });
+    await setBrowserLanguage('en-US');
     await send('Network.enable');
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     const installWeatherFixture = `(() => {
@@ -471,7 +475,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       form.elements.currency.dispatchEvent(new Event("change", { bubbles: true }));
     })()`);
     await clickButton('Create budget');
-    await until(() => evaluate(`${budgetMetric('Limit')} === "1250 JPY"`), 'whole-unit JPY budget created');
+    await until(() => evaluate(`${budgetMetric('Limit')} === "¥1,250"`), 'whole-unit JPY budget created');
     const selectPeriod = '[aria-labelledby="synced-budget-heading"] select:not([name="currency"])';
     const yenBudgetId = await evaluate(`document.querySelector(${JSON.stringify(selectPeriod)}).value`);
     await openPlannerAs(0);
@@ -487,7 +491,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`!(${commitmentForm}).elements.amount.disabled`), 'JPY commitment amount enabled');
     await evaluate(`(${commitmentForm}).elements.amount.value = "125"`);
     await clickButton('Save commitment');
-    await until(() => evaluate(`(${completionRow})?.textContent.includes("125 JPY · Committed")`), 'JPY commitment displayed');
+    await until(() => evaluate(`(${completionRow})?.textContent.includes("¥125 · Committed")`), 'JPY commitment displayed');
     await send('Page.navigate', { url: origin + '/budget' });
     await until(() => evaluate(`Boolean([...(document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? [])]
       .find(option => option.value === ${JSON.stringify(yenBudgetId)}))`), 'created JPY period loaded');
@@ -496,13 +500,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       select.value = ${JSON.stringify(yenBudgetId)};
       select.dispatchEvent(new Event("change", { bubbles: true }));
     })()`);
-    await until(() => evaluate(`${budgetMetric('Committed')} === "125 JPY"`), 'JPY budget shows commitment');
+    await until(() => evaluate(`${budgetMetric('Committed')} === "¥125"`), 'JPY budget shows commitment');
     await clickButton('Record expense');
     await until(() => evaluate(`Boolean(${expenseDate})`), 'JPY expense date field');
     await evaluate(`${expenseDate}.value = ${JSON.stringify(utcDate)}`);
     await clickButton('Save expense');
-    await until(() => evaluate(`${budgetMetric('Spent')} === "125 JPY" &&
-      ${budgetMetric('Remaining')} === "1125 JPY"`), 'JPY expense settled without conversion');
+    await until(() => evaluate(`${budgetMetric('Spent')} === "¥125" &&
+      ${budgetMetric('Remaining')} === "¥1,125"`), 'JPY expense settled without conversion');
     const directForm = 'document.querySelector(\'form[aria-label="Direct expense"]\')';
     assert.equal(await evaluate(`${directForm}.textContent.includes("Amount (JPY)")`), true);
     await evaluate(`(() => {
@@ -536,8 +540,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       throw new Error(error.message + ': ' + JSON.stringify(state));
     }
     await clickButton('Retry expense save');
-    await until(() => evaluate(`${budgetMetric('Spent')} === "150 JPY" &&
-      ${budgetMetric('Remaining')} === "1100 JPY"`), 'direct expense added once to JPY budget');
+    await until(() => evaluate(`${budgetMetric('Spent')} === "¥150" &&
+      ${budgetMetric('Remaining')} === "¥1,100"`), 'direct expense added once to JPY budget');
     const attempts = await evaluate('window.directExpenseAttempts');
     assert.equal(attempts.length, 2);
     assert.deepEqual(attempts[0], attempts[1]);
@@ -563,9 +567,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "3");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
-    await until(() => evaluate(`(${preview}).textContent.includes("1 person pays 9 JPY") &&
-      (${preview}).textContent.includes("2 people pay 8 JPY")`), 'JPY equal split preview');
-    assert.equal(await evaluate(budgetMetric('Spent')), '150 JPY');
+    await until(() => evaluate(`(${preview}).textContent.includes("1 person pays ¥9") &&
+      (${preview}).textContent.includes("2 people pay ¥8")`), 'JPY equal split preview');
+    assert.equal(await evaluate(budgetMetric('Spent')), '¥150');
 
     const goal = 'document.querySelector(\'section[aria-label="One synced completion"]\')';
     await send('Page.navigate', { url: origin + '/goals' });
@@ -578,6 +582,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`${budgetMetric('Limit')} === "$100.00"`), 'second account budget loaded');
     assert.equal(await evaluate(budgetMetric('Spent')), '$0.00');
     assert.equal(await evaluate(budgetMetric('Committed')), '$0.00');
+    await setBrowserLanguage('de-DE');
+    await send('Page.reload');
+    await until(() => evaluate(`navigator.languages[0] === "de-DE" &&
+      ${budgetMetric('Limit')} === "100,00\u00a0$" && ${budgetMetric('Spent')} === "0,00\u00a0$"`),
+      'German currency display after hydration');
     console.log('Verified Chromium expense settlement, reload persistence, synced goal progress and second-account isolation.');
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {

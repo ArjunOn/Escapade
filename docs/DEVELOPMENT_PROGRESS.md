@@ -502,5 +502,6 @@ Reconcile the preserved local discovery, planner and provider changes before int
 ## M8 locale-aware ledger display checkpoint
 
 - The budget, planner, private activity catalog and itinerary approval views format ledger values using the browser's preferred locales. Monetary values retain their exact minor units, including above the safe integer limit. Form inputs and stored values keep their existing representation.
-- All 41 unit tests, type checking, scoped lint and diff whitespace checks passed. Added cases for grouping, negative subunit amounts, zero- and three-decimal currencies, Arabic digits and the unknown-currency fallback. Browser integration was not run for this slice.
+- All 41 unit tests, type checking, scoped lint and diff whitespace checks passed. Added cases for grouping, negative subunit amounts, zero- and three-decimal currencies, Arabic digits and the unknown-currency fallback.
+- Production build, two-account HTTP, isolated PostgreSQL migration and restore, and Chromium passed in a follow-up run. Chromium verified JPY budget workflow under en-US and USD display under de-DE after reloading the same account.
 - M8 remains open for broader localization, regional policy and protected-account safeguards. No protected-user features were enabled.
