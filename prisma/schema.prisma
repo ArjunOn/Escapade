@@ -47,6 +47,17 @@ model User {
   inventoryHolds InventoryHold[]
   plannerSyncDevices PlannerSyncDevice[]
   psAiaAvailabilityGrants PsAiaAvailabilityGrant[]
+  deletionRequests AccountDeletionRequest[]
+}
+
+model AccountDeletionRequest {
+  id          String @id @default(uuid()) @db.Uuid
+  userId      String
+  requestedAt DateTime @default(now()) @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, requestedAt])
 }
 
 model PsAiaAvailabilityGrant {

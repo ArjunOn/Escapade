@@ -558,3 +558,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added a versioned, owner-only archive and download from the synced planner. It captures the profile, preferences, availability, activities, schedule and reflections, goals, budget ledger, planner memory and saved references from one consistent database snapshot. Exact minor units remain decimal strings. Credential fields are excluded.
 - All 43 unit tests, scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified cross-account isolation, exact ledger values and credential-field exclusion. Chromium downloaded and read back the owner's archive.
 - Export coverage for remaining legacy, shared and browser-only records, larger archives, and account deletion remain open.
+
+## NFR account deletion request checkpoint
+
+- Added a private owner-scoped API to submit, inspect, and cancel a deletion request. Submission requires explicit confirmation. One request may be pending at a time, matching retries return the existing request, and a cancelled request cannot be reopened by replay.
+- All 43 unit tests, type checking, scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. The HTTP fixture verified concurrent replay, cross-account denial, cancellation, and preservation of account data while requests are handled. Chromium was not rerun.
+- The user-facing request screen and deletion fulfillment across application data, sign-in identity, and backup retention remain open.

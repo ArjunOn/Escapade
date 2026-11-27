@@ -372,6 +372,31 @@ try {
   assert.equal(otherArchive.profile.email, users[1].email);
   assert.equal(otherArchive.slots.length, 0);
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
+  const deletionPath = '/api/v1/account/deletion-request';
+  const deletion = { id: crypto.randomUUID(), confirmed: true };
+  const otherSubject = { 'X-Escapade-Subject': users[1].id };
+  await request('', 'GET', deletionPath, 401);
+  await request(other, 'POST', deletionPath, 403, deletion, ownerSubject);
+  await request(owner, 'POST', deletionPath, 400, { ...deletion, confirmed: false }, ownerSubject);
+  const submissions = await Promise.all([201, 200].map(async () => {
+    const response = await fetch(origin + deletionPath, {
+      method: 'POST', headers: { Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject },
+      body: JSON.stringify(deletion), signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    return { status: response.status, data: await response.json() };
+  }));
+  assert.deepEqual(submissions.map(item => item.status).sort(), [200, 201]);
+  assert.deepEqual(submissions[0].data, submissions[1].data);
+  assert.equal((await request(owner, 'GET', deletionPath, 200, undefined, ownerSubject)).request.id, deletion.id);
+  assert.deepEqual(await request(other, 'GET', deletionPath, 200, undefined, otherSubject), { request: null });
+  await request(other, 'DELETE', deletionPath, 404, deletion, otherSubject);
+  await request(owner, 'POST', deletionPath, 409, { ...deletion, id: crypto.randomUUID() }, ownerSubject);
+  await request(owner, 'DELETE', deletionPath, 204, deletion, ownerSubject);
+  await request(owner, 'DELETE', deletionPath, 204, deletion, ownerSubject);
+  await request(owner, 'POST', deletionPath, 409, deletion, ownerSubject);
+  assert.deepEqual(await request(owner, 'GET', deletionPath, 200, undefined, ownerSubject), { request: null });
+  assert.equal((await request(owner, 'GET', completion, 200)).completion.reflection, 'Fixture-only private reflection');
   console.log('Verified production HTTP workflow with two sessions through the local Auth fixture.');
   if (process.env.ESCAPADE_BROWSER_PATH) {
     try {

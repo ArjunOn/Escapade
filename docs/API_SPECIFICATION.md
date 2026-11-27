@@ -91,3 +91,9 @@ GET /api/v1/planner/reflections/export takes the planner from and to timestamps 
 ## Synced personal data export
 
 GET /api/v1/account/export requires an authenticated session and matching X-Escapade-Subject header. It returns a private, uncached version 1 JSON attachment with the owner's profile, planner preferences and availability, activities, schedule and reflections, goals, exact budget ledger, planner memory and saved event references. Money in minor units is encoded as decimal strings. A collection with more than 1,000 records returns HTTP 422. The archive covers the named synced domains. Identity credentials, shared and operational records, legacy records outside those domains, and browser-only records remain outside this export.
+
+## Account deletion request
+
+GET, POST and DELETE /api/v1/account/deletion-request require a verified session and matching X-Escapade-Subject header. GET returns the owner's pending request or null. POST requires a UUID id and confirmed set to true. An identical pending request returns HTTP 200 after the first HTTP 201. A different ID while a request is pending, or replay of a cancelled ID, returns HTTP 409. DELETE accepts the request id and returns HTTP 204 for an owned request, including an already cancelled one. Responses are private and uncached.
+
+The workflow records and cancels requests. Fulfillment requires the account and identity deletion procedure, associated records and backup policy, and operational review before activation.
