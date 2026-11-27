@@ -51,7 +51,7 @@ Each listed planner slot has a budget field. It is null when there is no active 
 
 POST /api/v1/planner/itineraries applies an explicitly approved draft to an owned synced USD budget. Send budgetId, operationId (UUID), and up to six draft items with eventId, title, startsAt, endsAt, and amountMinor. The server reloads current catalog records and the exact budget, and PostgreSQL rechecks overlaps at insertion. The whole set of slots and commitments is saved together or rolled back. An identical retry returns 200 after the first 201. Changed catalog details, insufficient budget, or conflicts return 409.
 
-The approval UI lets users omit activities before saving and shows the selected total in exact minor units. It keeps the selected payload fixed after the first save attempt so retries retain the same operation ID and items.
+For an eligible signed-in draft, the planner returns an `approvalId` bound to the owner, budget, and original catalog items. Use it as `operationId` within 15 minutes for the initial save. The approval UI lets users omit activities and shows the exact selected total. Initial approval accepts a nonempty, unmodified subset. Retries preserve the same selection and ID. An identical completed request can replay after draft expiry when its saved slots and commitments are still valid. Requests may bind the verified session with `X-Escapade-Subject`.
 
 GET /api/v1/planner/availability returns the verified user's weekly availability. PUT replaces it atomically with a named IANA timeZone and windows containing dayOfWeek (Sunday 0), startHour, and endHour. Hours are half-open, with 24 allowed for midnight. An empty list clears scheduling restrictions. Itinerary drafting and approval check that each event fits within an available window.
 

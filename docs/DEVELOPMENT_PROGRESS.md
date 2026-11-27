@@ -365,3 +365,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added a manual expiry cleanup command for the disposable loopback database. The default mode reports a count and `--apply` deletes expired rows. The fixture verified that count mode leaves data intact and apply preserves an active record. A separate check verified that malformed, remote, and wrong-database targets are rejected without exposing the supplied value.
 - All 31 unit tests, scoped lint, the production build and type checks, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Hosted cleanup scheduling remains open.
 - Next feasible M2 work is to verify the consumer tool approval boundary, including idempotency and permission revalidation. Keep paid and cloud provider activation separate.
+
+## M2 itinerary approval boundary checkpoint
+
+- Approval now uses a 15-minute server-issued draft scoped to the verified owner, budget, and original catalog items. The UI can submit a nonempty subset and carries the expected Auth subject. The server checks selection integrity and revalidates availability, catalog, budget and overlaps before committing slots and commitments.
+- The isolated HTTP and database fixtures verified rejection of unissued, expired, altered and cross-account drafts, stale availability rejection, concurrent exact replay, and exact replay after expiry when the saved state still matches. Chromium verified edited approval through the normal UI, including retry.
+- All 31 unit tests, scoped lint, the production build and type checks, PostgreSQL migration, schema parity and restore passed. Expired drafts are pruned when the owner requests a new saveable draft. Scheduled cleanup and broader consumer tool coverage remain open.
+- Next independent roadmap work can advance M3 calendar interoperability locally, while hosted Auth, provider activation and release stay separate.

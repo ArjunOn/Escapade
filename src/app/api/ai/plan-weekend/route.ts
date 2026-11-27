@@ -1,6 +1,7 @@
 import { fitsOwnedAvailability } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
+import { issueItineraryDraft } from "@/lib/itinerary-approval";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
@@ -189,6 +190,7 @@ export async function POST(request: NextRequest) {
 
     // Fetch events from DB (falls back to client-provided events)
     let allEvents: PlannerEvent[] = [];
+    let catalogVerified = false;
     try {
       const radius   = 30;
       const latDelta = radius / 69;
@@ -208,6 +210,7 @@ export async function POST(request: NextRequest) {
       allEvents = dbEvents.filter((e) =>
         e.lat && e.lng ? haversineMiles(lat, lng, e.lat, e.lng) <= radius : !!e.isVirtual
       );
+      catalogVerified = true;
     } catch {
       allEvents = body.nearbyEvents || [];
     }
@@ -242,9 +245,12 @@ export async function POST(request: NextRequest) {
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
       const itinerary = selectItinerary(ranked, budget?.remainingMinor ?? budgetRemaining,
         [...occupied, ...(constraints?.occupied ?? [])], now);
+      const approvedItems = itinerary.items.flatMap(item => item.eventId ? [{ ...item, eventId: item.eventId }] : []);
+      const approval = actor && budget && catalogVerified && approvedItems.length && approvedItems.length === itinerary.items.length
+        ? await issueItineraryDraft(prisma, actor.id, budget.id, approvedItems, now) : null;
       return NextResponse.json({
         success: true, plan: renderItinerary(itinerary), itinerary, intent,
-        approvalBudgetId: actor && budget && itinerary.items.length && itinerary.items.every(item => item.eventId) ? budget.id : null,
+        approvalBudgetId: approval ? budget?.id : null, approvalId: approval?.id ?? null,
         eventsUsed: itinerary.items.length, totalEvents: allEvents.length,
         provider: "deterministic", timestamp: new Date().toISOString(),
       });

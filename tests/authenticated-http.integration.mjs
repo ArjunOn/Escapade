@@ -72,10 +72,11 @@ async function signIn(user) {
   return Array.from(jar, ([name, value]) => name + '=' + encodeURIComponent(value)).join('; ');
 }
 
-async function request(cookie, method, path, expected, body) {
+async function request(cookie, method, path, expected, body, extraHeaders = {}) {
   const response = await fetch(origin + path, {
     method, redirect: 'manual', headers: {
       ...(cookie && { Cookie: cookie }), ...(body && { 'Content-Type': 'application/json' }),
+      ...extraHeaders,
     },
     ...(body && { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15000),
   });
@@ -248,7 +249,15 @@ try {
   const revoked = await request(owner, 'POST', draftPath, 200, planning);
   assert.deepEqual(revoked.itinerary.items, draft.itinerary.items);
   const approvalPath = '/api/v1/planner/itineraries';
-  const approval = { budgetId: draft.approvalBudgetId, operationId: crypto.randomUUID(), items: draft.itinerary.items };
+  const approval = { budgetId: draft.approvalBudgetId, operationId: draft.approvalId, items: draft.itinerary.items };
+  assert.equal((await request(owner, 'POST', approvalPath, 409, {
+    ...approval, operationId: crypto.randomUUID(),
+  })).code, 'itinerary_draft_unavailable');
+  assert.equal((await request(owner, 'POST', approvalPath, 409, {
+    ...approval, items: [{ ...approval.items[0], amountMinor: '1' }],
+  })).code, 'itinerary_draft_unavailable');
+  await request(owner, 'POST', approvalPath, 403, approval, { 'X-Escapade-Subject': users[1].id });
+  await request(other, 'POST', approvalPath, 409, { ...approval, budgetId: otherBudget.budget.id });
   await request(other, 'POST', approvalPath, 404, approval);
   await request(owner, 'PUT', availabilityPath, 200, {
     timeZone: 'UTC', windows: [{ ...availability.windows[0], dayOfWeek: (start.getUTCDay() + 1) % 7 }],

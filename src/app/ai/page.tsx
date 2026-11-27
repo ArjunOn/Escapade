@@ -22,7 +22,7 @@ type DraftApproval = {
 
 interface Message { role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; }
 
-function ApproveItinerary({ draft }: { draft: DraftApproval }) {
+function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: string }) {
   const [status, setStatus] = useState<"ready" | "saving" | "saved">("ready");
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(() => draft.items.map(item => item.eventId));
@@ -36,7 +36,7 @@ function ApproveItinerary({ draft }: { draft: DraftApproval }) {
     setError("");
     try {
       const response = await fetch("/api/v1/planner/itineraries", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject },
         body: JSON.stringify({ ...draft, items }),
       });
       if (!response.ok) {
@@ -261,8 +261,8 @@ function AIChat({ subject }: { subject: string | null }) {
 
       if (res.ok) {
         const data = await res.json();
-        const approval = signedIn && data.approvalBudgetId && data.itinerary?.items?.length
-          ? { budgetId: data.approvalBudgetId, operationId: crypto.randomUUID(), items: data.itinerary.items }
+        const approval = signedIn && data.approvalId && data.approvalBudgetId && data.itinerary?.items?.length
+          ? { budgetId: data.approvalBudgetId, operationId: data.approvalId, items: data.itinerary.items }
           : undefined;
         setMessages(m => [...m, { role: "assistant", content: data.plan || data.message || "Sorry, I couldn't generate a plan.", timestamp: new Date(), approval }]);
       } else {
@@ -317,7 +317,7 @@ function AIChat({ subject }: { subject: string | null }) {
                 ? <MarkdownContent content={msg.content} />
                 : <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
               }
-              {msg.approval && <ApproveItinerary draft={msg.approval} />}
+              {subject && msg.approval && <ApproveItinerary draft={msg.approval} subject={subject} />}
               <p className={cn("text-[10px] mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "text-white/60")}>
                 {format(msg.timestamp, "h:mm a")}
               </p>

@@ -7,7 +7,7 @@ import { cancelBudgetCommitment, createBudgetCommitment, listBudgetCommitments, 
 
 import { loadItineraryConstraints } from '../src/lib/itinerary-constraints.ts';
 
-import { applyItinerary, parseItineraryApproval } from '../src/lib/itinerary-approval.ts';
+import { applyItinerary, issueItineraryDraft, parseItineraryApproval } from '../src/lib/itinerary-approval.ts';
 
 import { readAvailability, replaceAvailability } from '../src/lib/owned-availability.ts';
 
@@ -120,10 +120,13 @@ try {
   await db.externalEvent.createMany({ data: events });
   const item = row => ({ eventId: row.id, title: row.title,
     startsAt: row.startDateTime.toISOString(), endsAt: row.endDateTime.toISOString(), amountMinor: '1000' });
-  const request = (indexes, operationId = randomUUID()) => parseItineraryApproval({
-    budgetId: 'approval-budget', operationId, items: indexes.map(index => item(events[index])),
-  });
-  const conflicting = request([0, 2]);
+  async function request(indexes) {
+    const budgetId = 'approval-budget';
+    const items = indexes.map(index => item(events[index]));
+    const { id: operationId } = await issueItineraryDraft(db, 'test-a', budgetId, items, day);
+    return parseItineraryApproval({ budgetId, operationId, items });
+  }
+  const conflicting = await request([0, 2]);
   assert.deepEqual(await applyItinerary(db, 'test-a', conflicting, day), { outcome: 'conflict' });
   assert.equal(await db.budgetCommitment.count({ where: { periodId: 'approval-budget' } }), 0);
   assert.equal(await db.plannerSlot.count({ where: { operationId: { contains: conflicting.operationId } } }), 0);
@@ -132,16 +135,19 @@ try {
   await replaceAvailability(db, 'test-a', narrow);
   assert.deepEqual(await readAvailability(db, 'test-a'), narrow);
   assert.equal(await readAvailability(db, 'test-b'), null);
-  assert.deepEqual(await applyItinerary(db, 'test-a', request([0, 1]), day), { outcome: 'stale' });
+  assert.deepEqual(await applyItinerary(db, 'test-a', await request([0, 1]), day), { outcome: 'stale' });
   const broad = { timeZone: 'UTC', windows: [{ dayOfWeek: 6, startHour: 12, endHour: 16 }] };
   await replaceAvailability(db, 'test-a', broad);
   assert.deepEqual((await loadItineraryConstraints(db, 'test-a', null, range.from, range.to)).availability, broad);
-  const approved = request([0, 1]);
+  const expired = await request([2]);
+  assert.deepEqual(await applyItinerary(db, 'test-a', expired, new Date(+day + 15 * 60_000)), { outcome: 'draft_unavailable' });
+  const approved = await request([0, 1]);
   assert.deepEqual(await applyItinerary(db, 'test-b', approved, day), { outcome: 'missing' });
   const writes = await Promise.all([applyItinerary(db, 'test-a', approved, day), applyItinerary(db, 'test-a', approved, day)]);
   assert.deepEqual(writes.map(row => row.created).sort(), [false, true]);
   assert.equal(await db.budgetCommitment.count({ where: { periodId: 'approval-budget' } }), 2);
-  assert.deepEqual(await applyItinerary(db, 'test-a', request([2]), day), { outcome: 'stale' });
+  assert.deepEqual(await applyItinerary(db, 'test-a', approved, new Date(+day + 15 * 60_000)), { outcome: 'saved', created: false });
+  assert.deepEqual(await applyItinerary(db, 'test-a', await request([2]), day), { outcome: 'stale' });
   const preferences = { interests: ['Jazz'], vibes: ['Relaxed'] };
   assert.deepEqual(await savePlannerPreferences(db, 'test-a', preferences), preferences);
   assert.deepEqual((await loadItineraryConstraints(db, 'test-a', null, range.from, range.to)).preferences, preferences);

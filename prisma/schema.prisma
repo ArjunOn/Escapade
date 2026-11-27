@@ -30,6 +30,7 @@ model User {
   plannerPreference PlannerPreference?
   plannerMemoryAllowed Boolean @default(false)
   plannerMemories PlannerMemory[]
+  itineraryDrafts ItineraryDraft[]
   budgetLogs   BudgetLog[]
   budgets      BudgetPeriod[]
   engagement   EngagementMetric[]
@@ -38,6 +39,18 @@ model User {
   availability UserAvailability[]
   savedEvents  SavedEvent[]
   goals        Goal[]
+}
+
+model ItineraryDraft {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String
+  budgetId  String
+  items     Json
+  expiresAt DateTime     @db.Timestamptz(3)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budget    BudgetPeriod @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model PlannerMemory {
@@ -208,6 +221,7 @@ model BudgetLog {
 }
 
 model BudgetPeriod {
+  itineraryDrafts ItineraryDraft[]
   id         String   @id @default(cuid())
   userId     String
   currency   String   @db.Char(3)

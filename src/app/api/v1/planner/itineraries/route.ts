@@ -9,6 +9,10 @@ export async function POST(request: Request) {
     const supabase = await createServerSupabaseClient();
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
+    const expectedSubject = request.headers.get("X-Escapade-Subject");
+    if (expectedSubject !== null && expectedSubject !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
     const input = parseItineraryApproval(await request.json().catch(() => null));
     if (!input) return NextResponse.json({ code: "invalid_itinerary" }, { status: 400 });
     const actor = await resolveAppUser(db.user, user);

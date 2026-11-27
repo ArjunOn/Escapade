@@ -28,7 +28,27 @@ export function parseItineraryApproval(value: unknown) {
   }
   if (new Set(checked.map(item => item.eventId)).size !== checked.length) return null;
   checked.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.eventId.localeCompare(b.eventId));
-  return { budgetId, operationId, items: checked };
+  return { budgetId, operationId: operationId.toLowerCase(), items: checked };
+}
+
+export async function issueItineraryDraft(
+  db: Pick<PrismaClient, "$transaction">, userId: string, budgetId: string, items: ApprovedItem[], now: Date,
+) {
+  return db.$transaction(async tx => {
+    const budget = await lockOwnedBudget(tx, userId, budgetId);
+    if (budget?.currency !== "USD") return null;
+    await tx.itineraryDraft.deleteMany({ where: { userId, expiresAt: { lte: now } } });
+    if (await tx.itineraryDraft.count({ where: { userId, budgetId } }) >= 24) return null;
+    return tx.itineraryDraft.create({
+      data: { userId, budgetId, items, expiresAt: new Date(now.getTime() + 15 * 60_000) },
+      select: { id: true },
+    });
+  });
+}
+
+function sameItem(first: ApprovedItem, second: ApprovedItem) {
+  return first.eventId === second.eventId && first.title === second.title && first.startsAt === second.startsAt &&
+    first.endsAt === second.endsAt && first.amountMinor === second.amountMinor;
 }
 
 export async function applyItinerary(
@@ -56,6 +76,14 @@ export async function applyItinerary(
               entry.amountMinor.toString() === item.amountMinor);
         });
         return matches ? { outcome: "saved", created: false } as const : { outcome: "conflict" } as const;
+      }
+
+      const draft = await tx.itineraryDraft.findFirst({
+        where: { id: operationId, userId, budgetId, expiresAt: { gt: now } }, select: { items: true },
+      });
+      const original = draft && parseItineraryApproval({ budgetId, operationId, items: draft.items });
+      if (!original || !items.every(item => original.items.some(candidate => sameItem(item, candidate)))) {
+        return { outcome: "draft_unavailable" } as const;
       }
 
       await lockAvailability(tx, userId);
