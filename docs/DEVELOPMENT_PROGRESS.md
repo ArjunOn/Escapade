@@ -709,3 +709,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Added a default-off server-to-server availability endpoint. It binds a unique hashed credential to an allowlisted consumer, derives the account from the grant, and enforces ownership, grant range, expiry and revocation before returning busy intervals. Successful reads retain the existing transactional audit.
 - All 52 unit tests, scoped lint, production build with TypeScript checking, synthetic consumer and two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified disabled behavior, credential binding, foreign and out-of-window denial, minimal data, audit and revoked-grant denial. Chromium was not rerun.
 - No external consumer was connected. Deployment authorization, TLS, credential distribution and rotation, and rate-limit verification remain open.
+
+## M9 availability consumer quota checkpoint
+
+- Enabled transport limits an authenticated consumer to 30 requests per database-clock minute across app instances and grants. PostgreSQL admits concurrent requests atomically, and the endpoint returns HTTP 429 with Retry-After on exhaustion.
+- All 52 unit tests, scoped lint, production build with TypeScript checking, synthetic consumer and two-account HTTP, and isolated PostgreSQL migration and restore passed. PostgreSQL tests checked concurrent admission through two clients, consumer separation and minute rollover. HTTP checked the 429 response. Chromium was not rerun.
+- Deployed TLS and credential operations, perimeter limits for unauthenticated traffic, and production activation remain open.

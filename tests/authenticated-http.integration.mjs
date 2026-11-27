@@ -482,8 +482,21 @@ try {
     await request(owner, 'DELETE', grantsPath + '?id=' + issued, 204, undefined, ownerSubject);
     await request('', 'POST', transportPath, 404, read, auth);
     await request(owner, 'POST', grantsPath, 409, consent, ownerSubject);
+    await fixtureDb.$executeRaw`
+      UPDATE "PsAiaConsumerQuota" SET "requests" = 30,
+        "minute" = date_trunc('minute', statement_timestamp()) + interval '1 minute'
+      WHERE "consumerId" = 'fixture-consumer'
+    `;
+    const limited = await fetch(origin + transportPath, {
+      method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(read),
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get('retry-after'), '60');
+    assert.deepEqual(await limited.json(), { code: 'consumer_rate_limited' });
   } finally {
     await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: issued } });
+    await fixtureDb.psAiaConsumerQuota.deleteMany({ where: { consumerId: { in: ['fixture-consumer', 'foreign-consumer'] } } });
   }
   const exportMarker = 'synthetic-large-archive';
   const withLargeArchive = async check => {

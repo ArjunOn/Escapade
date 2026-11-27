@@ -84,6 +84,12 @@ model PsAiaAvailabilityAccess {
   @@index([grantId, accessedAt, id])
 }
 
+model PsAiaConsumerQuota {
+  consumerId String @id
+  minute     DateTime @db.Timestamptz(3)
+  requests   Int
+}
+
 model PlannerSyncDevice {
   id          String @id @default(cuid())
   userId      String

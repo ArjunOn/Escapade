@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { resolveAppUser } from '../src/lib/app-identity.ts';
 import { readAccountExport } from '../src/lib/account-export.ts';
 import { invalidateProviderEventCheck } from '../src/lib/provider-event-verification.ts';
+import { consumeAvailabilityQuota } from '../src/lib/ps-aia-consumer-quota.ts';
 import { cancelDeletionRequest, submitDeletionRequest } from '../src/lib/account-deletion-request.ts';
 import { deleteRequestedApplicationAccount } from '../src/lib/fulfill-account-deletion.ts';
 import {
@@ -28,6 +29,25 @@ if (target.hostname !== '127.0.0.1' || target.username !== 'escapade_test' || ta
 
 const db = new PrismaClient();
 try {
+  const quotaId = 'synthetic-quota';
+  const otherQuotaId = 'synthetic-other-quota';
+  const secondClient = new PrismaClient();
+  const quotaMinute = new Date('2031-02-01T10:00:00.000Z');
+  try {
+    await db.$executeRaw`
+      INSERT INTO "PsAiaConsumerQuota" ("consumerId", "minute", "requests")
+      VALUES (${quotaId}, ${quotaMinute}, 27)
+    `;
+    const checks = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+      consumeAvailabilityQuota(index % 2 ? db : secondClient, quotaId, quotaMinute)));
+    assert.equal(checks.filter(Boolean).length, 3);
+    assert.equal(await consumeAvailabilityQuota(secondClient, otherQuotaId), true);
+    assert.equal(await consumeAvailabilityQuota(db, quotaId, new Date(+quotaMinute + 60_000)), true);
+    assert.equal((await db.psAiaConsumerQuota.findUniqueOrThrow({ where: { consumerId: quotaId } })).requests, 1);
+  } finally {
+    await db.psAiaConsumerQuota.deleteMany({ where: { consumerId: { in: [quotaId, otherQuotaId] } } });
+    await secondClient.$disconnect();
+  }
   const sourceId = 'synthetic-verification-invalidation';
   const sourceCheckedAt = new Date('2031-01-01T10:00:00.000Z');
   await db.externalEvent.createMany({ data: ['eventbrite', 'ticketmaster'].map(sourceName => ({

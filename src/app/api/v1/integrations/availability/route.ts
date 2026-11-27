@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { availabilityGrantId, parseAvailabilityUtc, readConsumerPsAiaAvailability } from "@/lib/ps-aia-availability";
 import { authenticateAvailabilityConsumer } from "@/lib/ps-aia-consumer-auth";
+import { consumeAvailabilityQuota } from "@/lib/ps-aia-consumer-quota";
 
 const headers = { "Cache-Control": "private, no-store" };
 const respond = (body: object, status: number) => NextResponse.json(body, { status, headers });
@@ -13,6 +14,9 @@ export async function POST(request: Request) {
     }
     const consumer = authenticateAvailabilityConsumer(request.headers, process.env);
     if (!consumer) return respond({ code: "unauthorized_consumer" }, 401);
+    if (!await consumeAvailabilityQuota(db, consumer)) {
+      return NextResponse.json({ code: "consumer_rate_limited" }, { status: 429, headers: { ...headers, "Retry-After": "60" } });
+    }
     const input = await request.json().catch(() => null);
     const from = parseAvailabilityUtc(input?.from);
     const to = parseAvailabilityUtc(input?.to);
