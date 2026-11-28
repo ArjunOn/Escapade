@@ -824,3 +824,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium imported a timed event whose interval overlapped a synced slot. The server rejected it and the browser kept the request available for revision. Changing its start time and requeuing it saved the revised event at the expected UTC instant, cleared both queue entries, and left the original slot intact.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. This verification exercised the existing workflow without an application code change.
+
+## M3/M7 exact duration during conflict revision
+
+- Revising a rejected import preserves its exact elapsed duration unless the user enters a new one. An unchanged start retains its original precision and selected occurrence.
+- Scoped lint and the production build passed after narrowing the revision state to queued creations. Two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium moved a rejected 30-minute, 30-second import and verified the exact saved end time.

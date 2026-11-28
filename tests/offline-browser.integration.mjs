@@ -465,10 +465,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const overlappingItem = 'Overlapping calendar event';
     const importDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
     const basicDay = importDay.replace(/-/g, '');
-    const exportEvent = (title, hour, uid = hour) => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
-      'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:PT30M', 'END:VEVENT'];
+    const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
+      'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
-      ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap'), 'END:VCALENDAR', ''].join('\r\n');
+      ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'), 'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
       const panel = ${importControls};
@@ -525,6 +525,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Queue revised activity');
     const revisedImport = await until(async () => (await fixture.verify(overlappingItem, importDay))[0], 'revised calendar event saved');
     assert.equal(revisedImport.startsAt, importDay + 'T19:30:00.000Z');
+    assert.equal(revisedImport.endsAt, importDay + 'T20:00:30.000Z');
     await until(async () => !(await queue()).some(row => row.operationId === rejectedImport.operationId ||
       row.title === overlappingItem), 'rejected and replacement queue entries cleared');
     assert.equal((await fixture.verify(importItem, importDay)).length, 1);

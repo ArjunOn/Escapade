@@ -52,7 +52,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [confirmQueueClear, setConfirmQueueClear] = useState(false);
   const rerun = useRef(false);
   const syncController = useRef<AbortController | null>(null);
-  const [editing, setEditing] = useState<PlannerQueueEntry | null>(null);
+  const [editing, setEditing] = useState<Extract<PlannerQueueEntry, QueuedPlannerSlot> | null>(null);
   const [slotEdit, setSlotEdit] = useState<{ slot: Slot; rejected?: PlannerQueueEntry } | null>(null);
   const [queue, setQueue] = useState<Awaited<ReturnType<typeof pendingPlannerSlots>>>([]);
 
@@ -217,14 +217,21 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   async function createSlot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const startsAt = matches?.length === 1 ? matches[0] : matches?.find(value => value === occurrence);
+    const previous = editing ? plannerConflictFields(editing) : null;
+    const sameStart = editing && previous?.date === date && previous.time === time &&
+      editing.timeZone === timeZone.trim() && ((matches?.length ?? 0) < 2 ||
+        Date.parse(occurrence) === Math.floor(Date.parse(editing.startsAt) / 60_000) * 60_000);
+    const startsAt = sameStart ? editing.startsAt
+      : matches?.length === 1 ? matches[0] : matches?.find(value => value === occurrence);
+    const keepDuration = editing && previous?.duration === duration;
     const minutes = Number(duration);
     const chosenTitle = custom?.title ?? title.trim();
-    if ((customId && !custom) || !startsAt || !chosenTitle || !Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) {
+    if ((customId && !custom) || !startsAt || !chosenTitle || (!keepDuration && (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440))) {
       setError("Enter a valid time, title and duration, and choose an occurrence if the time repeats.");
       return;
     }
-    const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
+    const elapsed = keepDuration ? Date.parse(editing.endsAt) - Date.parse(editing.startsAt) : minutes * 60_000;
+    const endsAt = new Date(Date.parse(startsAt) + elapsed).toISOString();
     const data = { title: chosenTitle, startsAt, endsAt, timeZone: timeZone.trim(), customActivityId: custom?.id };
     const entry: QueuedPlannerSlot = { ...data, subject, operationId: crypto.randomUUID() };
     setBusy(true); setError(""); setNotice("");
@@ -253,7 +260,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       const fields = plannerConflictFields(entry);
       setTitle(entry.title); setCustomId(entry.customActivityId ?? "");
       setDate(fields.date); setTime(fields.time); setDuration(fields.duration);
-      setTimeZone(entry.timeZone); setOccurrence(entry.startsAt);
+      setTimeZone(entry.timeZone); setOccurrence(new Date(Math.floor(Date.parse(entry.startsAt) / 60_000) * 60_000).toISOString());
       setEditing(entry); setError(""); setNotice("");
     } catch { setError("This activity has invalid dates. Discard it and create a new one."); }
   }
@@ -450,7 +457,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           <label className="text-sm">Title<input className={field} required={!customId} disabled={Boolean(customId)} maxLength={160} value={custom?.title ?? title} onChange={e => setTitle(e.target.value)} /></label>
           <label className="text-sm">Date<input className={field} type="date" required value={date} onChange={e => { setDate(e.target.value); setOccurrence(""); }} /></label>
           <label className="text-sm">Start time<input className={field} type="time" required value={time} onChange={e => { setTime(e.target.value); setOccurrence(""); }} /></label>
-          <label className="text-sm">Duration (minutes)<input className={field} required type="number" min={1} max={1440} step={1} value={duration} onChange={e => setDuration(e.target.value)} /></label>
+          <label className="text-sm">Duration (minutes)<input className={field} required type={editing ? "text" : "number"} inputMode="decimal" min={1} max={1440} step={1} value={duration} onChange={e => setDuration(e.target.value)} /></label>
           <label className="text-sm">Timezone (e.g. America/New_York)<input className={field} required maxLength={80} value={timeZone} onChange={e => { setTimeZone(e.target.value); setOccurrence(""); }} /></label>
           <button type="button" className="btn-secondary self-end" onClick={() => {
             setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone); setOccurrence("");
