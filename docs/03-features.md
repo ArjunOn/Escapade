@@ -41,7 +41,7 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 - Step 1: Vibe selection (multi-select cards: Outdoor, Social, Relaxation, Culture, Sports, Creative)
 - Step 2: Budget tier (single-select: Budget-friendly, Balanced, Premium)
 - Step 3: Interests (tag cloud of 22 predefined tags)
-- Step 4: Location (free text + city quick-picks, geocoded via Nominatim)
+- Step 4: Location (free text and city quick picks, saved in the browser profile)
 - On completion: `updateUserProfile()` saves to Zustand, `onboardingCompleted: true` is set, user redirected to dashboard
 - RouteGuard enforces onboarding completion: any authenticated user with `onboardingCompleted === false` is redirected back to `/onboarding` regardless of what URL they try to access
 - Navbar/sidebar are hidden during onboarding via ShellWrapper's `BARE_ROUTES` list

@@ -784,3 +784,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Vibe, budget style, and interest buttons now expose selected state. Each step focuses its heading on arrival, and the city input has an accessible name.
 - Chromium verified Enter selects the Outdoor vibe and focus moves to the heading on each subsequent step for both synthetic accounts. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Scoped lint passed with one existing unused-variable warning. Manual screen-reader verification remains open.
+
+## M1 onboarding location privacy checkpoint
+
+- Finishing onboarding keeps the city in the browser profile and no longer sends it to the legacy geocoder. Removed the promise of live events near the entered city. Provider-backed location lookup remains gated.
+- Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium instrumented fetch during onboarding completion and verified no geocoder requests for either synthetic account.

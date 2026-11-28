@@ -165,8 +165,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
           await clickButton('Continue');
           await until(() => evaluate('document.body.textContent.includes("Step ' + step + ' of 4") && document.activeElement.tagName === "H1"'), 'onboarding step ' + step);
         }
+        await evaluate(`(() => {
+          const fetchOriginal = window.fetch;
+          window.onboardingGeocoderRequests = 0;
+          window.fetch = (...args) => {
+            if (String(args[0]).includes('nominatim.openstreetmap.org')) window.onboardingGeocoderRequests++;
+            return fetchOriginal.apply(window, args);
+          };
+        })()`);
         await clickButton("Let's go");
         await until(() => evaluate('location.pathname === "/"'), 'onboarding completion');
+        assert.equal(await evaluate("window.onboardingGeocoderRequests"), 0);
         onboarded.add(index);
       }
       const query = '?fixture=' + ++navigation;

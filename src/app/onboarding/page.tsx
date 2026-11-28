@@ -68,26 +68,10 @@ export default function OnboardingPage() {
   const toggleInterest = (t: string) =>
     setInterests(p => p.includes(t) ? p.filter(x => x !== t) : [...p, t]);
 
-  const finish = async () => {
-    // Geocode the city using Nominatim (free, no API key)
-    let lat: number | undefined;
-    let lng: number | undefined;
-    try {
-      const geo = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(location)}&format=json&limit=1`,
-        { headers: { "User-Agent": "Escapade/1.0" } }
-      );
-      if (geo.ok) {
-        const results = await geo.json();
-        if (results.length > 0) {
-          lat = parseFloat(results[0].lat);
-          lng = parseFloat(results[0].lon);
-        }
-      }
-    } catch (_) {}
+  const finish = () => {
     updateUserProfile({
       vibes, budgetTier: budget, preferences: interests,
-      location, lat, lng, onboardingCompleted: true,
+      location: location.trim(), lat: undefined, lng: undefined, onboardingCompleted: true,
     });
     router.replace("/");
   };
@@ -228,7 +212,7 @@ export default function OnboardingPage() {
             <>
               <div>
                 <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">Where are you based?</h1>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">We&apos;ll find events near you using this location.</p>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">Your city is saved in your browser profile.</p>
               </div>
               <div className="space-y-3">
                 <div className="relative">
@@ -250,9 +234,6 @@ export default function OnboardingPage() {
                     </button>
                   ))}
                 </div>
-              </div>
-              <div className="p-3 rounded-xl bg-[var(--color-primary-light)] text-xs text-[var(--color-primary)] leading-relaxed">
-                📍 Events from Eventbrite and Ticketmaster will be searched within 30 miles of this location.
               </div>
             </>
           )}
