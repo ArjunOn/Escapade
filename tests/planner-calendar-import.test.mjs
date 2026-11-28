@@ -27,3 +27,22 @@ test('calendar preview refuses malformed structure and oversized files', () => {
   assert.equal(parsePlannerCalendar('x'.repeat(256 * 1024 + 1)), null);
   assert.equal(parsePlannerCalendar('BEGIN:VCALENDAR\nMETHOD:CANCEL\nEND:VCALENDAR'), null);
 });
+
+test('calendar preview resolves elapsed durations across clock changes and rejects conflicting ends', () => {
+  const timed = (uid, duration, explicitEnd = []) => [
+    'BEGIN:VEVENT', 'UID:' + uid, 'SUMMARY:Elapsed time',
+    'DTSTART;TZID=America/New_York:20261101T003000',
+    'DURATION:' + duration, ...explicitEnd, 'END:VEVENT',
+  ];
+  const result = parsePlannerCalendar(calendar(
+    timed('accepted', 'PT2H15M30S'),
+    timed('zero', 'PT0S'),
+    timed('overflow', 'PT99999999999999999H'),
+    timed('nominal-day', 'P1D'),
+    timed('conflict', 'PT1H', ['DTEND:20261101T060000Z']),
+  ));
+  assert.equal(result.skipped, 4);
+  assert.deepEqual(result.events.map(({ startsAt, endsAt }) => [startsAt, endsAt]), [
+    ['2026-11-01T04:30:00.000Z', '2026-11-01T06:45:30.000Z'],
+  ]);
+});

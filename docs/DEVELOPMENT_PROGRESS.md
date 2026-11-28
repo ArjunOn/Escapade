@@ -809,3 +809,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Definitive approval rejections retire the draft's approval controls and explain how to recover. Uncertain failures keep the selected items locked for an exact retry.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised a draft expired in the disposable database, generated an editable replacement, and saved that replacement after retrying an interrupted request.
+
+## M3 calendar duration import checkpoint
+
+- Timed calendar imports now accept a positive elapsed duration in hours, minutes or seconds when no explicit end is supplied. End times use elapsed time across clock changes. Conflicting ends, overflow and nominal day or week durations remain unsupported.
+- All 55 unit tests, scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised selection, save and replay using a duration-based calendar file.

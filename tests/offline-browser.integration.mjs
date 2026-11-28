@@ -465,7 +465,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const importDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
     const basicDay = importDay.replace(/-/g, '');
     const exportEvent = (title, hour) => ['BEGIN:VEVENT', 'UID:' + hour + '@example.test', 'SUMMARY:' + title,
-      'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DTEND:' + basicDay + 'T' + hour + '3000Z', 'END:VEVENT'];
+      'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:PT30M', 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
       ...exportEvent(skippedItem, '19'), 'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';

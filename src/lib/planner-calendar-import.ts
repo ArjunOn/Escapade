@@ -30,17 +30,30 @@ function instant(property?: Property) {
   }
 }
 
+function elapsedEnd(start: string, duration: Property): string | null {
+  if (duration.parameters) return null;
+  const parts = /^\+?PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(duration.value);
+  if (!parts) return null;
+  const [, hours = "0", minutes = "0", seconds = "0"] = parts;
+  const milliseconds = (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
+  if (!Number.isSafeInteger(milliseconds) || milliseconds <= 0) return null;
+  const end = new Date(Date.parse(start) + milliseconds);
+  return Number.isFinite(+end) && end.getUTCFullYear() <= 9999 ? end.toISOString() : null;
+}
+
 function readEvent(properties: Map<string, Property>): CalendarEvent | null {
-  if (["RRULE", "RDATE", "EXDATE", "RECURRENCE-ID", "DURATION"].some(key => properties.has(key)) ||
+  if (["RRULE", "RDATE", "EXDATE", "RECURRENCE-ID"].some(key => properties.has(key)) ||
     properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
   const start = instant(properties.get("DTSTART"));
-  const end = instant(properties.get("DTEND"));
+  const duration = properties.get("DURATION");
+  if (duration && properties.has("DTEND")) return null;
+  const endsAt = duration && start ? elapsedEnd(start.iso, duration) : instant(properties.get("DTEND"))?.iso;
   const uid = properties.get("UID")?.value.trim();
   const title = properties.get("SUMMARY")?.value.replace(/\\([nN,;\\])/g, (_, escaped: string) =>
     escaped.toLowerCase() === "n" ? " " : escaped).trim();
-  if (!start || !end || start.iso >= end.iso || !uid || uid.length > 512 || !title || title.length > 160 ||
+  if (!start || !endsAt || start.iso >= endsAt || !uid || uid.length > 512 || !title || title.length > 160 ||
     /[\u0000-\u001f\u007f]/.test(title + uid)) return null;
-  return { uid, title, startsAt: start.iso, endsAt: end.iso, timeZone: start.timeZone };
+  return { uid, title, startsAt: start.iso, endsAt, timeZone: start.timeZone };
 }
 
 export function parsePlannerCalendar(source: string) {
