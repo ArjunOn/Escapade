@@ -462,12 +462,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(downloaded.includes(draft), false);
     const importItem = 'Synthetic calendar import';
     const skippedItem = 'Unselected calendar event';
+    const overlappingItem = 'Overlapping calendar event';
     const importDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
     const basicDay = importDay.replace(/-/g, '');
-    const exportEvent = (title, hour) => ['BEGIN:VEVENT', 'UID:' + hour + '@example.test', 'SUMMARY:' + title,
+    const exportEvent = (title, hour, uid = hour) => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:PT30M', 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
-      ...exportEvent(skippedItem, '19'), 'END:VCALENDAR', ''].join('\r\n');
+      ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap'), 'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
       const panel = ${importControls};
@@ -507,6 +508,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }
     assert.deepEqual(await evaluate('window.calendarImportStatuses'), [201, 200]);
     assert.deepEqual(await fixture.verify(skippedItem, importDay), []);
+    await evaluate(`[...(${importControls}).querySelectorAll("label")]
+      .find(label => label.textContent.includes(${JSON.stringify(overlappingItem)})).querySelector("input").click()`);
+    await clickButton('Import selected events');
+    const rejectedImport = await until(async () => (await queue()).find(row =>
+      row.title === overlappingItem && row.conflict === 'This time overlaps a synced activity.'), 'overlapping calendar event rejected');
+    assert.deepEqual(await fixture.verify(overlappingItem, importDay), []);
+    await clickButton('Revise');
+    await until(() => evaluate(`${field('Start time')}.value === "18:00"`), 'calendar conflict prefilled');
+    await evaluate(`(() => {
+      const input = ${field('Start time')};
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '19:30');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await clickButton('Queue revised activity');
+    const revisedImport = await until(async () => (await fixture.verify(overlappingItem, importDay))[0], 'revised calendar event saved');
+    assert.equal(revisedImport.startsAt, importDay + 'T19:30:00.000Z');
+    await until(async () => !(await queue()).some(row => row.operationId === rejectedImport.operationId ||
+      row.title === overlappingItem), 'rejected and replacement queue entries cleared');
+    assert.equal((await fixture.verify(importItem, importDay)).length, 1);
     await send('Page.navigate', { url: origin + '/ai' });
     await until(() => evaluate(`Boolean([...document.querySelectorAll("select option")]
       .find(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}))`), 'itinerary budget loaded');

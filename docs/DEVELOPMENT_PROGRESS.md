@@ -819,3 +819,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import preview shows both endpoints with seconds and timezone before the user selects events to save.
 - All 56 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. The round-trip test verified exported UTC instants across the repeated fall-back hour and a stable import key across exports. Chromium verified the preview's 30-minute interval, save and idempotent replay.
+
+## M3/M7 calendar import overlap recovery checkpoint
+
+- Chromium imported a timed event whose interval overlapped a synced slot. The server rejected it and the browser kept the request available for revision. Changing its start time and requeuing it saved the revised event at the expected UTC instant, cleared both queue entries, and left the original slot intact.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. This verification exercised the existing workflow without an application code change.
