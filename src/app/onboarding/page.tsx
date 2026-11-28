@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
@@ -52,6 +52,11 @@ export default function OnboardingPage() {
   }, [user, loading, router]);
 
   const [step, setStep] = useState(1);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    stepHeading.current?.focus();
+  }, [step]);
   const [vibes, setVibes] = useState<string[]>([]);
   const [budget, setBudget] = useState<UserProfile["budgetTier"]>("moderate");
   const [interests, setInterests] = useState<string[]>([]);
@@ -132,14 +137,14 @@ export default function OnboardingPage() {
           {step === 1 && (
             <>
               <div>
-                <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">What&apos;s your weekend vibe?</h2>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">What&apos;s your weekend vibe?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">Pick all that resonate — we&apos;ll find events that match.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {VIBES.map(v => {
                   const sel = vibes.includes(v.value);
                   return (
-                    <button key={v.value} onClick={() => toggleVibe(v.value)}
+                    <button key={v.value} aria-pressed={sel} onClick={() => toggleVibe(v.value)}
                       className={cn("p-4 rounded-xl text-left border transition-all",
                         sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] bg-white hover:border-gray-300"
                       )}>
@@ -160,14 +165,14 @@ export default function OnboardingPage() {
           {step === 2 && (
             <>
               <div>
-                <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">How do you like to spend?</h2>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">How do you like to spend?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">This helps us filter events to your comfort zone.</p>
               </div>
               <div className="space-y-3">
                 {BUDGETS.map(b => {
                   const sel = budget === b.id;
                   return (
-                    <button key={b.id} onClick={() => setBudget(b.id as UserProfile["budgetTier"])}
+                    <button key={b.id} aria-pressed={sel} onClick={() => setBudget(b.id as UserProfile["budgetTier"])}
                       className={cn("w-full p-4 rounded-xl text-left border flex items-start gap-4 transition-all",
                         sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] bg-white hover:border-gray-300"
                       )}>
@@ -195,14 +200,14 @@ export default function OnboardingPage() {
           {step === 3 && (
             <>
               <div>
-                <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">What are you into?</h2>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">What are you into?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">Select your interests so we can recommend the right events.</p>
               </div>
               <div className="flex flex-wrap gap-2 max-h-64 overflow-y-auto pr-1">
                 {INTERESTS.map(tag => {
                   const sel = interests.includes(tag);
                   return (
-                    <button key={tag} onClick={() => toggleInterest(tag)}
+                    <button key={tag} aria-pressed={sel} onClick={() => toggleInterest(tag)}
                       className={cn("px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                         sel ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
                             : "bg-white border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-gray-300"
@@ -222,13 +227,13 @@ export default function OnboardingPage() {
           {step === 4 && (
             <>
               <div>
-                <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">Where are you based?</h2>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">Where are you based?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">We&apos;ll find events near you using this location.</p>
               </div>
               <div className="space-y-3">
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input aria-label="City"
                     value={location} onChange={e => setLocation(e.target.value)}
                     placeholder="City, State (e.g. Detroit, MI)"
                     className="w-full pl-9 pr-3 py-3 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"

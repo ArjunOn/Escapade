@@ -156,10 +156,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         await send('Page.navigate', { url: origin + '/onboarding' });
         await until(() => evaluate('location.pathname === "/onboarding" && document.body.textContent.includes("Step 1 of 4")'),
           'onboarding for account ' + index);
-        await clickButton('Outdoor');
+        const outdoor = '[...document.querySelectorAll("button[aria-pressed]")].find(button => button.textContent.includes("Outdoor"))';
+        await until(() => evaluate(`${outdoor}?.getAttribute("aria-pressed") === "false"`), 'unselected onboarding vibe');
+        await evaluate(`${outdoor}.focus()`);
+        await press('Enter', 'Enter', 13);
+        await until(() => evaluate(`${outdoor}?.getAttribute("aria-pressed") === "true"`), 'keyboard selects onboarding vibe');
         for (const step of [2, 3, 4]) {
           await clickButton('Continue');
-          await until(() => evaluate('document.body.textContent.includes("Step ' + step + ' of 4")'), 'onboarding step ' + step);
+          await until(() => evaluate('document.body.textContent.includes("Step ' + step + ' of 4") && document.activeElement.tagName === "H1"'), 'onboarding step ' + step);
         }
         await clickButton("Let's go");
         await until(() => evaluate('location.pathname === "/"'), 'onboarding completion');

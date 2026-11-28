@@ -779,3 +779,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Updated muted text in both themes. On the shared hover background, the contrast ratio rose from 2.25 to 4.74 in light mode and from 2.06 to 4.59 in dark mode.
 - All 54 unit tests and scoped lint passed. The two new checks cover primary, secondary and muted text against four shared neutral surfaces in both themes. Component-specific colors, rendered contrast, and screen-reader acceptance remain open. The browser and database suites were not rerun for this token change.
+
+## M1 onboarding keyboard checkpoint
+
+- Vibe, budget style, and interest buttons now expose selected state. Each step focuses its heading on arrival, and the city input has an accessible name.
+- Chromium verified Enter selects the Outdoor vibe and focus moves to the heading on each subsequent step for both synthetic accounts. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Scoped lint passed with one existing unused-variable warning. Manual screen-reader verification remains open.
