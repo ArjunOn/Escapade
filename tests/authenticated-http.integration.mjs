@@ -598,6 +598,13 @@ try {
       revokeDevice: async id => request(owner, 'DELETE', '/api/v1/planner/devices', 204, { id },
         { 'X-Escapade-Subject': users[0].id }),
       itineraryBudgetId: created.budget.id,
+      expireItineraryDrafts: async () => {
+        const { count } = await fixtureDb.itineraryDraft.updateMany({
+          where: { userId: exportOwner.id, budgetId: created.budget.id, expiresAt: { gt: new Date() } },
+          data: { expiresAt: new Date() },
+        });
+        assert.ok(count > 0);
+      },
       verifyEditedItinerary: async () => {
         const { slots } = await request(owner, 'GET', approvedPath, 200);
         assert.deepEqual(slots.map(slot => slot.title), ['Synthetic art itinerary available', 'Synthetic art itinerary keep']);

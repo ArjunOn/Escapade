@@ -804,3 +804,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Before approval, each selectable activity shows its start and end with the browser timezone. The approval screen explicitly states that the selected activities will be scheduled and their costs committed in the synced budget.
 - Scoped lint, production build, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. Chromium verified the displayed time intervals and effect disclosure, then exercised the existing edited approval and exact retry.
+
+## M2 rejected itinerary draft recovery checkpoint
+
+- Definitive approval rejections retire the draft's approval controls and explain how to recover. Uncertain failures keep the selected items locked for an exact retry.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised a draft expired in the disposable database, generated an editable replacement, and saved that replacement after retrying an interrupted request.

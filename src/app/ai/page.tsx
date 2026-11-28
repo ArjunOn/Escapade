@@ -23,7 +23,7 @@ type DraftApproval = {
 interface Message { role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; }
 
 function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: string }) {
-  const [status, setStatus] = useState<"ready" | "saving" | "saved">("ready");
+  const [status, setStatus] = useState<"ready" | "saving" | "saved" | "rejected">("ready");
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(() => draft.items.map(item => item.eventId));
   const [attempted, setAttempted] = useState(false);
@@ -43,9 +43,14 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
         body: JSON.stringify({ ...draft, items }),
       });
       if (!response.ok) {
-        setError(response.status === 409 ? "The draft expired or its listings, schedule, or budget changed. Generate a new draft."
-          : "Could not save the draft. Try again.");
-        setStatus("ready");
+        const rejected = [400, 401, 403, 404, 409].includes(response.status);
+        setError(response.status === 409 || response.status === 404
+          ? "This draft is no longer available or its listings, schedule, or budget changed. Generate a new draft."
+          : response.status === 401 || response.status === 403
+            ? "Your session changed. Sign in again before generating another draft."
+            : rejected ? "This draft could not be approved. Generate a new draft."
+              : "Could not save the draft. Retry to confirm the same save.");
+        setStatus(rejected ? "rejected" : "ready");
         return;
       }
       setStatus("saved");
@@ -57,7 +62,7 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
 
   return <div className="mt-3 space-y-1">
     {status === "saved" ? <p role="status">Saved to your synced planner and budget.</p>
-      : <>
+      : status !== "rejected" && <>
         <fieldset disabled={attempted} className="space-y-1">
           <legend className="font-medium">Activities to save</legend>
           {draft.items.map(item => <label key={item.eventId} className="flex items-center gap-2">

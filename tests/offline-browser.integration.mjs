@@ -540,6 +540,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         Date.parse(times[0].dateTime) < Date.parse(times[1].dateTime);
     })`), true);
     assert.equal(await evaluate('document.body.textContent.includes("commits their costs in your budget")'), true);
+    await fixture.expireItineraryDrafts();
+    await clickButton('Approve and save itinerary');
+    await until(() => evaluate('document.body.textContent.includes("Generate a new draft.")'), 'expired draft rejected');
+    assert.equal(await evaluate(`${options}.length`), 0);
+    await evaluate('document.querySelector(\'input[aria-label="Planner message"]\').focus()');
+    await send('Input.insertText', { text: 'Plan an art itinerary' });
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate(`${options}.length === 2`), 'replacement draft is independently editable');
     await evaluate(`[...${options}].find(input => input.parentElement.textContent.includes("itinerary omit")).click()`);
     await until(() => evaluate('document.body.textContent.includes("Selected total $7.25")'), 'edited itinerary total');
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/itineraries'] });
