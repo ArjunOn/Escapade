@@ -834,3 +834,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Associated sign-in and password reset fields with their labels and field errors. The password visibility toggle has an accessible name and is in the keyboard tab order.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium checked the sign-in field labels, toggled password visibility with Enter, and completed returning sign-in. Manual screen-reader and hosted password reset verification remain open.
+
+## M1 sign-up form accessibility checkpoint
+
+- Associated all four registration fields with their labels and validation messages. Both password visibility controls now have accessible names and can be reached with Tab.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified labels, tab order, keyboard activation and the invalid email association. This test submits only an invalid form and does not verify hosted account creation.

@@ -244,10 +244,10 @@ function SignupForm() {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {/* Full name */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Full name</label>
+                <label htmlFor="signup-name" className="text-xs font-semibold text-[var(--color-text-secondary)]">Full name</label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input id="signup-name" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "signup-name-error" : undefined}
                     type="text"
                     autoComplete="name"
                     value={name}
@@ -262,7 +262,7 @@ function SignupForm() {
                   />
                 </div>
                 {errors.name && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="signup-name-error" className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {errors.name}
                   </p>
                 )}
@@ -270,10 +270,10 @@ function SignupForm() {
 
               {/* Email */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Email</label>
+                <label htmlFor="signup-email" className="text-xs font-semibold text-[var(--color-text-secondary)]">Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input id="signup-email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "signup-email-error" : undefined}
                     type="email"
                     autoComplete="email"
                     value={email}
@@ -288,7 +288,7 @@ function SignupForm() {
                   />
                 </div>
                 {errors.email && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="signup-email-error" className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {errors.email}
                   </p>
                 )}
@@ -296,10 +296,10 @@ function SignupForm() {
 
               {/* Password */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Password</label>
+                <label htmlFor="signup-password" className="text-xs font-semibold text-[var(--color-text-secondary)]">Password</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input id="signup-password" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "signup-password-error" : undefined}
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     value={password}
@@ -312,8 +312,8 @@ function SignupForm() {
                         : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
                     )}
                   />
-                  <button type="button" onClick={() => setShowPassword(s => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors" tabIndex={-1}>
+                  <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(s => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors">
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
@@ -330,7 +330,7 @@ function SignupForm() {
                   </div>
                 )}
                 {errors.password && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="signup-password-error" className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {errors.password}
                   </p>
                 )}
@@ -338,10 +338,10 @@ function SignupForm() {
 
               {/* Confirm password */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Confirm password</label>
+                <label htmlFor="signup-confirmPassword" className="text-xs font-semibold text-[var(--color-text-secondary)]">Confirm password</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input id="signup-confirmPassword" aria-invalid={Boolean(errors.confirmPassword)} aria-describedby={errors.confirmPassword ? "signup-confirmPassword-error" : undefined}
                     type={showConfirm ? "text" : "password"}
                     autoComplete="new-password"
                     value={confirmPassword}
@@ -360,14 +360,14 @@ function SignupForm() {
                     {confirmPassword && confirmPassword === password && (
                       <CheckCircle2 className="w-4 h-4 text-green-500" />
                     )}
-                    <button type="button" onClick={() => setShowConfirm(s => !s)}
-                      className="text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors" tabIndex={-1}>
+                    <button type="button" aria-label={showConfirm ? "Hide password confirmation" : "Show password confirmation"} onClick={() => setShowConfirm(s => !s)}
+                      className="text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors">
                       {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
                 {errors.confirmPassword && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="signup-confirmPassword-error" className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {errors.confirmPassword}
                   </p>
                 )}

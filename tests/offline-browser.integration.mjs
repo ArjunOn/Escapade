@@ -143,6 +143,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       })()`), 'button ' + text);
     }
 
+    await send('Page.navigate', { url: origin + '/signup' });
+    await until(() => evaluate('document.querySelector("#signup-password")?.labels.length === 1'), 'signup form available');
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('form input')].map(input => input.labels[0]?.textContent)`),
+      ['Full name', 'Email', 'Password', 'Confirm password']);
+    await evaluate('document.querySelector("#signup-password").focus()');
+    await press('Tab', 'Tab', 9);
+    assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Show password');
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate('document.querySelector("#signup-password").type === "text"'), 'keyboard shows signup password');
+    await press('Tab', 'Tab', 9);
+    assert.equal(await evaluate('document.activeElement.id'), 'signup-confirmPassword');
+    await press('Tab', 'Tab', 9);
+    assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Show password confirmation');
+    await clickButton('Create account');
+    await until(() => evaluate(`(() => {
+      const email = document.querySelector('#signup-email');
+      return email.getAttribute('aria-invalid') === 'true' &&
+        Boolean(document.getElementById(email.getAttribute('aria-describedby'))?.textContent.trim());
+    })()`), 'signup validation associates the email error');
+
     const onboarded = new Set();
     let navigation = 0;
     async function openPlannerAs(index) {
