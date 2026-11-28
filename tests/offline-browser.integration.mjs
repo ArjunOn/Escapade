@@ -516,6 +516,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Remember interest');
     await until(() => evaluate(`(${memory}).textContent.includes("Printmaking · Expires")`), 'memory interest displayed');
     await clickButton('Turn off and delete interests');
+    await clickButton('Keep planner memory on');
+    await until(() => evaluate(`(${memory}).textContent.includes("Printmaking · Expires")`), 'cancel keeps remembered interest');
+    await clickButton('Turn off and delete interests');
+    await clickButton('Confirm turn off and delete');
     await until(() => evaluate(`(${memory}).textContent.includes("Turn on planner memory")`), 'planner memory revoked');
     assert.equal(await evaluate(`(${memory}).textContent.includes("Printmaking")`), false);
     await evaluate(`(${memory}).querySelector("summary").click()`);

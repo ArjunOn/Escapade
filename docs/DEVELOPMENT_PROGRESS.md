@@ -794,3 +794,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Editing the city clears stale saved coordinates. Other edits preserve the coordinates. The forecast button and forecast heading identify Detroit when the planner uses its default coordinates.
 - All 54 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. The store test verified stale coordinates are absent from persisted profile data. Chromium checked the Detroit fallback with a synthetic weather response. Live weather was not exercised.
+
+## M2 planner memory revocation confirmation checkpoint
+
+- Before the planner turns off memory and permanently clears saved interests, it shows the consequence and offers a way to cancel. Chromium verified cancellation preserves the interest and confirmation removes it and disables memory.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed.

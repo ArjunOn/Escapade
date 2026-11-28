@@ -10,6 +10,7 @@ export function PlannerMemorySettings({ subject }: { subject: string }) {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [interest, setInterest] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmRevocation, setConfirmRevocation] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export function PlannerMemorySettings({ subject }: { subject: string }) {
       if (!refreshed.ok) throw new Error("Memory unavailable");
       setMemory(await refreshed.json());
       if (method === "POST") setInterest("");
+      if (method === "PUT") setConfirmRevocation(false);
     } catch {
       setError("Could not confirm the update. Reload to check your saved settings.");
     } finally {
@@ -61,11 +63,21 @@ export function PlannerMemorySettings({ subject }: { subject: string }) {
     <summary className="cursor-pointer font-medium">Planner memory</summary>
     <p className="my-2">Save interests for ranking itinerary suggestions. Interests expire after 30 days.</p>
     {error && <p role="alert">{error}</p>}
-    {memory && <button type="button" className="btn-secondary" disabled={busy}
-      onClick={() => void update("PUT", { allowed: !memory.allowed })}>
-      {memory.allowed ? "Turn off and delete interests" : "Turn on planner memory"}
-    </button>}
-    {memory?.allowed && <>
+    {memory && (confirmRevocation
+      ? <div role="group" aria-label="Confirm turning off planner memory" className="my-2 space-y-2">
+        <p>Turning off planner memory permanently deletes all saved interests.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" disabled={busy}
+            onClick={() => setConfirmRevocation(false)}>Keep planner memory on</button>
+          <button type="button" className="btn-primary" disabled={busy}
+            onClick={() => void update("PUT", { allowed: false })}>Confirm turn off and delete</button>
+        </div>
+      </div>
+      : <button type="button" className="btn-secondary" disabled={busy}
+        onClick={() => memory.allowed ? setConfirmRevocation(true) : void update("PUT", { allowed: true })}>
+        {memory.allowed ? "Turn off and delete interests" : "Turn on planner memory"}
+      </button>)}
+    {memory?.allowed && !confirmRevocation && <>
       <ul className="my-2 max-h-28 overflow-y-auto">
         {memory.items.map(item => <li key={item.id} className="flex items-center justify-between gap-1">
           <span>{item.interest} · Expires {item.expiresAt.slice(0, 10)} UTC</span>
