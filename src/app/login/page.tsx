@@ -198,10 +198,10 @@ export default function LoginPage() {
                     </div>
                   )}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Email address</label>
+                    <label htmlFor="reset-email" className="text-xs font-semibold text-[var(--color-text-secondary)]">Email address</label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                      <input
+                      <input id="reset-email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "reset-email-error" : undefined}
                         type="email"
                         autoComplete="email"
                         value={email}
@@ -216,7 +216,7 @@ export default function LoginPage() {
                       />
                     </div>
                     {errors.email && (
-                      <p className="text-xs text-red-600 flex items-center gap-1">
+                      <p id="reset-email-error" className="text-xs text-red-600 flex items-center gap-1">
                         <AlertCircle className="w-3 h-3" /> {errors.email}
                       </p>
                     )}
@@ -299,10 +299,10 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {/* Email */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Email</label>
+                <label htmlFor="login-email" className="text-xs font-semibold text-[var(--color-text-secondary)]">Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input id="login-email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined}
                     type="email"
                     autoComplete="email"
                     value={email}
@@ -321,7 +321,7 @@ export default function LoginPage() {
                   />
                 </div>
                 {errors.email && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="login-email-error" className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {errors.email}
                   </p>
                 )}
@@ -330,7 +330,7 @@ export default function LoginPage() {
               {/* Password */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Password</label>
+                  <label htmlFor="login-password" className="text-xs font-semibold text-[var(--color-text-secondary)]">Password</label>
                   <button
                     type="button"
                     onClick={() => { setForgotMode(true); setErrors({}); }}
@@ -341,7 +341,7 @@ export default function LoginPage() {
                 </div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input
+                  <input id="login-password" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined}
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     value={password}
@@ -356,15 +356,15 @@ export default function LoginPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(s => !s)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors"
-                    tabIndex={-1}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {errors.password && (
-                  <p className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="login-password-error" className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {errors.password}
                   </p>
                 )}

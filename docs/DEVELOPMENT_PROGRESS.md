@@ -829,3 +829,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Revising a rejected import preserves its exact elapsed duration unless the user enters a new one. An unchanged start retains its original precision and selected occurrence.
 - Scoped lint and the production build passed after narrowing the revision state to queued creations. Two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium moved a rejected 30-minute, 30-second import and verified the exact saved end time.
+
+## M1 login form accessibility checkpoint
+
+- Associated sign-in and password reset fields with their labels and field errors. The password visibility toggle has an accessible name and is in the keyboard tab order.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium checked the sign-in field labels, toggled password visibility with Enter, and completed returning sign-in. Manual screen-reader and hosted password reset verification remain open.

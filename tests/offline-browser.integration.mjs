@@ -753,6 +753,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       Boolean(document.querySelector('input[type="email"]'))`), 'protected budget directs signed-out browser to login');
     assert.equal(await evaluate(`document.body.textContent.includes("Synthetic direct expense")`), false);
     assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+    assert.equal(await evaluate('document.querySelector("#login-email").labels[0].textContent'), 'Email');
+    assert.equal(await evaluate('document.querySelector("#login-password").labels[0].textContent'), 'Password');
+    await evaluate(`document.querySelector('button[aria-label="Show password"]').focus()`);
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate('document.querySelector("#login-password").type === "text"'), 'keyboard shows password');
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate('document.querySelector("#login-password").type === "password"'), 'keyboard hides password');
     for (const [selector, value] of [['input[type="email"]', fixture.users[0].email],
       ['input[type="password"]', 'fixture-password']]) {
       await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
