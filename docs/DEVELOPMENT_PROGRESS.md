@@ -789,3 +789,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Finishing onboarding keeps the city in the browser profile and no longer sends it to the legacy geocoder. Removed the promise of live events near the entered city. Provider-backed location lookup remains gated.
 - Scoped lint, production build with TypeScript checking, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium instrumented fetch during onboarding completion and verified no geocoder requests for either synthetic account.
+
+## M1 profile coordinates and forecast labeling checkpoint
+
+- Editing the city clears stale saved coordinates. Other edits preserve the coordinates. The forecast button and forecast heading identify Detroit when the planner uses its default coordinates.
+- All 54 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. The store test verified stale coordinates are absent from persisted profile data. Chromium checked the Detroit fallback with a synthetic weather response. Live weather was not exercised.

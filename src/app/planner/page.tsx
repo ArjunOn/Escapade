@@ -159,14 +159,14 @@ export default function PlannerPage() {
         <p className="text-sm">Loading a forecast sends {location ? "your approximate saved location" : "approximate Detroit coordinates"} to Open-Meteo.</p>
         {forecastLoading || weather.length > 0
           ? <button type="button" className="btn-secondary" onClick={hideForecast}>Hide forecast</button>
-          : <button type="button" className="btn-secondary" onClick={() => void loadForecast()}>Load local forecast</button>}
+          : <button type="button" className="btn-secondary" onClick={() => void loadForecast()}>{location ? "Load local forecast" : "Load Detroit forecast"}</button>}
         {forecastLoading && <p role="status">Loading forecast…</p>}
         {!forecastLoading && currentForecast && !weather.length && <p role="status">Forecast unavailable.</p>}
       </section>}
       {/* Weather Strip */}
       {weather.length > 0 && (
         <div className="card p-3">
-          <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-2">7-Day Forecast</p>
+          <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-2">7-Day Forecast · {location?.location || (location ? "Saved location" : "Detroit")}</p>
           <div className="grid grid-cols-7 gap-1">
             {weather.slice(0, 7).map((day, i) => {
               const date = new Date(day.date + "T00:00:00");

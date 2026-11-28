@@ -186,8 +186,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     assert.equal(weatherNetworkRequests, 0);
     await evaluate(installWeatherFixture);
-    await clickButton('Load local forecast');
-    await until(() => evaluate('document.body.textContent.includes("7-Day Forecast")'), 'synthetic weather forecast rendered');
+    await clickButton('Load Detroit forecast');
+    await until(() => evaluate('document.body.textContent.includes("7-Day Forecast · Detroit")'), 'synthetic weather forecast rendered');
     const [weatherRequest] = await evaluate('window.plannerWeatherRequests');
     assert.match(weatherRequest.latitude, /^-?\d+\.\d$/);
     assert.match(weatherRequest.longitude, /^-?\d+\.\d$/);

@@ -210,7 +210,12 @@ export const useAppStore = create<AppState>()(
                 if (!subject) return;
 
                 set((state) => {
-                    const nextProfile = { ...state.userProfile!, ...profile };
+                    const locationChanged = profile.location !== undefined && profile.location !== state.userProfile?.location;
+                    const nextProfile = {
+                        ...state.userProfile!,
+                        ...(locationChanged && { lat: undefined, lng: undefined }),
+                        ...profile,
+                    };
                     return {
                         userProfile: nextProfile,
                         accounts: {

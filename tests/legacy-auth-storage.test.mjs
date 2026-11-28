@@ -31,6 +31,14 @@ test('legacy storage preserves data separately and keys active data to the auth 
     assert.equal(persisted.userProfile, undefined);
     state.setAuthUser('subject-a', email);
     assert.deepEqual(useAppStore.getState().activities, []);
+    state.updateUserProfile({ location: 'Fixture City', lat: 10, lng: 20 });
+    state.updateUserProfile({ location: 'Fixture City', name: 'Renamed' });
+    assert.equal(useAppStore.getState().userProfile.lat, 10);
+    state.updateUserProfile({ location: 'Different Fixture City' });
+    const updatedProfile = JSON.parse(stored).state.accounts['subject-a'].userProfile;
+    assert.equal(updatedProfile.location, 'Different Fixture City');
+    assert.equal(updatedProfile.lat, undefined);
+    assert.equal(updatedProfile.lng, undefined);
     state.setWeeklySavingsGoal(32);
     state.setAuthUser('subject-b', email);
     assert.equal(useAppStore.getState().weeklySavingsGoal, 0);
