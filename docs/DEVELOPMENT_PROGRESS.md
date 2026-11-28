@@ -814,3 +814,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Timed calendar imports now accept a positive elapsed duration in hours, minutes or seconds when no explicit end is supplied. End times use elapsed time across clock changes. Conflicting ends, overflow and nominal day or week durations remain unsupported.
 - All 55 unit tests, scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised selection, save and replay using a duration-based calendar file.
+
+## M3 calendar preview timing checkpoint
+
+- Calendar import preview shows both endpoints with seconds and timezone before the user selects events to save.
+- All 56 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. The round-trip test verified exported UTC instants across the repeated fall-back hour and a stable import key across exports. Chromium verified the preview's 30-minute interval, save and idempotent replay.

@@ -4,6 +4,13 @@ import { useRef, useState } from "react";
 import { calendarImportOperationId, maxCalendarBytes, parsePlannerCalendar } from "@/lib/planner-calendar-import";
 import { storeImportedPlannerSlots } from "@/lib/planner-offline";
 
+function formatCalendarTime(instant: string, timeZone: string) {
+  return new Date(instant).toLocaleString(undefined, {
+    timeZone, year: "numeric", month: "short", day: "numeric",
+    hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
+  });
+}
+
 export function PlannerCalendarImport({ subject, onQueued }: { subject: string; onQueued: () => void }) {
   const [preview, setPreview] = useState<ReturnType<typeof parsePlannerCalendar>>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -62,9 +69,14 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
               const checked = change.target.checked;
               setSelected(ids => checked ? [...ids, event.uid] : ids.filter(id => id !== event.uid));
             }} />
-            <span>{event.title} · {new Date(event.startsAt).toLocaleString(undefined, {
-              timeZone: event.timeZone, dateStyle: "medium", timeStyle: "short",
-            })} {event.timeZone}</span>
+            <span>
+              {event.title}
+              <span className="block text-[var(--color-text-secondary)]">
+                <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone)}</time>
+                {" to "}
+                <time dateTime={event.endsAt}>{formatCalendarTime(event.endsAt, event.timeZone)}</time>
+              </span>
+            </span>
           </label>)}
         </fieldset>
         <button type="button" className="btn-secondary" disabled={busy || !selected.length}

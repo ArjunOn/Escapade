@@ -480,6 +480,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`);
     const selection = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(importItem)}))?.querySelector('input')`;
     await until(() => evaluate(`Boolean(${selection})`), 'calendar preview available');
+    assert.equal(await evaluate(`(() => {
+      const [start, end] = (${selection}).closest('label').querySelectorAll('time[datetime]');
+      return Date.parse(end.dateTime) - Date.parse(start.dateTime);
+    })()`), 30 * 60_000);
     assert.deepEqual(await fixture.verify(importItem, importDay), []);
     await evaluate(`(() => {
       const send = window.fetch.bind(window);
