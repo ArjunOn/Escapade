@@ -839,3 +839,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Associated all four registration fields with their labels and validation messages. Both password visibility controls now have accessible names and can be reached with Tab.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified labels, tab order, keyboard activation and the invalid email association. This test submits only an invalid form and does not verify hosted account creation.
+
+## M1 sign-up rate-limit and confirmation checkpoint
+
+- A rate-limit response keeps the user on sign-up, announces the error, and leaves the form available for retry. It no longer triggers automatic password sign-in or presents onboarding after a rejected request.
+- Chromium verified the 429 response, no automatic password grant, and the confirmation screen for a successful signup response without a session. The budget API remained unauthorized. Production build, scoped lint, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Real email delivery and link confirmation remain open.

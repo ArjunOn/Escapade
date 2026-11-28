@@ -34,17 +34,8 @@ export class AuthService {
     if (error) {
       const msg = error.message?.toLowerCase() || ''
 
-      // Rate-limit: account may have been created — try signing in
-      if (msg.includes('email rate limit') || msg.includes('rate limit')) {
-        if (data?.user) return { user: data.user as AuthUser, hasSession: false }
-        try {
-          const r = await this.supabase.auth.signInWithPassword({ email, password })
-          if (r.data?.user) return { user: r.data.user as AuthUser, hasSession: !!r.data.session }
-        } catch { /* swallow */ }
-        throw new AuthError(
-          'Account created — please sign in.',
-          'rate_limit',
-        )
+      if (error.status === 429 || msg.includes('rate limit')) {
+        throw new AuthError('Too many sign-up attempts. Wait a moment and try again.', 'rate_limit')
       }
 
       // Email already registered (explicit error)

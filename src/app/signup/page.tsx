@@ -142,8 +142,6 @@ function SignupForm() {
       const message = err instanceof Error && err.message ? err.message : "Sign up failed — please try again.";
       if (code === "email_exists") {
         setErrors({ email: "An account with this email already exists.", form: "already_exists" });
-      } else if (code === "rate_limit") {
-        router.replace("/onboarding");
       } else {
         setErrors({ form: message });
       }
@@ -219,7 +217,7 @@ function SignupForm() {
           <div className="card p-6 space-y-5">
             {/* Generic form error */}
             {errors.form && errors.form !== "already_exists" && (
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm animate-scale-in">
+              <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm animate-scale-in">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <p>{errors.form}</p>
               </div>

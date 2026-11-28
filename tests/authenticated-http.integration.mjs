@@ -31,6 +31,21 @@ const auth = createServer(async (request, response) => {
     response.statusCode = status;
     response.end(JSON.stringify(body));
   };
+  if (request.url === '/auth/v1/signup' && request.method === 'POST') {
+    try {
+      let raw = '';
+      for await (const chunk of request) raw += chunk;
+      const { email } = JSON.parse(raw);
+      if (email === 'signup-limited@example.test') {
+        send(429, { code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' });
+        return;
+      }
+      if (email === 'signup-pending@example.test') {
+        send(200, { ...users[0], id: '00000000-0000-4000-8000-000000000021', email, email_confirmed_at: null });
+        return;
+      }
+    } catch { /* Return fixture denial below. */ }
+  }
   if (request.url === '/auth/v1/token?grant_type=password' && request.method === 'POST') {
     try {
       let raw = '';

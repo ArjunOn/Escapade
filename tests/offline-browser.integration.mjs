@@ -162,6 +162,31 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return email.getAttribute('aria-invalid') === 'true' &&
         Boolean(document.getElementById(email.getAttribute('aria-describedby'))?.textContent.trim());
     })()`), 'signup validation associates the email error');
+    await evaluate(`(() => {
+      window.signupPasswordGrants = 0;
+      const original = window.fetch.bind(window);
+      window.fetch = (url, options) => {
+        if (String(url).includes('grant_type=password')) window.signupPasswordGrants++;
+        return original(url, options);
+      };
+    })()`);
+    for (const [id, value] of [
+      ['signup-name', 'Signup Fixture'], ['signup-email', 'signup-limited@example.test'],
+      ['signup-password', 'FixturePass123!'], ['signup-confirmPassword', 'FixturePass123!'],
+    ]) {
+      await evaluate(`document.getElementById(${JSON.stringify(id)}).focus()`);
+      await send('Input.insertText', { text: value });
+    }
+    await clickButton('Create account');
+    await until(() => evaluate('document.querySelector(\'[role="alert"]\')?.textContent.includes("Too many sign-up attempts.")'),
+      'signup rate limit stays on the form');
+    assert.equal(await evaluate('location.pathname'), '/signup');
+    assert.equal(await evaluate('window.signupPasswordGrants'), 0);
+    await evaluate('document.querySelector("#signup-email").focus(); document.querySelector("#signup-email").select()');
+    await send('Input.insertText', { text: 'signup-pending@example.test' });
+    await clickButton('Create account');
+    await until(() => evaluate('document.body.textContent.includes("Check your inbox") && document.body.textContent.includes("signup-pending@example.test")'), 'signup reports pending confirmation');
+    assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
 
     const onboarded = new Set();
     let navigation = 0;
