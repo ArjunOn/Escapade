@@ -534,6 +534,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await press('Enter', 'Enter', 13);
     const options = 'document.querySelectorAll("fieldset input[type=checkbox]")';
     await until(() => evaluate(`${options}.length === 2`), 'editable itinerary draft');
+    assert.equal(await evaluate(`[...${options}].every(input => {
+      const times = [...input.closest('label').querySelectorAll('time[datetime]')];
+      return times.length === 2 && times.every(time => time.textContent.trim()) &&
+        Date.parse(times[0].dateTime) < Date.parse(times[1].dateTime);
+    })`), true);
+    assert.equal(await evaluate('document.body.textContent.includes("commits their costs in your budget")'), true);
     await evaluate(`[...${options}].find(input => input.parentElement.textContent.includes("itinerary omit")).click()`);
     await until(() => evaluate('document.body.textContent.includes("Selected total $7.25")'), 'edited itinerary total');
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/itineraries'] });

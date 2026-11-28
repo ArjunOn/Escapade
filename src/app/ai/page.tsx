@@ -29,6 +29,9 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
   const [attempted, setAttempted] = useState(false);
   const items = draft.items.filter(item => selected.includes(item.eventId));
   const total = items.reduce((sum, item) => sum + BigInt(item.amountMinor), BigInt(0));
+  const scheduleTime = new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
   async function approve() {
     if (status !== "ready" || items.length === 0) return;
     setAttempted(true);
@@ -62,10 +65,18 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
               const checked = event.target.checked;
               setSelected(ids => checked ? [...ids, item.eventId] : ids.filter(id => id !== item.eventId));
             }} />
-            <span>{item.title} · <LedgerAmount amountMinor={item.amountMinor} currency="USD" /></span>
+            <span>
+              {item.title} · <LedgerAmount amountMinor={item.amountMinor} currency="USD" />
+              <span className="block text-xs text-[var(--color-text-secondary)]">
+                <time dateTime={item.startsAt}>{scheduleTime.format(new Date(item.startsAt))}</time>
+                {" to "}
+                <time dateTime={item.endsAt}>{scheduleTime.format(new Date(item.endsAt))}</time>
+              </span>
+            </span>
           </label>)}
         </fieldset>
         <p role="status">Selected total <LedgerAmount amountMinor={total.toString()} currency="USD" /></p>
+        <p>Approval schedules the selected activities and commits their costs in your budget.</p>
         <button type="button" className="btn-primary" disabled={status === "saving" || items.length === 0} onClick={approve}>
           {status === "saving" ? "Saving…" : "Approve and save itinerary"}
         </button>

@@ -799,3 +799,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Before the planner turns off memory and permanently clears saved interests, it shows the consequence and offers a way to cancel. Chromium verified cancellation preserves the interest and confirmation removes it and disables memory.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed.
+
+## M2 itinerary approval disclosure checkpoint
+
+- Before approval, each selectable activity shows its start and end with the browser timezone. The approval screen explicitly states that the selected activities will be scheduled and their costs committed in the synced budget.
+- Scoped lint, production build, two-account HTTP, Chromium and isolated PostgreSQL migration and restore passed. Chromium verified the displayed time intervals and effect disclosure, then exercised the existing edited approval and exact retry.
