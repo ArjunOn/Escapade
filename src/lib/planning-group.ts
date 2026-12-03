@@ -33,7 +33,7 @@ export async function createPrivatePlanningGroup(
 }
 
 export async function listPrivatePlanningGroups(
-  db: Pick<PrismaClient, "planningGroup">, actorId: string, after?: string, asOf = new Date(),
+  db: Pick<PrismaClient, "$transaction">, actorId: string, after?: string, asOf = new Date(),
 ) {
   const eligible = { authUserId: { not: null }, privatePlanningGroupAllowed: true } as const;
   const membership = {
@@ -45,7 +45,7 @@ export async function listPrivatePlanningGroups(
     ],
   };
   const limit = 50;
-  const rows = await db.planningGroup.findMany({
+  const rows = await db.$transaction(tx => tx.planningGroup.findMany({
     where: {
       ...(after && { id: { gt: after } }),
       owner: eligible,
@@ -57,7 +57,7 @@ export async function listPrivatePlanningGroups(
       id: true, name: true, ownerId: true,
       members: { where: membership, select: { state: true, role: true, invitationId: true, invitationExpiresAt: true } },
     },
-  });
+  }), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   const groups = rows.slice(0, limit).map(({ id, name, ownerId, members }) => {
     if (ownerId === actorId) return { id, name, role: "OWNER" as const };
     const member = members[0];

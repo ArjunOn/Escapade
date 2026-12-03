@@ -410,6 +410,21 @@ try {
   console.log('Verified sync device account binding, credential hashing, expiry and revocation.');
   console.log('Verified inventory capacity under concurrent requests, replay, expiry and owner-only release.');
   console.log('Verified private itinerary field minimization, owner-scoped publication, cancellation and revocation.');
+  const extraGroups = Array.from({ length: 51 }, (_, index) => ({
+    id: 'fixture-page-' + String(index).padStart(2, '0'),
+    ownerId: owner.id, name: 'Synthetic paginated group',
+  }));
+  await db.planningGroup.createMany({ data: extraGroups });
+  const pageOne = await listPrivatePlanningGroups(db, owner.id);
+  assert.equal(pageOne.groups.length, 50);
+  assert.equal(pageOne.nextCursor, pageOne.groups.at(-1).id);
+  const pageTwo = await listPrivatePlanningGroups(db, owner.id, pageOne.nextCursor);
+  assert.equal(pageTwo.groups.length, 1);
+  assert.equal(pageTwo.nextCursor, null);
+  const pages = [...pageOne.groups, ...pageTwo.groups];
+  assert.deepEqual(pages.map(row => row.id), extraGroups.map(row => row.id));
+  assert.ok(pages.every(row => row.role === 'OWNER' && !('invitation' in row)));
+  assert.deepEqual(await listPrivatePlanningGroups(db, first.id, pageOne.nextCursor), { groups: [], nextCursor: null });
   console.log('Verified private group invitations, role separation, revocation and stale-invite denial.');
   console.log('Verified identity resolution, safe provisioning, and owner-scoped goal mutations.');
   {

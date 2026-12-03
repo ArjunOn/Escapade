@@ -894,3 +894,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added a bounded internal listing for eligible owners and members, including unexpired invitations visible only to the intended invitee. Owner and active member entries omit invitation credentials.
 - Scoped lint, type checking, and isolated PostgreSQL migration and restore passed. The fixture verified owner and invitee projections, outsider denial, expiry at the deadline, active-member token omission, and hiding a group when its owner loses eligibility. The listing has no public endpoint.
+
+## M5 consistent private group pagination
+
+- The internal listing evaluates group eligibility and the caller's membership projection in one repeatable-read snapshot per page.
+- Scoped lint, type checking, and isolated PostgreSQL migration and restore passed. The fixture verified two pages of 50 and one group with no omissions or duplicates, and that another account could not use the owner's cursor to see groups. The first run used a group removed earlier in the fixture. The corrected test creates 51 standalone groups.
