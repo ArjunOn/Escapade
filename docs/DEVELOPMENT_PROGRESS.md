@@ -934,3 +934,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Members can view the shared itinerary for the selected planner week. Owners and editors can explicitly share a synced activity after seeing what will be copied. Owners can confirm withdrawal in the planner. Editor self-withdrawal is available through the API and remains open in the UI.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified owner publication, viewer visibility and absence of publish controls, owner withdrawal, and the empty itinerary in the viewer's session afterward.
+
+## M5 editor withdrawal in the shared itinerary
+
+- Shared itinerary listings report whether the caller can retract each publication without exposing the source slot or publisher identity. The planner uses this result to let editors withdraw their own publications.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The database fixture checked different withdrawal permissions for two publications visible to an editor. Chromium verified the editor could share and withdraw their own synced activity.

@@ -550,7 +550,7 @@ try {
   const shared = await request(owner, 'POST', groupItinerary, 200, share, ownerSubject);
   assert.deepEqual(await request(owner, 'POST', groupItinerary, 200, share, ownerSubject), shared);
   assert.deepEqual(Object.keys(shared.item).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
-  assert.deepEqual(await request(other, 'GET', itineraryQuery, 200, undefined, inviteeSubject), { items: [shared.item] });
+  assert.deepEqual(await request(other, 'GET', itineraryQuery, 200, undefined, inviteeSubject), { items: [{ ...shared.item, canRetract: false }] });
   const retract = { groupId: membership.groupId, itemId: shared.item.id, confirmed: true };
   await request(other, 'DELETE', groupItinerary, 404, retract, inviteeSubject);
   await request(owner, 'DELETE', groupItinerary, 204, retract, ownerSubject);
@@ -751,7 +751,7 @@ try {
         assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1450');
       },
       completionFixtureEnd: scheduled.startsAt,
-      createSlot: async input => (await request(owner, 'POST', '/api/v1/planner/slots', 201, input)).slot,
+      createSlot: async (input, account = 0) => (await request(account === 0 ? owner : other, 'POST', '/api/v1/planner/slots', 201, input)).slot,
       reviseSlot: async ({ id, revision, title, startsAt, endsAt, timeZone }) =>
         (await request(owner, 'PATCH', '/api/v1/planner/slots/' + id, 200, {
           expectedRevision: revision, operationId: crypto.randomUUID(), title, startsAt, endsAt, timeZone,

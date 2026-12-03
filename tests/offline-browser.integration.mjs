@@ -1003,6 +1003,33 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Leave group');
       await clickButton('Confirm leave group');
       await until(() => evaluate(`!${groupPanel}?.textContent.includes("Browser private group")`), 'private group left');
+      const editorTitle = 'Browser editor-owned slot';
+      const editorSlot = await fixture.createSlot({ operationId: crypto.randomUUID(), title: editorTitle,
+        startsAt: weekSlot.toISOString(), endsAt: new Date(+weekSlot + 10 * 60_000).toISOString(), timeZone: 'UTC' }, 1);
+      await openPlannerAs(0);
+      await until(() => evaluate(`Boolean(${groupPanel} && ${manage})`), 'owner invitation controls available');
+      await evaluate(`${manage}.querySelector("summary").click(); ${manage}.querySelector("input").focus()`);
+      await send('Input.insertText', { text: fixture.users[1].id });
+      await evaluate(`${manage}.querySelector("select").value = "EDITOR"`);
+      await groupButton('Invite member');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Invitation available to the selected account.")`), 'owner invited editor');
+      await openPlannerAs(1);
+      await clickButton('Accept invitation');
+      await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · editor") &&
+        !${groupPanel}.textContent.includes("editor invitation")`), 'editor accepted invitation');
+      await clickButton('View itinerary for Browser private group');
+      const slotId = JSON.stringify(editorSlot.id);
+      await until(() => evaluate(`[...${groupPanel}.querySelectorAll("select option")].some(option => option.value === ${slotId})`),
+        'editor slot available for sharing');
+      await evaluate(`(() => {
+        const option = [...${groupPanel}.querySelectorAll("select option")].find(option => option.value === ${slotId});
+        option.parentElement.value = option.value;
+        option.parentElement.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await clickButton('Share selected activity');
+      await clickButton('Withdraw ' + editorTitle);
+      await clickButton('Confirm withdraw activity');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Shared activity withdrawn.")`), 'editor withdrew their publication');
     });
     await openPlannerAs(0);
     console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');

@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 
 type Item = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string };
+type SharedItem = Item & { canRetract: boolean };
 const endpoint = "/api/v1/planning-groups/itinerary";
 
 export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
   groupId: string; role: "OWNER" | "EDITOR" | "VIEWER"; subject: string; from: string; to: string;
 }) {
-  const [items, setItems] = useState<Item[] | null>(null);
+  const [items, setItems] = useState<SharedItem[] | null>(null);
   const [slots, setSlots] = useState<Item[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
@@ -90,7 +91,7 @@ export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
     {!!items?.length && <ul className="space-y-2">{items.map(item => <li key={item.id}>
       <p>{item.title}</p>
       <p className="text-sm text-[var(--color-text-secondary)]">{formatTime(item.startsAt, item.timeZone)} to {formatTime(item.endsAt, item.timeZone)}</p>
-      {role === "OWNER" && (retract === item.id ? <div>
+      {item.canRetract && (retract === item.id ? <div>
         <p>Remove this activity from the group itinerary?</p>
         <button type="button" className="btn-secondary" disabled={busy}
           onClick={() => void modify("DELETE", item.id)}>Confirm withdraw activity</button>

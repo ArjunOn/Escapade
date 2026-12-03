@@ -189,7 +189,7 @@ try {
   assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 0);
   assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
   assert.deepEqual(Object.keys(published).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
-  assert.deepEqual(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), [published]);
+  assert.deepEqual(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), [{ ...published, canRetract: false }]);
   assert.equal(await listGroupItinerary(db, group.id, 'test-b', startsAt, endsAt), null);
   assert.equal(await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id), null);
   assert.equal(await revokePlanningGroupMember(db, group.id, first.id, first.id), false);
@@ -205,6 +205,10 @@ try {
   const editorItem = await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
   assert.ok(editorItem);
   assert.equal('reflection' in editorItem, false);
+  const editorItems = await listGroupItinerary(db, group.id, first.id, startsAt, endsAt);
+  assert.equal(editorItems.find(item => item.id === published.id).canRetract, false);
+  assert.equal(editorItems.find(item => item.id === editorItem.id).canRetract, true);
+  assert.ok(editorItems.every(item => !('sourceSlot' in item)));
   const editorArchive = (await readAccountExport(db, first.id)).archive.groups;
   assert.deepEqual(editorArchive.publications.map(item => item.sourceSlotId), [editorSlot.id]);
   assert.deepEqual(editorArchive.ownedGroups, []);
@@ -213,12 +217,12 @@ try {
   await setGroupEligibility(first.id, false);
   assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
   assert.deepEqual((await readAccountExport(db, first.id)).archive.groups.publications, []);
-  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [published]);
+  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [{ ...published, canRetract: true }]);
   assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
   assert.equal(await removeGroupItineraryItem(db, group.id, first.id, editorItem.id), true);
   await setGroupEligibility(first.id, true);
   assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
-  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [published]);
+  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [{ ...published, canRetract: true }]);
   const republished = await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
   assert.ok(republished && republished.id !== editorItem.id);
   assert.equal(await removeGroupItineraryItem(db, group.id, owner.id, republished.id), true);

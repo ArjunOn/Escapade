@@ -7,13 +7,17 @@ export async function listGroupItinerary(
   db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, from: Date, to: Date, take?: number,
 ) {
   return db.$transaction(async tx => {
-    if (!(await lockPlanningGroup(tx, groupId)).length ||
-        !await hasPlanningGroupPermission(tx, groupId, actorId, "read")) return null;
-    return tx.groupItineraryItem.findMany({
+    const [group] = await lockPlanningGroup(tx, groupId);
+    if (!group || !await hasPlanningGroupPermission(tx, groupId, actorId, "read")) return null;
+    const items = await tx.groupItineraryItem.findMany({
       where: { groupId, startsAt: { lt: to }, endsAt: { gt: from },
         sourceSlot: { cancelledAt: null, user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } } },
-      take, orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: sharedFields,
+      take, orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      select: { ...sharedFields, sourceSlot: { select: { userId: true } } },
     });
+    return items.map(({ sourceSlot, ...item }) => ({
+      ...item, canRetract: group.ownerId === actorId || sourceSlot.userId === actorId,
+    }));
   });
 }
 
