@@ -884,3 +884,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A verified non-owner can leave a private planning group even after losing eligibility. The same transaction revokes membership, retracts the member's itinerary publications, and removes allocations containing their share. The source planner slots and expense ledger remain private and intact.
 - Scoped lint, type checking, and disposable PostgreSQL migration and restore passed. The fixture verified itinerary and allocation withdrawal, owner and unverified-account denial, stale invitation rejection, and that eligibility restoration does not rejoin the group. This capability is internal and has no user-facing route yet.
+
+## M5 private planning group creation
+
+- Added an internal creation operation that checks verified owner eligibility under a database lock, validates the group name, and binds replay to the owner and operation ID.
+- Scoped lint, type checking, and isolated PostgreSQL migration and restore passed. The database fixture verified eligibility and identity denial, blank-name rejection, concurrent exact replay, and rejection of a changed name under the same operation ID. Public group creation stays gated.

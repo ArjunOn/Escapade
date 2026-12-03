@@ -20,7 +20,7 @@ import {
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
 import { readGroupExpenseShare, saveGroupExpenseAllocation } from '../src/lib/group-expense.ts';
 import {
-  acceptPlanningGroupInvitation, hasPlanningGroupPermission, invitePlanningGroupMember, leavePlanningGroup, revokePlanningGroupMember,
+  acceptPlanningGroupInvitation, createPrivatePlanningGroup, hasPlanningGroupPermission, invitePlanningGroupMember, leavePlanningGroup, revokePlanningGroupMember,
 } from '../src/lib/planning-group.ts';
 
 const target = new URL(process.env.DATABASE_URL);
@@ -94,13 +94,26 @@ try {
   await assert.rejects(db.goal.update({ where: otherOwner, data: { title: 'Denied' } }), { code: 'P2025' });
   await assert.rejects(db.goal.delete({ where: otherOwner }), { code: 'P2025' });
   assert.equal((await db.goal.findUnique({ where: { id: 'goal-a', userId: owner.id } })).title, 'Synthetic goal');
-  const group = await db.planningGroup.create({ data: { ownerId: owner.id, name: 'Synthetic planning group' } });
-  const allowed = (actorId, permission) => hasPlanningGroupPermission(db, group.id, actorId, permission);
   const setGroupEligibility = (id, allowed) => db.$executeRaw`
     UPDATE "User" SET "privatePlanningGroupAllowed" = ${allowed} WHERE id = ${id}
   `;
-  assert.equal(await allowed(owner.id, 'manage_members'), false);
+  const operationId = 'fixture-private-group';
+  const groupName = 'Synthetic planning group';
+  assert.equal(await createPrivatePlanningGroup(db, owner.id, operationId, groupName), null);
   await setGroupEligibility(owner.id, true);
+  await setGroupEligibility('test-b', true);
+  assert.equal(await createPrivatePlanningGroup(db, 'test-b', operationId, groupName), null);
+  await setGroupEligibility('test-b', false);
+  assert.equal(await createPrivatePlanningGroup(db, owner.id, operationId, ' '), null);
+  const [group, replayedGroup] = await Promise.all([
+    createPrivatePlanningGroup(db, owner.id, operationId, groupName),
+    createPrivatePlanningGroup(db, owner.id, operationId, ' ' + groupName),
+  ]);
+  assert.ok(group);
+  assert.deepEqual(replayedGroup, group);
+  assert.equal(await db.planningGroup.count({ where: { ownerId: owner.id } }), 1);
+  assert.equal(await createPrivatePlanningGroup(db, owner.id, operationId, 'Different group'), null);
+  const allowed = (actorId, permission) => hasPlanningGroupPermission(db, group.id, actorId, permission);
   assert.equal(await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER'), null);
   await setGroupEligibility(first.id, true);
   assert.equal(await allowed(owner.id, 'manage_members'), true);

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PlanningGroupRole, type PrismaClient } from "@prisma/client";
 
 type Permission = "read" | "edit" | "manage_members";
@@ -12,6 +12,24 @@ export async function lockEligibleGroupAccounts(db: Pick<PrismaClient, "$queryRa
     ORDER BY id FOR SHARE
   `;
   return rows.length === accounts.length;
+}
+
+export async function createPrivatePlanningGroup(
+  db: Pick<PrismaClient, "$transaction">, ownerId: string, operationId: string, name: string,
+) {
+  const title = name.trim();
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(operationId) || !title || title.length > 80 ||
+      /[\u0000-\u001f\u007f]/.test(title)) return null;
+  const id = createHash("sha256").update(JSON.stringify([ownerId, operationId])).digest("hex");
+  return db.$transaction(async tx => {
+    if (!await lockEligibleGroupAccounts(tx, [ownerId])) return null;
+    await tx.planningGroup.createMany({ data: { id, ownerId, name: title }, skipDuplicates: true });
+    const group = await tx.planningGroup.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, ownerId: true, name: true },
+    });
+    return group.ownerId === ownerId && group.name === title ? group : null;
+  });
 }
 
 export async function hasPlanningGroupPermission(
