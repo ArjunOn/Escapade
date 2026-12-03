@@ -19,6 +19,11 @@ const users = [1, 2].map(number => ({
 }));
 const byToken = new Map(users.map((user, index) => ['synthetic-fixture-token-' + index, user]));
 
+const recoveryUser = { ...users[0], id: '00000000-0000-4000-8000-000000000031',
+  email: 'recovery-fixture@example.test' };
+const recoveryToken = 'synthetic-recovery-token';
+byToken.set(recoveryToken, recoveryUser);
+let recoveryPassword = 'fixture-password';
 let recoveryChallenge;
 const auth = createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json');
@@ -37,7 +42,7 @@ const auth = createServer(async (request, response) => {
     for await (const chunk of request) raw += chunk;
     const input = JSON.parse(raw);
     assert.equal(new URL(request.url, origin).searchParams.get('redirect_to'), origin + '/reset-password');
-    assert.equal(input.email, users[0].email);
+    assert.equal(input.email, recoveryUser.email);
     recoveryChallenge = input.code_challenge;
     send(200, {});
     return;
@@ -49,17 +54,17 @@ const auth = createServer(async (request, response) => {
     if (auth_code === 'fixture-recovery-code' && recoveryChallenge &&
         createHash('sha256').update(code_verifier).digest('base64url') === recoveryChallenge) {
       recoveryChallenge = undefined;
-      send(200, { access_token: 'synthetic-fixture-token-0', refresh_token: 'fixture-recovery-refresh',
-        token_type: 'bearer', expires_in: 3600, user: users[0] });
+      send(200, { access_token: recoveryToken, refresh_token: 'fixture-recovery-refresh',
+        token_type: 'bearer', expires_in: 3600, user: recoveryUser });
       return;
     }
   }
   if (request.url === '/auth/v1/user' && request.method === 'PUT' &&
-      request.headers.authorization === 'Bearer synthetic-fixture-token-0') {
+      request.headers.authorization === 'Bearer ' + recoveryToken) {
     let raw = '';
     for await (const chunk of request) raw += chunk;
-    assert.equal(JSON.parse(raw).password, 'SyntheticRecovery123!');
-    send(200, users[0]);
+    recoveryPassword = JSON.parse(raw).password;
+    send(200, recoveryUser);
     return;
   }
   if (request.url === '/auth/v1/signup' && request.method === 'POST') {
@@ -83,7 +88,7 @@ const auth = createServer(async (request, response) => {
       for await (const chunk of request) raw += chunk;
       const { email, password } = JSON.parse(raw);
       const entry = [...byToken].find(([, user]) => user.email === email);
-      if (entry && password === 'fixture-password') {
+      if (entry && password === (entry[1] === recoveryUser ? recoveryPassword : 'fixture-password')) {
         send(200, { access_token: entry[0], refresh_token: 'fixture-refresh', token_type: 'bearer',
           expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: entry[1] });
         return;
@@ -625,6 +630,17 @@ try {
     }
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
+      recoveryEmail: recoveryUser.email,
+      verifyRecoveryPassword: async () => {
+        for (const [password, status] of [['fixture-password', 401], ['SyntheticRecovery123!', 200]]) {
+          const response = await fetch(authUrl + '/auth/v1/token?grant_type=password', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: recoveryUser.email, password }),
+          });
+          assert.equal(response.status, status);
+          await response.body?.cancel();
+        }
+      },
       withLargeArchive,
       withAvailabilityGrant: async check => {
         const now = new Date();

@@ -194,7 +194,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Forgot password?');
     await until(() => evaluate('Boolean(document.querySelector("#reset-email"))'), 'recovery request form available');
     await evaluate('document.querySelector("#reset-email").focus()');
-    await send('Input.insertText', { text: fixture.users[0].email });
+    await send('Input.insertText', { text: fixture.recoveryEmail });
     await clickButton('Send reset link');
     await until(() => evaluate('document.body.textContent.includes("Check your inbox")'), 'recovery request acknowledged');
     await send('Page.navigate', { url: origin + '/reset-password?code=fixture-recovery-code' });
@@ -207,6 +207,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }
     await clickButton('Update password');
     await until(() => evaluate('document.body.textContent.includes("Password updated.")'), 'recovery password updated');
+    await fixture.verifyRecoveryPassword();
     assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
 
     const onboarded = new Set();

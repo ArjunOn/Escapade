@@ -849,3 +849,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Password recovery now targets an existing reset page. It exchanges the one-time code with the initiating browser's PKCE verifier and holds the recovery session in page memory, separate from normal app authentication. The page removes the code from the URL and sets a no-referrer policy.
 - Chromium verified the missing-code state, reset request, successful PKCE exchange, password update, and private budget denial before and after the update. Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Hosted Auth redirect configuration, delivery and sign-in with the new password remain release gates.
+
+## M1 password replacement verification
+
+- The local Auth fixture uses a separate synthetic recovery identity and applies the password update to that identity. After Chromium completes recovery, the fixture rejects the old password and accepts the replacement through the password grant. The two planner accounts retain their fixture credentials and recovery does not create an application session.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Hosted credential replacement and email delivery remain unverified.
