@@ -909,3 +909,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The private group API now accepts an invitation only for its intended verified account and requires explicit confirmation to leave a group. Departure remains available to a verified member whose eligibility has been removed.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified wrong-account and wrong-invitation denial, active member listing, confirmation enforcement, departure after loss of eligibility, and rejection of an old invitation after departure. Browser tests were not rerun for these API-only changes.
+
+## M5 gated owner invitation management
+
+- Eligible private group owners can invite an exact account to the viewer or editor role. The invitee alone receives the invitation credential through listing. Owners can revoke pending or active membership after confirmation.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. The fixture now issues invitations through HTTP instead of seeding membership rows. It verifies non-owner denial, exact invitation replay, revocation, renewal with a new credential, and acceptance. Browser tests were not rerun for this API-only change.

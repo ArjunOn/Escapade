@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
-import { acceptPlanningGroupInvitation, createPrivatePlanningGroup, leavePlanningGroup, listPrivatePlanningGroups } from "@/lib/planning-group";
+import { acceptPlanningGroupInvitation, createPrivatePlanningGroup, invitePlanningGroupMember, leavePlanningGroup, listPrivatePlanningGroups, revokePlanningGroupMember } from "@/lib/planning-group";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
 const identifier = /^[A-Za-z0-9_-]{1,100}$/;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function handle(request: NextRequest) {
   if (process.env.ESCAPADE_PRIVATE_GROUPS_ENABLED !== "true") {
@@ -30,11 +31,28 @@ async function handle(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => null);
+    if (request.method === "PUT" || (request.method === "DELETE" && body?.memberSubject !== undefined)) {
+      const inviting = request.method === "PUT";
+      if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
+          typeof body.memberSubject !== "string" || !uuid.test(body.memberSubject) ||
+          (inviting ? body.role !== "VIEWER" && body.role !== "EDITOR" : body.confirmed !== true)) {
+        return NextResponse.json({ code: "invalid_membership_request" }, { status: 400, headers });
+      }
+      const member = actor && await db.user.findUnique({
+        where: { authUserId: body.memberSubject.toLowerCase() }, select: { id: true },
+      });
+      const changed = actor && member && (inviting
+        ? await invitePlanningGroupMember(db, body.groupId, actor.id, member.id, body.role)
+        : await revokePlanningGroupMember(db, body.groupId, actor.id, member.id));
+      return changed ? new NextResponse(null, { status: 204, headers })
+        : NextResponse.json({ code: "membership_unavailable" }, { status: 404, headers });
+    }
+
     if (request.method === "PATCH" || request.method === "DELETE") {
       const accepting = request.method === "PATCH";
       if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
           (accepting ? typeof body.invitationId !== "string" ||
-            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.invitationId) : body.confirmed !== true)) {
+            !uuid.test(body.invitationId) : body.confirmed !== true)) {
         return NextResponse.json({ code: "invalid_membership_request" }, { status: 400, headers });
       }
       const changed = actor && (accepting
@@ -55,4 +73,4 @@ async function handle(request: NextRequest) {
   }
 }
 
-export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };
+export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

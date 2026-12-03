@@ -523,12 +523,19 @@ try {
     where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true }, select: { id: true },
   });
   const inviteeSubject = { 'X-Escapade-Subject': users[1].id };
-  const membership = { groupId: privateGroup.group.id, invitationId: crypto.randomUUID() };
-  await fixtureDb.planningGroupMember.create({
-    data: { ...membership, userId: invitee.id, role: 'VIEWER', invitationExpiresAt: new Date(Date.now() + 60_000) },
-  });
+  const invite = { groupId: privateGroup.group.id, memberSubject: users[1].id, role: 'VIEWER' };
+  await request(other, 'PUT', groupPath, 404, { ...invite, memberSubject: users[0].id }, inviteeSubject);
+  await request(owner, 'PUT', groupPath, 204, invite, ownerSubject);
+  const firstInvite = (await request(other, 'GET', groupPath, 200, undefined, inviteeSubject)).groups[0].invitation.id;
+  await request(owner, 'PUT', groupPath, 204, invite, ownerSubject);
+  assert.equal((await request(other, 'GET', groupPath, 200, undefined, inviteeSubject)).groups[0].invitation.id, firstInvite);
+  await request(other, 'DELETE', groupPath, 404, { ...invite, confirmed: true }, inviteeSubject);
+  await request(owner, 'DELETE', groupPath, 204, { ...invite, confirmed: true }, ownerSubject);
+  await request(other, 'PATCH', groupPath, 404, { groupId: invite.groupId, invitationId: firstInvite }, inviteeSubject);
+  await request(owner, 'PUT', groupPath, 204, invite, ownerSubject);
   const inviteePage = await request(other, 'GET', groupPath, 200, undefined, inviteeSubject);
-  assert.equal(inviteePage.groups[0].invitation.id, membership.invitationId);
+  const membership = { groupId: invite.groupId, invitationId: inviteePage.groups[0].invitation.id };
+  assert.notEqual(membership.invitationId, firstInvite);
   await request(owner, 'PATCH', groupPath, 404, membership, ownerSubject);
   await request(other, 'PATCH', groupPath, 404, { ...membership, invitationId: crypto.randomUUID() }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 204, membership, inviteeSubject);
