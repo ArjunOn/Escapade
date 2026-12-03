@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { PrivateGroupExpenseShares } from "./PrivateGroupExpenseShares";
 import { PrivateGroupItinerary } from "./PrivateGroupItinerary";
 
 type Group = { id: string; name: string; role: "OWNER" | "VIEWER" | "EDITOR";
@@ -12,6 +13,7 @@ const endpoint = "/api/v1/planning-groups";
 export function PrivatePlanningGroups({ subject, from, to }: { subject: string; from: string; to: string }) {
   const [page, setPage] = useState<GroupPage | null>(null);
   const [openItinerary, setOpenItinerary] = useState<string | null>(null);
+  const [openShares, setOpenShares] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [confirmDeparture, setConfirmDeparture] = useState<string | null>(null);
   const [revocation, setRevocation] = useState<{ groupId: string; memberSubject: string } | null>(null);
@@ -98,6 +100,11 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
             onClick={() => setOpenItinerary(current => current === group.id ? null : group.id)}>
             {openItinerary === group.id ? "Hide itinerary" : "View itinerary"} for {group.name}
           </button>
+          <button type="button" className="btn-secondary ml-2" aria-expanded={openShares === group.id}
+            onClick={() => setOpenShares(current => current === group.id ? null : group.id)}>
+            {openShares === group.id ? "Hide expense shares" : "View expense shares"} for {group.name}
+          </button>
+          {openShares === group.id && <PrivateGroupExpenseShares groupId={group.id} subject={subject} />}
           {openItinerary === group.id && <PrivateGroupItinerary key={from + to} groupId={group.id}
             role={group.role} subject={subject} from={from} to={to} />}
         </>}

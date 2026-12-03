@@ -949,3 +949,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eligible group participants can list their own exact shares without an allocation ID. The listing is paginated and omits amounts or identities of other participants. Allocations with missing or ineligible participants are excluded.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified both participant projections, cursor continuation, hiding an allocation before an ineligible participant leaves, and visibility after departure. Browser tests were not rerun for this API-only change.
+
+## M4/M5 private group expense share panel
+
+- Private group participants can view their own paginated shares in the planner. Amounts use the existing locale-aware exact ledger formatter.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that an odd split showed a different exact amount for each synthetic account and only one share in each session. The fixture created the split through the API. Creating an allocation from the browser remains open.

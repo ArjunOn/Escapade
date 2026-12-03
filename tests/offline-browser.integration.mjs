@@ -985,6 +985,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Accept invitation');
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer") &&
         !${groupPanel}.textContent.includes("viewer invitation")`), 'private invitation accepted');
+      const [{ share: ownerExpenseShare }, { share: viewerExpenseShare }] = await fixture.allocatePrivateGroupExpense(groupName);
+      assert.notEqual(ownerExpenseShare.amountMinor, viewerExpenseShare.amountMinor);
+      async function verifyExpenseShare(share) {
+        await clickButton('View expense shares for Browser private group');
+        await until(() => evaluate(`(() => {
+          const rows = document.querySelectorAll('section[aria-label="Your group expense shares"] li');
+          const expected = new Intl.NumberFormat(navigator.languages, { style: "currency", currency: "USD" })
+            .format(${Number(share.amountMinor) / 100});
+          return rows.length === 1 && rows[0].textContent.trim() === expected;
+        })()`), 'only the signed-in participant expense share is shown');
+      }
+      await verifyExpenseShare(viewerExpenseShare);
+      await openPlannerAs(0);
+      await verifyExpenseShare(ownerExpenseShare);
+      await openPlannerAs(1);
       await clickButton('View itinerary for Browser private group');
       await until(() => evaluate(`[...${groupPanel}.querySelectorAll("p")]
         .some(item => item.textContent === ${JSON.stringify(sharedTitle)})`), 'viewer sees the shared activity');
