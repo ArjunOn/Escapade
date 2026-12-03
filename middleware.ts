@@ -13,6 +13,7 @@ export async function middleware(request: NextRequest) {
     if (!allowsApiRequestOrigin(request, origin)) {
       return NextResponse.json({ code: 'origin_denied' }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
     }
+    if (path === '/api/health') return NextResponse.next()
     return await updateSession(request)
   }
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))

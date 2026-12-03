@@ -854,3 +854,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The local Auth fixture uses a separate synthetic recovery identity and applies the password update to that identity. After Chromium completes recovery, the fixture rejects the old password and accepts the replacement through the password grant. The two planner accounts retain their fixture credentials and recovery does not create an application session.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Hosted credential replacement and email delivery remain unverified.
+
+## M10 readiness dependency isolation checkpoint
+
+- The public readiness probe bypasses Auth session refresh. Its current database connectivity result remains independent of Auth, even when a monitor sends a valid session cookie.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The HTTP fixture verified no Auth user request during the cookie-bearing probe, alongside the existing missing-database 503 and healthy 200 checks.

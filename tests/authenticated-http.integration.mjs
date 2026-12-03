@@ -25,6 +25,7 @@ const recoveryToken = 'synthetic-recovery-token';
 byToken.set(recoveryToken, recoveryUser);
 let recoveryPassword = 'fixture-password';
 let recoveryChallenge;
+let authUserRequests = 0;
 const auth = createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json');
   if (request.headers.origin === origin) {
@@ -102,6 +103,7 @@ const auth = createServer(async (request, response) => {
     return;
   }
   if (request.url === '/auth/v1/user' && request.method === 'GET') {
+    authUserRequests++;
     const user = byToken.get(request.headers.authorization?.replace(/^Bearer /, ''));
     if (user) { send(200, user); return; }
   }
@@ -186,8 +188,10 @@ async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE
   });
 }
 
-async function verifyHealth(status, outcome) {
-  const response = await fetch(origin + '/api/health', { signal: AbortSignal.timeout(15000) });
+async function verifyHealth(status, outcome, cookie = "") {
+  const response = await fetch(origin + '/api/health', {
+    headers: cookie ? { Cookie: cookie } : {}, signal: AbortSignal.timeout(15000),
+  });
   assert.equal(response.status, status);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), { status: outcome });
@@ -206,6 +210,10 @@ try {
   await stopApp();
   await startApp();
   await verifyHealth(200, 'healthy');
+  const healthCookie = await signIn(users[0]);
+  const authRequestsBeforeHealth = authUserRequests;
+  await verifyHealth(200, 'healthy', healthCookie);
+  assert.equal(authUserRequests, authRequestsBeforeHealth, 'readiness must not call Auth even with a session cookie');
   const loginPage = await fetch(origin + '/login', { signal: AbortSignal.timeout(15000) });
   assert.equal(loginPage.status, 200);
   assert.equal(loginPage.headers.get('x-content-type-options'), 'nosniff');

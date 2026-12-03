@@ -37,7 +37,7 @@ The disposable loopback database supports a retention rehearsal with `node scrip
 
 ## Monitor and recover
 
-Probe `GET /api/health` for HTTP 200 and the documented status payload. A 503 indicates the application could not query its configured database. Check authentication, core planner mutations, account isolation, and sync separately with authorized test accounts because a successful readiness probe covers database connectivity. Record the candidate version, time, symptom and outcome. Keep user details, credentials, and raw provider payloads out of shared evidence.
+Probe `GET /api/health` for HTTP 200 and the documented status payload. A 503 indicates the application could not query its configured database. Check authentication, core planner mutations, account isolation, and sync separately with authorized test accounts because the readiness probe checks database connectivity without contacting Auth. Record the candidate version, time, symptom and outcome. Keep user details, credentials, and raw provider payloads out of shared evidence.
 
 Suspend cohort expansion on a sustained readiness failure, broken authentication, unexpected external cost, or a confirmed privacy or data-integrity issue. Disable an affected optional feature where supported and restrict access during triage. Return to the last verified application version only after checking compatibility with the current schema and queued operations. For suspected data loss or corruption, preserve approved evidence and validate a backup in isolation before any separately authorized restore or forward repair. Before resuming, repeat readiness, authentication, and the affected journey and document the outcome.
 
