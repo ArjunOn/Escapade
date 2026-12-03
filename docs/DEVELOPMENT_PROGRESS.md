@@ -879,3 +879,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A verified publisher can retract their own shared itinerary item after losing group eligibility. A verified group owner can retract any item in the group. Withdrawal does not restore read or publish access.
 - Type checking, scoped lint and isolated PostgreSQL migration and restore passed. The database fixture verified that an ineligible publisher could remove their own item but could not remove another member's item. Restoring eligibility did not bring the withdrawn item back. This remains an internal domain flow.
+
+## M5 member-initiated planning-group departure
+
+- A verified non-owner can leave a private planning group even after losing eligibility. The same transaction revokes membership, retracts the member's itinerary publications, and removes allocations containing their share. The source planner slots and expense ledger remain private and intact.
+- Scoped lint, type checking, and disposable PostgreSQL migration and restore passed. The fixture verified itinerary and allocation withdrawal, owner and unverified-account denial, stale invitation rejection, and that eligibility restoration does not rejoin the group. This capability is internal and has no user-facing route yet.

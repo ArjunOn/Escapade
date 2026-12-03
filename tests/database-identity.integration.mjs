@@ -20,7 +20,7 @@ import {
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
 import { readGroupExpenseShare, saveGroupExpenseAllocation } from '../src/lib/group-expense.ts';
 import {
-  acceptPlanningGroupInvitation, hasPlanningGroupPermission, invitePlanningGroupMember, revokePlanningGroupMember,
+  acceptPlanningGroupInvitation, hasPlanningGroupPermission, invitePlanningGroupMember, leavePlanningGroup, revokePlanningGroupMember,
 } from '../src/lib/planning-group.ts';
 
 const target = new URL(process.env.DATABASE_URL);
@@ -212,7 +212,7 @@ try {
   await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
   await db.plannerSlot.update({ where: { id: ownerSlot.id }, data: { cancelledAt: new Date() } });
   assert.equal((await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt)).length, 1);
-  assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
+  assert.equal(await leavePlanningGroup(db, group.id, first.id), true);
   assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), []);
   assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
   const inviteTime = new Date('2031-02-01T12:00:00.000Z');
@@ -251,7 +251,13 @@ try {
   assert.deepEqual((await readAccountExport(db, owner.id)).archive.groups.expenseShares, []);
   assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants),
     { outcome: 'invalid_participants' });
-  assert.equal(await revokePlanningGroupMember(db, group.id, owner.id, first.id), true);
+  assert.equal(await leavePlanningGroup(db, group.id, owner.id), false);
+  assert.equal(await leavePlanningGroup(db, group.id, "test-b"), false);
+  assert.equal(await leavePlanningGroup(db, group.id, first.id), true);
+  assert.equal(await db.groupExpenseAllocation.count({ where: { id: publishedExpense.id } }), 0);
+  await setGroupEligibility(first.id, true);
+  assert.equal(await allowed(first.id, 'read'), false);
+  assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, renewed, expiry), false);
   assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
   assert.equal(await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id), null);
   assert.equal((await db.budgetExpense.findUniqueOrThrow({ where: { id: 'expense-a' } })).amountMinor, 9007199254740997n);

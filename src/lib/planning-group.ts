@@ -85,13 +85,30 @@ export async function revokePlanningGroupMember(
   return db.$transaction(async tx => {
     const [group] = await lockPlanningGroup(tx, groupId);
     if (group?.ownerId !== ownerId) return false;
-    const result = await tx.planningGroupMember.updateMany({
-      where: { groupId, userId: memberId }, data: { state: "REVOKED", invitationExpiresAt: null },
-    });
-    if (result.count) {
-      await tx.groupItineraryItem.deleteMany({ where: { groupId, sourceSlot: { userId: memberId } } });
-      await tx.groupExpenseAllocation.deleteMany({ where: { groupId, shares: { some: { userId: memberId } } } });
-    }
-    return result.count === 1;
+    return retractPlanningGroupMember(tx, groupId, memberId);
   });
+}
+
+export async function leavePlanningGroup(
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string,
+) {
+  return db.$transaction(async tx => {
+    const [group] = await lockPlanningGroup(tx, groupId);
+    if (!group || group.ownerId === actorId ||
+        !await tx.user.findFirst({ where: { id: actorId, authUserId: { not: null } }, select: { id: true } })) {
+      return false;
+    }
+    return retractPlanningGroupMember(tx, groupId, actorId);
+  });
+}
+
+async function retractPlanningGroupMember(tx: Prisma.TransactionClient, groupId: string, memberId: string) {
+  const result = await tx.planningGroupMember.updateMany({
+    where: { groupId, userId: memberId }, data: { state: "REVOKED", invitationExpiresAt: null },
+  });
+  if (result.count) {
+    await tx.groupItineraryItem.deleteMany({ where: { groupId, sourceSlot: { userId: memberId } } });
+    await tx.groupExpenseAllocation.deleteMany({ where: { groupId, shares: { some: { userId: memberId } } } });
+  }
+  return result.count === 1;
 }
