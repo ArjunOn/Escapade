@@ -929,3 +929,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Private group members can read bounded shared itinerary ranges. Owners and editors can publish a confirmed snapshot of their own synced slot. Authorized publishers and owners can retract publications. The API projects only opaque publication IDs, titles, times and time zones.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified viewer mutation denial, missing confirmation rejection, exact publication replay, minimized member reads, retraction, and read denial after the member leaves. Chromium was not rerun for this API-only change.
+
+## M5 private shared itinerary planner controls
+
+- Members can view the shared itinerary for the selected planner week. Owners and editors can explicitly share a synced activity after seeing what will be copied. Owners can confirm withdrawal in the planner. Editor self-withdrawal is available through the API and remains open in the UI.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified owner publication, viewer visibility and absence of publish controls, owner withdrawal, and the empty itinerary in the viewer's session afterward.

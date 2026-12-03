@@ -935,6 +935,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await fixture.withPrivateGroupEligibility(async () => {
       const groupPanel = 'document.querySelector(\'section[aria-label="Private planning groups"]\')';
       const groupName = 'Browser private group';
+      const sharedTitle = 'Browser private group shared slot';
+      const weekSlot = new Date();
+      weekSlot.setDate(weekSlot.getDate() - (weekSlot.getDay() + 6) % 7);
+      weekSlot.setHours(4, 10, 0, 0);
+      await fixture.createSlot({ operationId: crypto.randomUUID(), title: sharedTitle, startsAt: weekSlot.toISOString(),
+        endsAt: new Date(+weekSlot + 10 * 60_000).toISOString(), timeZone: 'UTC' });
       await openPlannerAs(0);
       await until(() => evaluate(`Boolean(${groupPanel}?.querySelector("input[name=groupName]"))`), 'eligible group controls');
       await evaluate(`${groupPanel}.querySelector("input[name=groupName]").focus()`);
@@ -962,11 +968,36 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await send('Input.insertText', { text: fixture.users[1].id });
       await groupButton('Invite member');
       await until(() => evaluate(`${groupPanel}.textContent.includes("Invitation available to the selected account.")`), 'owner reissued private invitation');
+      await clickButton('View itinerary for Browser private group');
+      await until(() => evaluate(`[...${groupPanel}.querySelectorAll("select option")]
+        .some(option => option.textContent.includes(${JSON.stringify(sharedTitle)}))`), 'shareable synced slot loaded');
+      await evaluate(`(() => {
+        const option = [...${groupPanel}.querySelectorAll("select option")]
+          .find(option => option.textContent.includes(${JSON.stringify(sharedTitle)}));
+        const select = option.parentElement;
+        select.value = option.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await clickButton('Share selected activity');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Activity shared.")`), 'owner shared the synced activity');
       await openPlannerAs(1);
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer invitation")`), 'private invitation shown');
       await clickButton('Accept invitation');
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer") &&
         !${groupPanel}.textContent.includes("viewer invitation")`), 'private invitation accepted');
+      await clickButton('View itinerary for Browser private group');
+      await until(() => evaluate(`[...${groupPanel}.querySelectorAll("p")]
+        .some(item => item.textContent === ${JSON.stringify(sharedTitle)})`), 'viewer sees the shared activity');
+      assert.equal(await evaluate(`[...${groupPanel}.querySelectorAll("button")]
+        .some(button => button.textContent.includes("Share selected activity"))`), false);
+      await openPlannerAs(0);
+      await clickButton('View itinerary for Browser private group');
+      await clickButton('Withdraw ' + sharedTitle);
+      await clickButton('Confirm withdraw activity');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Shared activity withdrawn.")`), 'owner withdrew shared activity');
+      await openPlannerAs(1);
+      await clickButton('View itinerary for Browser private group');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("No shared activities this week.")`), 'viewer sees withdrawal');
       await clickButton('Leave group');
       await clickButton('Stay in group');
       await clickButton('Leave group');

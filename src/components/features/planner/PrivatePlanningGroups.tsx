@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { PrivateGroupItinerary } from "./PrivateGroupItinerary";
+
 type Group = { id: string; name: string; role: "OWNER" | "VIEWER" | "EDITOR";
   invitation?: { id: string; expiresAt: string } };
 type GroupPage = { groups: Group[]; nextCursor: string | null; canCreate: boolean };
 const endpoint = "/api/v1/planning-groups";
 
-export function PrivatePlanningGroups({ subject }: { subject: string }) {
+export function PrivatePlanningGroups({ subject, from, to }: { subject: string; from: string; to: string }) {
   const [page, setPage] = useState<GroupPage | null>(null);
+  const [openItinerary, setOpenItinerary] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [confirmDeparture, setConfirmDeparture] = useState<string | null>(null);
   const [revocation, setRevocation] = useState<{ groupId: string; memberSubject: string } | null>(null);
@@ -90,6 +93,14 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
     {page.groups.length > 0 && <ul className="space-y-2">
       {page.groups.map(group => <li key={group.id} className="space-y-2 border-b border-[var(--color-border)] pb-2">
         <p>{group.name} · {group.role.toLowerCase()}{group.invitation && " invitation"}</p>
+        {!group.invitation && <>
+          <button type="button" className="btn-secondary" aria-expanded={openItinerary === group.id}
+            onClick={() => setOpenItinerary(current => current === group.id ? null : group.id)}>
+            {openItinerary === group.id ? "Hide itinerary" : "View itinerary"} for {group.name}
+          </button>
+          {openItinerary === group.id && <PrivateGroupItinerary key={from + to} groupId={group.id}
+            role={group.role} subject={subject} from={from} to={to} />}
+        </>}
         {group.role === "OWNER" && <details className="space-y-2">
           <summary>Manage {group.name} invitations</summary>
           <form className="space-y-2" onSubmit={event => {
