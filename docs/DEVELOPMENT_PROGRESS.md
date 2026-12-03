@@ -844,3 +844,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A rate-limit response keeps the user on sign-up, announces the error, and leaves the form available for retry. It no longer triggers automatic password sign-in or presents onboarding after a rejected request.
 - Chromium verified the 429 response, no automatic password grant, and the confirmation screen for a successful signup response without a session. The budget API remained unauthorized. Production build, scoped lint, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Real email delivery and link confirmation remain open.
+
+## M1 password recovery checkpoint
+
+- Password recovery now targets an existing reset page. It exchanges the one-time code with the initiating browser's PKCE verifier and holds the recovery session in page memory, separate from normal app authentication. The page removes the code from the URL and sets a no-referrer policy.
+- Chromium verified the missing-code state, reset request, successful PKCE exchange, password update, and private budget denial before and after the update. Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Hosted Auth redirect configuration, delivery and sign-in with the new password remain release gates.

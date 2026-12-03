@@ -19,18 +19,49 @@ const users = [1, 2].map(number => ({
 }));
 const byToken = new Map(users.map((user, index) => ['synthetic-fixture-token-' + index, user]));
 
+let recoveryChallenge;
 const auth = createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json');
   if (request.headers.origin === origin) {
     response.setHeader('Access-Control-Allow-Origin', origin);
     response.setHeader('Access-Control-Allow-Headers', request.headers['access-control-request-headers'] ?? 'authorization, apikey');
-    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
   }
   if (request.method === 'OPTIONS') { response.writeHead(204); response.end(); return; }
   const send = (status, body) => {
     response.statusCode = status;
     response.end(JSON.stringify(body));
   };
+  if (request.url?.startsWith('/auth/v1/recover?') && request.method === 'POST') {
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    const input = JSON.parse(raw);
+    assert.equal(new URL(request.url, origin).searchParams.get('redirect_to'), origin + '/reset-password');
+    assert.equal(input.email, users[0].email);
+    recoveryChallenge = input.code_challenge;
+    send(200, {});
+    return;
+  }
+  if (request.url === '/auth/v1/token?grant_type=pkce' && request.method === 'POST') {
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    const { auth_code, code_verifier } = JSON.parse(raw);
+    if (auth_code === 'fixture-recovery-code' && recoveryChallenge &&
+        createHash('sha256').update(code_verifier).digest('base64url') === recoveryChallenge) {
+      recoveryChallenge = undefined;
+      send(200, { access_token: 'synthetic-fixture-token-0', refresh_token: 'fixture-recovery-refresh',
+        token_type: 'bearer', expires_in: 3600, user: users[0] });
+      return;
+    }
+  }
+  if (request.url === '/auth/v1/user' && request.method === 'PUT' &&
+      request.headers.authorization === 'Bearer synthetic-fixture-token-0') {
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    assert.equal(JSON.parse(raw).password, 'SyntheticRecovery123!');
+    send(200, users[0]);
+    return;
+  }
   if (request.url === '/auth/v1/signup' && request.method === 'POST') {
     try {
       let raw = '';

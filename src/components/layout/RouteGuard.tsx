@@ -10,6 +10,7 @@ const PUBLIC_ROUTES = [
   "/",
   "/login",
   "/signup",
+  "/reset-password",
   "/auth/callback",
   "/auth/complete",
 ];

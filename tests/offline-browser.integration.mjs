@@ -188,6 +188,27 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate('document.body.textContent.includes("Check your inbox") && document.body.textContent.includes("signup-pending@example.test")'), 'signup reports pending confirmation');
     assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
 
+    await send('Page.navigate', { url: origin + '/reset-password' });
+    await until(() => evaluate('document.body.textContent.includes("This reset link is unavailable.")'), 'reset route requires a code');
+    await send('Page.navigate', { url: origin + '/login' });
+    await clickButton('Forgot password?');
+    await until(() => evaluate('Boolean(document.querySelector("#reset-email"))'), 'recovery request form available');
+    await evaluate('document.querySelector("#reset-email").focus()');
+    await send('Input.insertText', { text: fixture.users[0].email });
+    await clickButton('Send reset link');
+    await until(() => evaluate('document.body.textContent.includes("Check your inbox")'), 'recovery request acknowledged');
+    await send('Page.navigate', { url: origin + '/reset-password?code=fixture-recovery-code' });
+    await until(() => evaluate('Boolean(document.querySelector("input[name=confirmation]"))'), 'recovery code exchanged');
+    assert.equal(await evaluate('location.search'), '');
+    assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+    for (const name of ['password', 'confirmation']) {
+      await evaluate(`document.querySelector('input[name="${name}"]').focus()`);
+      await send('Input.insertText', { text: 'SyntheticRecovery123!' });
+    }
+    await clickButton('Update password');
+    await until(() => evaluate('document.body.textContent.includes("Password updated.")'), 'recovery password updated');
+    assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+
     const onboarded = new Set();
     let navigation = 0;
     async function openPlannerAs(index) {

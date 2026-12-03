@@ -5,7 +5,7 @@ import { Navbar } from "./Navbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 
 // Routes that render full-screen without any chrome (no nav, no sidebar)
-const BARE_ROUTES = ["/login", "/signup", "/onboarding", "/auth/"];
+const BARE_ROUTES = ["/login", "/signup", "/reset-password", "/onboarding", "/auth/"];
 
 export function ShellWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

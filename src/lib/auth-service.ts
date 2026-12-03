@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/client'
+import { createClient, createRecoveryClient } from '@/lib/supabase/client'
 import { SignUpData, SignInData, AuthUser } from '@/lib/types/auth'
 
 // Custom error class so callers can branch on error type
@@ -118,8 +118,8 @@ export class AuthService {
   }
 
   async resetPassword(email: string) {
-    const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback?next=/reset-password`,
+    const { error } = await createRecoveryClient().auth.resetPasswordForEmail(email, {
+      redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/reset-password`,
     })
     if (error) throw new AuthError(error.message || 'Failed to send reset email.', 'reset_error')
   }

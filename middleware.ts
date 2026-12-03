@@ -6,7 +6,7 @@ import { allowsApiRequestOrigin } from '@/lib/api-origin-policy'
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname
   const api = path === '/api' || path.startsWith('/api/')
-  const skipRefresh = /^\/(?:login|signup|auth)(?:\/|$)/.test(path)
+  const skipRefresh = /^\/(?:login|signup|reset-password|auth)(?:\/|$)/.test(path)
   if (api) {
     const configuredUrl = process.env.NEXT_PUBLIC_APP_URL
     const origin = configuredUrl ? new URL(configuredUrl).origin : request.nextUrl.origin
@@ -23,6 +23,7 @@ export async function middleware(request: NextRequest) {
     ? NextResponse.next({ request: { headers } })
     : await updateSession(request, headers)
   response.headers.set('Content-Security-Policy', policy)
+  if (path === '/reset-password') response.headers.set('Referrer-Policy', 'no-referrer')
   if (process.env.NODE_ENV === 'production') response.headers.set('Cache-Control', 'private, no-store')
   return response
 }
