@@ -128,7 +128,7 @@ Each authenticated consumer receives up to 30 requests per database-clock minute
 
 ### Private planning groups
 
-`GET /api/v1/planning-groups` lists the caller's eligible private groups and invitations, with an optional `after` cursor. `POST /api/v1/planning-groups` accepts `operationId` and `name` to create or replay a group owned by the caller. Both require verified authentication and a matching `X-Escapade-Subject` header, and return private, uncached responses. The runtime flag `ESCAPADE_PRIVATE_GROUPS_ENABLED` is off by default. Eligibility is assigned outside this API.
+`GET /api/v1/planning-groups` lists the caller's eligible private groups and invitations, with an optional `after` cursor. The list also reports whether the caller can create a group. `POST /api/v1/planning-groups` accepts `operationId` and `name` to create or replay a group owned by the caller. Both require verified authentication and a matching `X-Escapade-Subject` header, and return private, uncached responses. The runtime flag `ESCAPADE_PRIVATE_GROUPS_ENABLED` is off by default. Eligibility is assigned outside this API.
 
 `PATCH /api/v1/planning-groups` accepts the caller's pending invitation using `groupId` and `invitationId`. `DELETE /api/v1/planning-groups` withdraws the caller from a group using `groupId` and `confirmed: true`. Departure remains available after member eligibility is withdrawn. Both return `204` on success and use the same feature gate and session checks as listing.
 

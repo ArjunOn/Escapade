@@ -914,3 +914,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eligible private group owners can invite an exact account to the viewer or editor role. The invitee alone receives the invitation credential through listing. Owners can revoke pending or active membership after confirmation.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. The fixture now issues invitations through HTTP instead of seeding membership rows. It verifies non-owner denial, exact invitation replay, revocation, renewal with a new credential, and acceptance. Browser tests were not rerun for this API-only change.
+
+## M5 gated private group planner controls
+
+- Eligible signed-in users can create private groups, accept invitations, and confirm departure in the planner. Group creation preserves the operation ID for a retry of the same name. The planner panel remains hidden when the API is disabled or the account has no eligible group controls.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified group creation, invitation acceptance, cancellation of a departure, and confirmed departure. The fixture issued the owner invitation by HTTP. Owner invitation and revocation controls are not yet available in the planner UI.

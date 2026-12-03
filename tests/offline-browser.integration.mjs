@@ -932,6 +932,29 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
         'consented grant persisted');
     });
+    await fixture.withPrivateGroupEligibility(async invite => {
+      const groupPanel = 'document.querySelector(\'section[aria-label="Private planning groups"]\')';
+      const groupName = 'Browser private group';
+      await openPlannerAs(0);
+      await until(() => evaluate(`Boolean(${groupPanel}?.querySelector("input"))`), 'eligible group controls');
+      await evaluate(`${groupPanel}.querySelector("input").focus()`);
+      await send('Input.insertText', { text: groupName });
+      await clickButton('Create private group');
+      await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · owner")`), 'private group created');
+      await invite(groupName);
+      await openPlannerAs(1);
+      await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer invitation")`), 'private invitation shown');
+      await clickButton('Accept invitation');
+      await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer") &&
+        !${groupPanel}.textContent.includes("viewer invitation")`), 'private invitation accepted');
+      await clickButton('Leave group');
+      await clickButton('Stay in group');
+      await clickButton('Leave group');
+      await clickButton('Confirm leave group');
+      await until(() => evaluate(`!${groupPanel}?.textContent.includes("Browser private group")`), 'private group left');
+    });
+    await openPlannerAs(0);
+    console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     const seedPending = rows => evaluate(`new Promise((resolve, reject) => {

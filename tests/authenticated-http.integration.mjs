@@ -516,9 +516,9 @@ try {
   assert.equal(privateGroup.group.name, groupDraft.name);
   assert.ok(!('ownerId' in privateGroup.group));
   assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject),
-    { groups: [privateGroup.group], nextCursor: null });
+    { groups: [privateGroup.group], nextCursor: null, canCreate: true });
   assert.deepEqual(await request(other, 'GET', groupPath, 200, undefined, { 'X-Escapade-Subject': users[1].id }),
-    { groups: [], nextCursor: null });
+    { groups: [], nextCursor: null, canCreate: false });
   const invitee = await fixtureDb.user.update({
     where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true }, select: { id: true },
   });
@@ -546,7 +546,7 @@ try {
   await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
-  assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject), { groups: [], nextCursor: null });
+  assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject), { groups: [], nextCursor: null, canCreate: false });
   const grantsPath = '/api/v1/account/availability-grants';
   const accessTime = new Date();
   const seededGrant = await fixtureDb.psAiaAvailabilityGrant.create({
@@ -713,6 +713,21 @@ try {
       },
       revokeDevice: async id => request(owner, 'DELETE', '/api/v1/planner/devices', 204, { id },
         { 'X-Escapade-Subject': users[0].id }),
+      withPrivateGroupEligibility: async check => {
+        const authUserIds = users.map(user => user.id);
+        await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: true } });
+        try {
+          await check(async groupName => {
+            const group = await fixtureDb.planningGroup.findFirstOrThrow({
+              where: { ownerId: exportOwner.id, name: groupName },
+            });
+            await request(owner, 'PUT', groupPath, 204,
+              { groupId: group.id, memberSubject: users[1].id, role: 'VIEWER' }, ownerSubject);
+          });
+        } finally {
+          await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: false } });
+        }
+      },
       itineraryBudgetId: created.budget.id,
       expireItineraryDrafts: async () => {
         const { count } = await fixtureDb.itineraryDraft.updateMany({
