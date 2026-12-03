@@ -919,3 +919,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eligible signed-in users can create private groups, accept invitations, and confirm departure in the planner. Group creation preserves the operation ID for a retry of the same name. The planner panel remains hidden when the API is disabled or the account has no eligible group controls.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified group creation, invitation acceptance, cancellation of a departure, and confirmed departure. The fixture issued the owner invitation by HTTP. Owner invitation and revocation controls are not yet available in the planner UI.
+
+## M5 private group owner planner controls
+
+- The planner shows eligible users their invitation code. Group owners can invite a viewer or editor by exact code and confirm revocation of an invitation or membership. No user directory or external delivery is involved.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised issuing, revoking, confirming that the invitation disappeared for the recipient, reissuing, accepting, and leaving. The first browser run selected the wrong input after owner controls were added. The corrected test targets the group creation field by name.

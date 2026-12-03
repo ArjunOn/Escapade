@@ -932,16 +932,36 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
         'consented grant persisted');
     });
-    await fixture.withPrivateGroupEligibility(async invite => {
+    await fixture.withPrivateGroupEligibility(async () => {
       const groupPanel = 'document.querySelector(\'section[aria-label="Private planning groups"]\')';
       const groupName = 'Browser private group';
       await openPlannerAs(0);
-      await until(() => evaluate(`Boolean(${groupPanel}?.querySelector("input"))`), 'eligible group controls');
-      await evaluate(`${groupPanel}.querySelector("input").focus()`);
+      await until(() => evaluate(`Boolean(${groupPanel}?.querySelector("input[name=groupName]"))`), 'eligible group controls');
+      await evaluate(`${groupPanel}.querySelector("input[name=groupName]").focus()`);
       await send('Input.insertText', { text: groupName });
       await clickButton('Create private group');
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · owner")`), 'private group created');
-      await invite(groupName);
+      const manage = `[...${groupPanel}.querySelectorAll("details")].find(details =>
+        details.querySelector("summary").textContent === "Manage Browser private group invitations")`;
+      await evaluate(`${manage}.querySelector("summary").click()`);
+      await evaluate(`${manage}.querySelector("input").focus()`);
+      await send('Input.insertText', { text: fixture.users[1].id });
+      const groupButton = buttonText => evaluate(`[...${manage}.querySelectorAll("button")]
+        .find(button => button.textContent.trim() === ${JSON.stringify(buttonText)}).click()`);
+      await groupButton('Invite member');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Invitation available to the selected account.")`), 'owner sent private invitation');
+      await groupButton('Revoke access');
+      await groupButton('Confirm revoke access');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Group access revoked.")`), 'owner revoked private invitation');
+      await openPlannerAs(1);
+      await until(() => evaluate(`Boolean(${groupPanel})`), 'invitee group controls loaded');
+      assert.equal(await evaluate(`${groupPanel}.textContent.includes("Browser private group")`), false);
+      await openPlannerAs(0);
+      await until(() => evaluate(`Boolean(${groupPanel} && ${manage})`), 'owner group controls reloaded');
+      await evaluate(`${manage}.querySelector("summary").click(); ${manage}.querySelector("input").focus()`);
+      await send('Input.insertText', { text: fixture.users[1].id });
+      await groupButton('Invite member');
+      await until(() => evaluate(`${groupPanel}.textContent.includes("Invitation available to the selected account.")`), 'owner reissued private invitation');
       await openPlannerAs(1);
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer invitation")`), 'private invitation shown');
       await clickButton('Accept invitation');

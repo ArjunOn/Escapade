@@ -11,6 +11,8 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
   const [page, setPage] = useState<GroupPage | null>(null);
   const [name, setName] = useState("");
   const [confirmDeparture, setConfirmDeparture] = useState<string | null>(null);
+  const [revocation, setRevocation] = useState<{ groupId: string; memberSubject: string } | null>(null);
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const draft = useRef<{ name: string; operationId: string }>(null);
@@ -26,9 +28,10 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
     return () => controller.abort();
   }, [subject]);
 
-  async function modify(method: "POST" | "PATCH" | "DELETE", body: object) {
+  async function modify(method: "POST" | "PUT" | "PATCH" | "DELETE", body: object, success = "") {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const headers = { "Content-Type": "application/json", "X-Escapade-Subject": subject };
       const result = await fetch(endpoint, { method, headers, body: JSON.stringify(body) });
@@ -37,6 +40,8 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
       if (!refreshed.ok) throw new Error();
       setPage(await refreshed.json());
       setConfirmDeparture(null);
+      setRevocation(null);
+      setNotice(success);
       if (method === "POST") {
         draft.current = null;
         setName("");
@@ -52,6 +57,7 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
     if (!page?.nextCursor) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const response = await fetch(endpoint + "?after=" + encodeURIComponent(page.nextCursor), {
         headers: { "X-Escapade-Subject": subject }, cache: "no-store",
@@ -79,9 +85,46 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
   return <section className="card space-y-3 p-4" aria-label="Private planning groups">
     <h2 className="font-semibold">Private planning groups</h2>
     {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {page.canCreate && <p className="text-sm">Your invitation code <code className="break-all select-all">{subject}</code></p>}
     {page.groups.length > 0 && <ul className="space-y-2">
       {page.groups.map(group => <li key={group.id} className="space-y-2 border-b border-[var(--color-border)] pb-2">
         <p>{group.name} · {group.role.toLowerCase()}{group.invitation && " invitation"}</p>
+        {group.role === "OWNER" && <details className="space-y-2">
+          <summary>Manage {group.name} invitations</summary>
+          <form className="space-y-2" onSubmit={event => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const memberSubject = String(form.get("memberSubject") ?? "").trim();
+            if (busy || !memberSubject) return;
+            if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "revoke") {
+              setRevocation({ groupId: group.id, memberSubject });
+              return;
+            }
+            void modify("PUT", { groupId: group.id, memberSubject, role: form.get("role") }, "Invitation available to the selected account.");
+          }}>
+            <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">
+              <label>Member invitation code
+                <input name="memberSubject" className="block rounded border px-2 py-1" required maxLength={36}
+                  pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
+              </label>
+              <label>Role
+                <select name="role" className="block rounded border px-2 py-1">
+                  <option value="VIEWER">Viewer</option>
+                  <option value="EDITOR">Editor</option>
+                </select>
+              </label>
+              <button type="submit" className="btn-secondary">Invite member</button>
+              <button type="submit" value="revoke" className="btn-secondary">Revoke access</button>
+            </fieldset>
+          </form>
+          {revocation?.groupId === group.id && <div className="space-y-2">
+            <p>Revoke this account’s invitation or access and retract its shared activities and expense splits?</p>
+            <button type="button" className="btn-secondary" disabled={busy}
+              onClick={() => void modify("DELETE", { ...revocation, confirmed: true }, "Group access revoked.")}>Confirm revoke access</button>
+            <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setRevocation(null)}>Cancel revocation</button>
+          </div>}
+        </details>}
         {group.invitation
           ? <button type="button" className="btn-secondary" disabled={busy}
             onClick={() => void modify("PATCH", { groupId: group.id, invitationId: group.invitation?.id })}>Accept invitation</button>
@@ -101,7 +144,7 @@ export function PrivatePlanningGroups({ subject }: { subject: string }) {
       onClick={() => void loadMore()}>Load more groups</button>}
     {page.canCreate && <form onSubmit={create} className="flex flex-wrap items-end gap-2">
       <label>Group name
-        <input className="block rounded border px-2 py-1" value={name} required maxLength={80}
+        <input name="groupName" className="block rounded border px-2 py-1" value={name} required maxLength={80}
           disabled={busy} onChange={event => setName(event.target.value)} />
       </label>
       <button className="btn-primary" type="submit" disabled={busy || !name.trim()}>Create private group</button>

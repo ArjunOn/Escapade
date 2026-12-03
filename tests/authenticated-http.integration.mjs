@@ -717,13 +717,7 @@ try {
         const authUserIds = users.map(user => user.id);
         await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: true } });
         try {
-          await check(async groupName => {
-            const group = await fixtureDb.planningGroup.findFirstOrThrow({
-              where: { ownerId: exportOwner.id, name: groupName },
-            });
-            await request(owner, 'PUT', groupPath, 204,
-              { groupId: group.id, memberSubject: users[1].id, role: 'VIEWER' }, ownerSubject);
-          });
+          await check();
         } finally {
           await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: false } });
         }
