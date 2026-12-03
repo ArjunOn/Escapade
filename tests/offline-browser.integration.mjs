@@ -22,12 +22,18 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], {
     windowsHide: true, stdio: 'ignore',
   });
+  let launchError;
+  browser.once('error', error => { launchError = error; });
   let socket;
   try {
     const port = await until(async () => {
+      if (launchError) throw new Error('Could not launch Chromium', { cause: launchError });
+      if (browser.exitCode !== null || browser.signalCode !== null) {
+        throw new Error('Chromium exited before opening DevTools: ' + (browser.exitCode ?? browser.signalCode));
+      }
       try { return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0]; }
       catch { return null; }
-    });
+    }, 'Chromium DevTools port');
     const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
     const target = targets.find(item => item.type === 'page');
     assert.ok(target);
@@ -987,7 +993,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {
     socket?.close();
-    if (browser.exitCode === null && browser.signalCode === null) {
+    if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
       browser.kill();
       await once(browser, 'exit');
     }

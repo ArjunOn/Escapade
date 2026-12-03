@@ -864,3 +864,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added a required-browser mode to the disposable verifier and adopted it in CI and the release runbook. A missing Chromium path fails before database setup. The HTTP-only entry point remains available.
 - Verified the missing-executable failure and a successful required-browser run covering the production build, two-account HTTP, Chromium, PostgreSQL migration replay, schema parity, and synthetic restore. Hosted CI remains unverified.
+
+## M0/M10 browser startup failure checkpoint
+
+- The Chromium fixture now distinguishes a failed launch, an early process exit and a DevTools startup timeout. Cleanup skips a process that never started.
+- A direct fixture check verified missing executable and early exit errors. Scoped lint and the full local required-browser verifier passed, including production build, two-account HTTP, Chromium and isolated PostgreSQL migration and restore.
