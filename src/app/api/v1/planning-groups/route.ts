@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
-import { createPrivatePlanningGroup, listPrivatePlanningGroups } from "@/lib/planning-group";
+import { acceptPlanningGroupInvitation, createPrivatePlanningGroup, leavePlanningGroup, listPrivatePlanningGroups } from "@/lib/planning-group";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -30,6 +30,20 @@ async function handle(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => null);
+    if (request.method === "PATCH" || request.method === "DELETE") {
+      const accepting = request.method === "PATCH";
+      if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
+          (accepting ? typeof body.invitationId !== "string" ||
+            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.invitationId) : body.confirmed !== true)) {
+        return NextResponse.json({ code: "invalid_membership_request" }, { status: 400, headers });
+      }
+      const changed = actor && (accepting
+        ? await acceptPlanningGroupInvitation(db, body.groupId, actor.id, body.invitationId)
+        : await leavePlanningGroup(db, body.groupId, actor.id));
+      return changed ? new NextResponse(null, { status: 204, headers })
+        : NextResponse.json({ code: "membership_unavailable" }, { status: 404, headers });
+    }
+
     if (typeof body?.operationId !== "string" || !identifier.test(body.operationId) || typeof body.name !== "string") {
       return NextResponse.json({ code: "invalid_group" }, { status: 400, headers });
     }
@@ -41,4 +55,4 @@ async function handle(request: NextRequest) {
   }
 }
 
-export { handle as GET, handle as POST };
+export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };

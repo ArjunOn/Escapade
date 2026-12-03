@@ -904,3 +904,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added server-gated private group creation and listing. The flag defaults off. Enabled requests require a verified session and matching subject, and group ownership is derived on the server. No group eligibility setting is exposed.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified flag-off denial, unauthenticated and mismatched-subject denial, eligibility enforcement, exact replay, isolation, and hiding a group after eligibility loss. The group APIs were exercised over HTTP and no group browser UI was added.
+
+## M5 gated invitation acceptance and departure
+
+- The private group API now accepts an invitation only for its intended verified account and requires explicit confirmation to leave a group. Departure remains available to a verified member whose eligibility has been removed.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified wrong-account and wrong-invitation denial, active member listing, confirmation enforcement, departure after loss of eligibility, and rejection of an old invitation after departure. Browser tests were not rerun for these API-only changes.

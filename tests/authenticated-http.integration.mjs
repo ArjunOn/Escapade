@@ -519,6 +519,25 @@ try {
     { groups: [privateGroup.group], nextCursor: null });
   assert.deepEqual(await request(other, 'GET', groupPath, 200, undefined, { 'X-Escapade-Subject': users[1].id }),
     { groups: [], nextCursor: null });
+  const invitee = await fixtureDb.user.update({
+    where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true }, select: { id: true },
+  });
+  const inviteeSubject = { 'X-Escapade-Subject': users[1].id };
+  const membership = { groupId: privateGroup.group.id, invitationId: crypto.randomUUID() };
+  await fixtureDb.planningGroupMember.create({
+    data: { ...membership, userId: invitee.id, role: 'VIEWER', invitationExpiresAt: new Date(Date.now() + 60_000) },
+  });
+  const inviteePage = await request(other, 'GET', groupPath, 200, undefined, inviteeSubject);
+  assert.equal(inviteePage.groups[0].invitation.id, membership.invitationId);
+  await request(owner, 'PATCH', groupPath, 404, membership, ownerSubject);
+  await request(other, 'PATCH', groupPath, 404, { ...membership, invitationId: crypto.randomUUID() }, inviteeSubject);
+  await request(other, 'PATCH', groupPath, 204, membership, inviteeSubject);
+  const memberPage = await request(other, 'GET', groupPath, 200, undefined, inviteeSubject);
+  assert.deepEqual(memberPage.groups, [{ id: membership.groupId, name: groupDraft.name, role: 'VIEWER' }]);
+  await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
+  await fixtureDb.user.update({ where: { id: invitee.id }, data: { privatePlanningGroupAllowed: false } });
+  await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
+  await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
   assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject), { groups: [], nextCursor: null });
   const grantsPath = '/api/v1/account/availability-grants';
