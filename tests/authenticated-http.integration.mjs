@@ -235,6 +235,8 @@ try {
   await anotherLogin.text();
   const offlinePage = await fetch(origin + '/offline.html', { signal: AbortSignal.timeout(15000) });
   assert.match(offlinePage.headers.get('content-security-policy'), /script-src 'none'/);
+  assert.match(offlinePage.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.equal(offlinePage.headers.get('referrer-policy'), 'no-referrer');
   await offlinePage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));

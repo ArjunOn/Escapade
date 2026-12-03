@@ -869,3 +869,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The Chromium fixture now distinguishes a failed launch, an early process exit and a DevTools startup timeout. Cleanup skips a process that never started.
 - A direct fixture check verified missing executable and early exit errors. Scoped lint and the full local required-browser verifier passed, including production build, two-account HTTP, Chromium and isolated PostgreSQL migration and restore.
+
+## M7/M10 offline fallback policy checkpoint
+
+- The cached offline document now has a dedicated deny-by-default content policy that permits its inline stylesheet. The service worker cache version advances so clients fetch the updated document and policy on activation.
+- Scoped lint and required-browser verification passed, including production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore. HTTP and Chromium checked the policy and no-referrer header on the served and cached fallback. Chromium verified that the fallback remains usable during an outage and that normal navigation resumes.

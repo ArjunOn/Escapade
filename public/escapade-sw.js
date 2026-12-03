@@ -1,4 +1,4 @@
-const cacheName = "escapade-offline-v1";
+const cacheName = "escapade-offline-v2";
 const fallback = "/offline.html";
 
 self.addEventListener("install", event => {

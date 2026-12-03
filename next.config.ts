@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import { browserContentPolicy } from "./src/lib/browser-content-policy";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -39,7 +38,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/offline.html",
-        headers: [{ key: "Content-Security-Policy", value: browserContentPolicy() }],
+        headers: [{
+          key: "Content-Security-Policy",
+          value: "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        }],
       },
     ];
   },

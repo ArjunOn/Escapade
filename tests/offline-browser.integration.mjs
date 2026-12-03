@@ -127,8 +127,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       document.body.append(script);
       script.remove();
     })`), true, 'Chromium blocks inline scripts without the document nonce');
-    const cached = await evaluate('caches.open("escapade-offline-v1").then(c => c.keys()).then(rows => rows.map(r => new URL(r.url).pathname))');
+    const cached = await evaluate('caches.open("escapade-offline-v2").then(c => c.keys()).then(rows => rows.map(r => new URL(r.url).pathname))');
     assert.deepEqual(cached, ['/offline.html']);
+    const cachedFallbackHeaders = await evaluate(`caches.match('/offline.html').then(response => ({
+      policy: response.headers.get('content-security-policy'), referrer: response.headers.get('referrer-policy'),
+    }))`);
+    assert.match(cachedFallbackHeaders.policy, /default-src 'none'/);
+    assert.equal(cachedFallbackHeaders.referrer, 'no-referrer');
 
     await stopApp();
     await send('Page.navigate', { url: origin + '/planner' });
