@@ -11,7 +11,7 @@ npm run lint
 npm run type-check
 npm test
 $env:ESCAPADE_BROWSER_PATH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-./scripts/verify-local-database.ps1 -PostgresBin 'C:/Program Files/PostgreSQL/16/bin' -ScratchRoot '..' -WithHttp
+./scripts/verify-local-database.ps1 -PostgresBin 'C:/Program Files/PostgreSQL/16/bin' -ScratchRoot '..' -WithBrowser
 ```
 
 Use the installed Chromium and PostgreSQL paths for the current workstation. The final command covers migration replay, schema parity, backup and restore, the production build, two synthetic Auth sessions over HTTP, and headless Chromium. Check the final exit code and test output. The local Auth fixture validates app behavior under synthetic sessions. Deployed identity, key rotation, and session controls require evidence from an authorized environment.

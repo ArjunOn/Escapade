@@ -32,4 +32,4 @@ jobs:
         shell: pwsh
         run: |
           $env:ESCAPADE_BROWSER_PATH = (Get-Command google-chrome -ErrorAction Stop).Source
-          ./scripts/verify-local-database.ps1 -PostgresBin /usr/lib/postgresql/16/bin -ScratchRoot $env:RUNNER_TEMP -WithHttp
+          ./scripts/verify-local-database.ps1 -PostgresBin /usr/lib/postgresql/16/bin -ScratchRoot $env:RUNNER_TEMP -WithBrowser

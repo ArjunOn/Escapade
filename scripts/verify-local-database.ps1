@@ -2,10 +2,16 @@ param(
     [Parameter(Mandatory)] [string] $PostgresBin,
     [Parameter(Mandatory)] [string] $ScratchRoot,
     [ValidateRange(1024, 65535)] [int] $Port = 47642,
-    [switch] $WithHttp
+    [switch] $WithHttp,
+    [switch] $WithBrowser
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($WithBrowser -and (-not $env:ESCAPADE_BROWSER_PATH -or
+    -not (Test-Path -LiteralPath $env:ESCAPADE_BROWSER_PATH -PathType Leaf))) {
+    throw '-WithBrowser requires ESCAPADE_BROWSER_PATH to identify an installed Chromium executable.'
+}
 $repo = Split-Path -Parent $PSScriptRoot
 $bin = (Resolve-Path -LiteralPath $PostgresBin).Path
 $scratch = (Resolve-Path -LiteralPath $ScratchRoot).Path
@@ -85,7 +91,7 @@ WHERE "Goal"."id" = 'goal-a'
     Invoke-Checked node @('--experimental-strip-types', 'tests/database-identity.integration.mjs')
     Invoke-Checked node @('--experimental-strip-types', 'tests/database-settlement.integration.mjs')
     Invoke-Checked node @('--experimental-strip-types', 'tests/database-planner.integration.mjs')
-    if ($WithHttp) { Invoke-Checked node @('tests/authenticated-http.integration.mjs') }
+    if ($WithHttp -or $WithBrowser) { Invoke-Checked node @('tests/authenticated-http.integration.mjs') }
     Write-Output "Verified migration, replay, schema parity and synthetic record restore. Artifacts: $runRoot"
 }
 finally {

@@ -859,3 +859,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The public readiness probe bypasses Auth session refresh. Its current database connectivity result remains independent of Auth, even when a monitor sends a valid session cookie.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The HTTP fixture verified no Auth user request during the cookie-bearing probe, alongside the existing missing-database 503 and healthy 200 checks.
+
+## M0/M10 required browser verification checkpoint
+
+- Added a required-browser mode to the disposable verifier and adopted it in CI and the release runbook. A missing Chromium path fails before database setup. The HTTP-only entry point remains available.
+- Verified the missing-executable failure and a successful required-browser run covering the production build, two-account HTTP, Chromium, PostgreSQL migration replay, schema parity, and synthetic restore. Hosted CI remains unverified.
