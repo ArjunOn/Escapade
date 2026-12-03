@@ -1,0 +1,58 @@
+import { NextRequest, NextResponse } from "next/server";
+import { resolveAppUser } from "@/lib/app-identity";
+import { db } from "@/lib/db";
+import { readGroupExpenseShare, saveGroupExpenseAllocation } from "@/lib/group-expense";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+const headers = { "Cache-Control": "private, no-store" };
+const identifier = /^[A-Za-z0-9_-]{1,100}$/;
+const subjectPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+async function handle(request: NextRequest) {
+  if (process.env.ESCAPADE_PRIVATE_GROUPS_ENABLED !== "true") {
+    return NextResponse.json({ code: "not_found" }, { status: 404, headers });
+  }
+
+  try {
+    const client = await createServerSupabaseClient();
+    const { data: { user }, error } = await client.auth.getUser();
+    if (!user || error) return NextResponse.json({ code: "unauthorized" }, { status: 401, headers });
+    if (request.headers.get("X-Escapade-Subject") !== user.id) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403, headers });
+    }
+    const actor = await resolveAppUser(db.user, user);
+    const unavailable = () => NextResponse.json({ code: "allocation_unavailable" }, { status: 404, headers });
+    const invalid = () => NextResponse.json({ code: "invalid_allocation" }, { status: 400, headers });
+    if (!actor) return unavailable();
+
+    if (request.method === "GET") {
+      const groupId = request.nextUrl.searchParams.get("groupId");
+      const allocationId = request.nextUrl.searchParams.get("allocationId");
+      if (!groupId || !identifier.test(groupId) || !allocationId || !identifier.test(allocationId)) return invalid();
+      const share = await readGroupExpenseShare(db, groupId, actor.id, allocationId);
+      return share ? NextResponse.json({ share }, { headers }) : unavailable();
+    }
+
+    const body = await request.json().catch(() => null);
+    const subjects: unknown = body?.participantSubjects;
+    if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
+        typeof body.expenseId !== "string" || !identifier.test(body.expenseId) || body.confirmed !== true ||
+        !Array.isArray(subjects) || subjects.length < 2 || subjects.length > 100 ||
+        !subjects.every((id): id is string => typeof id === "string" && subjectPattern.test(id))) return invalid();
+    const normalized = subjects.map(id => id.toLowerCase());
+    if (new Set(normalized).size !== normalized.length || !normalized.includes(user.id)) return invalid();
+    const participants = await db.user.findMany({
+      where: { authUserId: { in: normalized } }, select: { id: true },
+    });
+    if (participants.length !== normalized.length) return unavailable();
+    const result = await saveGroupExpenseAllocation(db, body.groupId, actor.id, body.expenseId, participants.map(row => row.id));
+    if (result.outcome === "denied") return unavailable();
+    if (result.outcome === "conflict") return NextResponse.json({ code: "allocation_conflict" }, { status: 409, headers });
+    if (result.outcome !== "saved") return unavailable();
+    return NextResponse.json({ allocationId: result.id }, { status: result.created ? 201 : 200, headers });
+  } catch {
+    return NextResponse.json({ code: "allocation_unavailable" }, { status: 500, headers });
+  }
+}
+
+export { handle as GET, handle as POST };

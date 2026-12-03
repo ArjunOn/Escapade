@@ -939,3 +939,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Shared itinerary listings report whether the caller can retract each publication without exposing the source slot or publisher identity. The planner uses this result to let editors withdraw their own publications.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. The database fixture checked different withdrawal permissions for two publications visible to an editor. Chromium verified the editor could share and withdraw their own synced activity.
+
+## M4/M5 gated group expense allocation API
+
+- Eligible group owners and editors can explicitly allocate an owned expense to active participants. Each eligible participant can read only their own exact minor-unit share and currency. The API does not change the source expense or move money.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified confirmation and role boundaries, exact replay, an odd-minor-unit split, minimized responses, and retraction after departure. Chromium was not rerun for this API-only slice.
