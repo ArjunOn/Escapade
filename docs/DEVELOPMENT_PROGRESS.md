@@ -889,3 +889,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added an internal creation operation that checks verified owner eligibility under a database lock, validates the group name, and binds replay to the owner and operation ID.
 - Scoped lint, type checking, and isolated PostgreSQL migration and restore passed. The database fixture verified eligibility and identity denial, blank-name rejection, concurrent exact replay, and rejection of a changed name under the same operation ID. Public group creation stays gated.
+
+## M5 private group and invitation listing
+
+- Added a bounded internal listing for eligible owners and members, including unexpired invitations visible only to the intended invitee. Owner and active member entries omit invitation credentials.
+- Scoped lint, type checking, and isolated PostgreSQL migration and restore passed. The fixture verified owner and invitee projections, outsider denial, expiry at the deadline, active-member token omission, and hiding a group when its owner loses eligibility. The listing has no public endpoint.

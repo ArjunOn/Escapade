@@ -20,7 +20,7 @@ import {
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from '../src/lib/group-itinerary.ts';
 import { readGroupExpenseShare, saveGroupExpenseAllocation } from '../src/lib/group-expense.ts';
 import {
-  acceptPlanningGroupInvitation, createPrivatePlanningGroup, hasPlanningGroupPermission, invitePlanningGroupMember, leavePlanningGroup, revokePlanningGroupMember,
+  acceptPlanningGroupInvitation, createPrivatePlanningGroup, hasPlanningGroupPermission, invitePlanningGroupMember, leavePlanningGroup, listPrivatePlanningGroups, revokePlanningGroupMember,
 } from '../src/lib/planning-group.ts';
 
 const target = new URL(process.env.DATABASE_URL);
@@ -233,12 +233,25 @@ try {
   const expiring = await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER', inviteTime);
   assert.ok(expiring);
   assert.equal(await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER', new Date(+expiry - 1)), expiring);
+  const listFor = (actorId, asOf) => listPrivatePlanningGroups(db, actorId, undefined, asOf);
+  assert.deepEqual(await listFor(owner.id, inviteTime), { groups: [
+    { id: group.id, name: group.name, role: 'OWNER' },
+  ], nextCursor: null });
+  assert.deepEqual(await listFor(first.id, inviteTime), { groups: [
+    { id: group.id, name: group.name, role: 'VIEWER', invitation: { id: expiring, expiresAt: expiry } },
+  ], nextCursor: null });
+  assert.deepEqual((await listFor('test-b', inviteTime)).groups, []);
+  assert.deepEqual((await listFor(first.id, expiry)).groups, []);
   assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, expiring, expiry), false);
   assert.equal(await allowed(first.id, 'read'), false);
   const renewed = await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER', expiry);
   assert.ok(renewed && renewed !== expiring);
   assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, expiring, expiry), false);
   assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, renewed, expiry), true);
+  assert.deepEqual((await listFor(first.id, expiry)).groups, [{ id: group.id, name: group.name, role: 'VIEWER' }]);
+  await setGroupEligibility(owner.id, false);
+  assert.deepEqual((await listFor(first.id, expiry)).groups, []);
+  await setGroupEligibility(owner.id, true);
   assert.equal(await allowed(first.id, 'read'), true);
   assert.equal((await db.planningGroupMember.findUniqueOrThrow({
     where: { groupId_userId: { groupId: group.id, userId: first.id } },

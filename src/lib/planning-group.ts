@@ -32,6 +32,42 @@ export async function createPrivatePlanningGroup(
   });
 }
 
+export async function listPrivatePlanningGroups(
+  db: Pick<PrismaClient, "planningGroup">, actorId: string, after?: string, asOf = new Date(),
+) {
+  const eligible = { authUserId: { not: null }, privatePlanningGroupAllowed: true } as const;
+  const membership = {
+    userId: actorId,
+    user: eligible,
+    OR: [
+      { state: "ACTIVE" as const },
+      { state: "INVITED" as const, invitationExpiresAt: { gt: asOf } },
+    ],
+  };
+  const limit = 50;
+  const rows = await db.planningGroup.findMany({
+    where: {
+      ...(after && { id: { gt: after } }),
+      owner: eligible,
+      OR: [{ ownerId: actorId }, { members: { some: membership } }],
+    },
+    orderBy: { id: "asc" },
+    take: limit + 1,
+    select: {
+      id: true, name: true, ownerId: true,
+      members: { where: membership, select: { state: true, role: true, invitationId: true, invitationExpiresAt: true } },
+    },
+  });
+  const groups = rows.slice(0, limit).map(({ id, name, ownerId, members }) => {
+    if (ownerId === actorId) return { id, name, role: "OWNER" as const };
+    const member = members[0];
+    if (!member) return null;
+    if (member.state === "ACTIVE") return { id, name, role: member.role };
+    return { id, name, role: member.role, invitation: { id: member.invitationId, expiresAt: member.invitationExpiresAt } };
+  }).filter(group => group !== null);
+  return { groups, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
+}
+
 export async function hasPlanningGroupPermission(
   db: Pick<PrismaClient, "planningGroup" | "$queryRaw">, groupId: string, actorId: string, permission: Permission,
 ) {
