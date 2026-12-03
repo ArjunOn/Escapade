@@ -899,3 +899,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The internal listing evaluates group eligibility and the caller's membership projection in one repeatable-read snapshot per page.
 - Scoped lint, type checking, and isolated PostgreSQL migration and restore passed. The fixture verified two pages of 50 and one group with no omissions or duplicates, and that another account could not use the owner's cursor to see groups. The first run used a group removed earlier in the fixture. The corrected test creates 51 standalone groups.
+
+## M5 gated private group HTTP checkpoint
+
+- Added server-gated private group creation and listing. The flag defaults off. Enabled requests require a verified session and matching subject, and group ownership is derived on the server. No group eligibility setting is exposed.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. HTTP verified flag-off denial, unauthenticated and mismatched-subject denial, eligibility enforcement, exact replay, isolation, and hiding a group after eligibility loss. The group APIs were exercised over HTTP and no group browser UI was added.

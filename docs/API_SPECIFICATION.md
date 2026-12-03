@@ -125,3 +125,7 @@ POST /api/v1/integrations/availability defaults off. The server-only setting ESC
 Send grantId, from, and to. Dates use canonical UTC with milliseconds. The grant determines the account and constrains the window, expiry and revocation. The response contains version and busy intervals only. Missing, foreign, expired and revoked grants return the same unavailable response. Successful reads record access before returning. Verify TLS, credential distribution and rotation, rate limits and the approved use case before enabling the route on a deployment.
 
 Each authenticated consumer receives up to 30 requests per database-clock minute, shared across app instances and grants. Authenticated malformed and denied requests count toward this quota. A consumer over quota receives HTTP 429 and Retry-After: 60. The application quota covers authenticated requests. Any deployment-level abuse controls for unauthenticated traffic require separate verification.
+
+### Private planning groups
+
+`GET /api/v1/planning-groups` lists the caller's eligible private groups and invitations, with an optional `after` cursor. `POST /api/v1/planning-groups` accepts `operationId` and `name` to create or replay a group owned by the caller. Both require verified authentication and a matching `X-Escapade-Subject` header, and return private, uncached responses. The runtime flag `ESCAPADE_PRIVATE_GROUPS_ENABLED` is off by default. Eligibility is assigned outside this API.

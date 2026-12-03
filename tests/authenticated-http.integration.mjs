@@ -123,6 +123,7 @@ const consumerHashes = JSON.stringify({
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   CRON_SECRET: 'synthetic-ingestion-token',
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
+  ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
   ESCAPADE_EVENT_INGESTION_SOURCES: '',
@@ -169,9 +170,9 @@ async function stopApp() {
   }
 }
 
-async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED) {
+async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED, groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
-    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport },
+    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport, ESCAPADE_PRIVATE_GROUPS_ENABLED: groups },
     stdio: 'inherit', windowsHide: true,
   });
   await new Promise((resolve, reject) => {
@@ -204,7 +205,8 @@ try {
   const missingDatabase = new URL(env.DATABASE_URL);
   missingDatabase.pathname = '/missing_health_fixture_' + crypto.randomUUID().replaceAll('-', '');
   const transportPath = '/api/v1/integrations/availability';
-  await startApp(missingDatabase.toString(), 'false');
+  await startApp(missingDatabase.toString(), 'false', 'false');
+  await request('', 'GET', '/api/v1/planning-groups', 404);
   await request('', 'POST', transportPath, 404, {});
   await verifyHealth(503, 'unhealthy');
   await stopApp();
@@ -503,6 +505,22 @@ try {
   assert.equal(otherArchive.slots.length, 0);
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
+  const groupPath = '/api/v1/planning-groups';
+  const groupDraft = { operationId: 'http-private-group', name: 'Synthetic private group' };
+  await request('', 'GET', groupPath, 401);
+  await request(other, 'GET', groupPath, 403, undefined, ownerSubject);
+  await request(owner, 'POST', groupPath, 409, groupDraft, ownerSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true } });
+  const privateGroup = await request(owner, 'POST', groupPath, 200, groupDraft, ownerSubject);
+  assert.deepEqual(await request(owner, 'POST', groupPath, 200, groupDraft, ownerSubject), privateGroup);
+  assert.equal(privateGroup.group.name, groupDraft.name);
+  assert.ok(!('ownerId' in privateGroup.group));
+  assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject),
+    { groups: [privateGroup.group], nextCursor: null });
+  assert.deepEqual(await request(other, 'GET', groupPath, 200, undefined, { 'X-Escapade-Subject': users[1].id }),
+    { groups: [], nextCursor: null });
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
+  assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject), { groups: [], nextCursor: null });
   const grantsPath = '/api/v1/account/availability-grants';
   const accessTime = new Date();
   const seededGrant = await fixtureDb.psAiaAvailabilityGrant.create({
