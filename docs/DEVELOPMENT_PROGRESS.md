@@ -924,3 +924,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The planner shows eligible users their invitation code. Group owners can invite a viewer or editor by exact code and confirm revocation of an invitation or membership. No user directory or external delivery is involved.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised issuing, revoking, confirming that the invitation disappeared for the recipient, reissuing, accepting, and leaving. The first browser run selected the wrong input after owner controls were added. The corrected test targets the group creation field by name.
+
+## M5 gated private itinerary sharing API
+
+- Private group members can read bounded shared itinerary ranges. Owners and editors can publish a confirmed snapshot of their own synced slot. Authorized publishers and owners can retract publications. The API projects only opaque publication IDs, titles, times and time zones.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified viewer mutation denial, missing confirmation rejection, exact publication replay, minimized member reads, retraction, and read denial after the member leaves. Chromium was not rerun for this API-only change.

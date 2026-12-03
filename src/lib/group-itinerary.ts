@@ -4,7 +4,7 @@ import { hasPlanningGroupPermission, lockPlanningGroup } from "./planning-group.
 const sharedFields = { id: true, title: true, startsAt: true, endsAt: true, timeZone: true } as const;
 
 export async function listGroupItinerary(
-  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, from: Date, to: Date,
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, from: Date, to: Date, take?: number,
 ) {
   return db.$transaction(async tx => {
     if (!(await lockPlanningGroup(tx, groupId)).length ||
@@ -12,7 +12,7 @@ export async function listGroupItinerary(
     return tx.groupItineraryItem.findMany({
       where: { groupId, startsAt: { lt: to }, endsAt: { gt: from },
         sourceSlot: { cancelledAt: null, user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } } },
-      orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: sharedFields,
+      take, orderBy: [{ startsAt: "asc" }, { id: "asc" }], select: sharedFields,
     });
   });
 }
