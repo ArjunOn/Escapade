@@ -68,3 +68,37 @@ export async function readGroupExpenseShare(
     return { id: allocationId, currency: row.sourceExpense.period.currency, amountMinor: share.amountMinor.toString() };
   });
 }
+
+export async function listGroupExpenseShares(
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, after?: string,
+) {
+  return db.$transaction(async tx => {
+    if (!(await lockPlanningGroup(tx, groupId)).length ||
+        !await hasPlanningGroupPermission(tx, groupId, actorId, "read")) return null;
+    const limit = 50;
+    const rows = await tx.groupExpenseAllocation.findMany({
+      where: {
+        groupId, ...(after && { id: { gt: after } }),
+        shares: {
+          some: { userId: actorId },
+          every: { user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } },
+        },
+      },
+      take: limit + 1,
+      orderBy: { id: "asc" },
+      select: {
+        id: true, participantCount: true,
+        _count: { select: { shares: true } },
+        shares: { where: { userId: actorId }, select: { amountMinor: true } },
+        sourceExpense: { select: { period: { select: { currency: true } } } },
+      },
+    });
+    const shares = rows.slice(0, limit).flatMap(row => {
+      const share = row.shares[0];
+      return !share || row._count.shares !== row.participantCount ? [] : [{
+        id: row.id, currency: row.sourceExpense.period.currency, amountMinor: share.amountMinor.toString(),
+      }];
+    });
+    return { shares, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
+  });
+}

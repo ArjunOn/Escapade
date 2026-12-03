@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
-import { readGroupExpenseShare, saveGroupExpenseAllocation } from "@/lib/group-expense";
+import { listGroupExpenseShares, readGroupExpenseShare, saveGroupExpenseAllocation } from "@/lib/group-expense";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -28,7 +28,14 @@ async function handle(request: NextRequest) {
     if (request.method === "GET") {
       const groupId = request.nextUrl.searchParams.get("groupId");
       const allocationId = request.nextUrl.searchParams.get("allocationId");
-      if (!groupId || !identifier.test(groupId) || !allocationId || !identifier.test(allocationId)) return invalid();
+      const after = request.nextUrl.searchParams.get("after");
+      if (!groupId || !identifier.test(groupId) ||
+          (after !== null && (!identifier.test(after) || allocationId !== null))) return invalid();
+      if (allocationId === null) {
+        const page = await listGroupExpenseShares(db, groupId, actor.id, after ?? undefined);
+        return page ? NextResponse.json(page, { headers }) : unavailable();
+      }
+      if (!identifier.test(allocationId)) return invalid();
       const share = await readGroupExpenseShare(db, groupId, actor.id, allocationId);
       return share ? NextResponse.json({ share }, { headers }) : unavailable();
     }

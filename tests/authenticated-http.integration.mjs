@@ -569,13 +569,21 @@ try {
   assert.deepEqual(Object.keys(memberShare).sort(), ['amountMinor', 'currency', 'id']);
   assert.equal(ownShare.currency, 'USD');
   assert.equal(BigInt(ownShare.amountMinor) + BigInt(memberShare.amountMinor), 1199n);
+  const shareList = groupExpenses + '?' + new URLSearchParams({ groupId: membership.groupId });
+  assert.deepEqual(await request(owner, 'GET', shareList, 200, undefined, ownerSubject), { shares: [ownShare], nextCursor: null });
+  assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [memberShare], nextCursor: null });
+  assert.deepEqual(await request(other, 'GET', shareList + '&after=' + allocated.allocationId, 200, undefined, inviteeSubject),
+    { shares: [], nextCursor: null });
   await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
   await fixtureDb.user.update({ where: { id: invitee.id }, data: { privatePlanningGroupAllowed: false } });
+  assert.deepEqual(await request(owner, "GET", shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);
   await request(other, 'GET', itineraryQuery, 404, undefined, inviteeSubject);
   await request(other, 'GET', shareQuery, 404, undefined, inviteeSubject);
   await request(owner, 'GET', shareQuery, 404, undefined, ownerSubject);
+  await request(other, 'GET', shareList, 404, undefined, inviteeSubject);
+  assert.deepEqual(await request(owner, 'GET', shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
   assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject), { groups: [], nextCursor: null, canCreate: false });
   const grantsPath = '/api/v1/account/availability-grants';

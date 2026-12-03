@@ -944,3 +944,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eligible group owners and editors can explicitly allocate an owned expense to active participants. Each eligible participant can read only their own exact minor-unit share and currency. The API does not change the source expense or move money.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified confirmation and role boundaries, exact replay, an odd-minor-unit split, minimized responses, and retraction after departure. Chromium was not rerun for this API-only slice.
+
+## M4/M5 private group expense share listing
+
+- Eligible group participants can list their own exact shares without an allocation ID. The listing is paginated and omits amounts or identities of other participants. Allocations with missing or ineligible participants are excluded.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified both participant projections, cursor continuation, hiding an allocation before an ineligible participant leaves, and visibility after departure. Browser tests were not rerun for this API-only change.
