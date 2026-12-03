@@ -201,9 +201,14 @@ try {
   assert.equal(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), null);
   assert.deepEqual((await readAccountExport(db, first.id)).archive.groups.publications, []);
   assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [published]);
+  assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
+  assert.equal(await removeGroupItineraryItem(db, group.id, first.id, editorItem.id), true);
   await setGroupEligibility(first.id, true);
   assert.equal(await removeGroupItineraryItem(db, group.id, first.id, published.id), false);
-  assert.equal(await removeGroupItineraryItem(db, group.id, owner.id, editorItem.id), true);
+  assert.deepEqual(await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt), [published]);
+  const republished = await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
+  assert.ok(republished && republished.id !== editorItem.id);
+  assert.equal(await removeGroupItineraryItem(db, group.id, owner.id, republished.id), true);
   await shareOwnedPlannerSlot(db, group.id, first.id, editorSlot.id);
   await db.plannerSlot.update({ where: { id: ownerSlot.id }, data: { cancelledAt: new Date() } });
   assert.equal((await listGroupItinerary(db, group.id, owner.id, startsAt, endsAt)).length, 1);

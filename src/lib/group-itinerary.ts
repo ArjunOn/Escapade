@@ -40,7 +40,9 @@ export async function removeGroupItineraryItem(
 ) {
   return db.$transaction(async tx => {
     const [group] = await lockPlanningGroup(tx, groupId);
-    if (!group || !await hasPlanningGroupPermission(tx, groupId, actorId, "edit")) return false;
+    if (!group || !await tx.user.findFirst({ where: { id: actorId, authUserId: { not: null } }, select: { id: true } })) {
+      return false;
+    }
     const result = await tx.groupItineraryItem.deleteMany({
       where: { id: itemId, groupId, ...(group.ownerId !== actorId && { sourceSlot: { userId: actorId } }) },
     });

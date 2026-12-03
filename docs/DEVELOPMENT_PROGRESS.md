@@ -874,3 +874,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The cached offline document now has a dedicated deny-by-default content policy that permits its inline stylesheet. The service worker cache version advances so clients fetch the updated document and policy on activation.
 - Scoped lint and required-browser verification passed, including production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore. HTTP and Chromium checked the policy and no-referrer header on the served and cached fallback. Chromium verified that the fallback remains usable during an outage and that normal navigation resumes.
+
+## M5 shared itinerary withdrawal after eligibility loss
+
+- A verified publisher can retract their own shared itinerary item after losing group eligibility. A verified group owner can retract any item in the group. Withdrawal does not restore read or publish access.
+- Type checking, scoped lint and isolated PostgreSQL migration and restore passed. The database fixture verified that an ineligible publisher could remove their own item but could not remove another member's item. Restoring eligibility did not bring the withdrawn item back. This remains an internal domain flow.
