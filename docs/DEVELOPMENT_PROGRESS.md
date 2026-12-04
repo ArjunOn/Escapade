@@ -1232,3 +1232,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The local production HTTP fixture rotates one synthetic consumer credential by replacing its digest and restarting the local app. The original credential is rejected, the replacement reads the same owned grant, and the audit records only successful reads. Revocation and quota enforcement continue to apply.
 - Scoped lint, production build, two-account and consumer HTTP, and disposable PostgreSQL migration and restore passed. Chromium was not rerun for this server fixture. Hosted credential delivery, TLS, and production rotation remain open.
+
+## M6/NFR reservation and venue portability
+
+- Account archives include each owned reservation’s lifecycle dates and exact quote, along with the catalog reference for each linked planner slot. Reservation exports omit owner, replay, and eligibility metadata and remain available after eligibility withdrawal.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified catalogue linkage, a cancelled JPY reservation above JavaScript’s safe integer limit, and second-account isolation. Chromium was not rerun for this export API change.

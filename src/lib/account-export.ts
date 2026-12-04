@@ -26,12 +26,12 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     };
     const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares] = await Promise.all([
+      ownedGroups, memberships, publications, shares, reservations] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
         costMinor: true, baseCost: true, createdAt: true } }),
       tx.plannerSlot.findMany({ where: owned, ...page, select: { id: true, title: true, startsAt: true, endsAt: true, timeZone: true,
-        customActivityId: true, cancelledAt: true, completedAt: true, reflection: true } }),
+        customActivityId: true, catalogEventId: true, cancelledAt: true, completedAt: true, reflection: true } }),
       tx.goal.findMany({ where: owned, ...page, select: { id: true, title: true, description: true,
         type: true, category: true, targetValue: true, currentValue: true, unit: true, deadline: true,
         status: true, syncedCompletion: true, createdAt: true, updatedAt: true } }),
@@ -70,10 +70,14 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
           sourceExpense: { select: { period: { select: { currency: true } } } },
         } } },
       }),
+      tx.inventoryHold.findMany({ where: owned, ...page, select: {
+        id: true, inventoryId: true, quantity: true, expiresAt: true, releasedAt: true, confirmedAt: true,
+        cancelledAt: true, quoteCurrency: true, quoteTotalMinor: true,
+      } }),
     ]);
     const collections = [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares];
+      ownedGroups, memberships, publications, shares, reservations];
     const hasMore = collections.some(rows => rows.length > limit);
     if (part === undefined && hasMore) return { outcome: "too_large" } as const;
     for (const rows of collections) if (rows.length > limit) rows.pop();
@@ -91,6 +95,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
       budgets: budgets.map(row => ({ ...row, limitMinor: row.limitMinor.toString() })),
       commitments: commitments.map(row => ({ ...row, amountMinor: row.amountMinor.toString() })),
       expenses: expenses.map(row => ({ ...row, amountMinor: row.amountMinor.toString() })),
+      reservations: reservations.map(row => ({ ...row, quoteTotalMinor: row.quoteTotalMinor?.toString() ?? null })),
     } } as const;
   }, { isolationLevel: "RepeatableRead" });
 }

@@ -658,6 +658,7 @@ try {
   const archive = await accountResponse.json();
   assert.equal(archive.profile.email, users[0].email);
   assert.equal(archive.slots.find(row => row.id === scheduled.id).reflection, 'Fixture-only private reflection');
+  assert.equal(archive.slots.find(row => row.id === approvedSlots[0].id).catalogEventId, 'http-itinerary-available');
   assert.equal(archive.budgets.find(row => row.id === created.budget.id).limitMinor, '10000');
   assert.equal(archive.expenses.find(row => row.commitmentId === linked.commitment.id).amountMinor, '1199');
   assert.doesNotMatch(JSON.stringify(archive), /"authUserId"|"tokenHash"|"operationId"|"privatePlanningGroupAllowed"/);
@@ -697,6 +698,17 @@ try {
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
   await request(owner, 'DELETE', reservationPath, 204, cancellation, ownerSubject);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'cancelled');
+  const reservationArchive = await request(owner, 'GET', accountExport, 200, undefined, ownerSubject);
+  const [archivedHold] = reservationArchive.reservations;
+  assert.equal(reservationArchive.reservations.length, 1);
+  assert.equal(archivedHold.id, hold.id);
+  assert.equal(archivedHold.quoteTotalMinor, '9007199254740993');
+  assert.equal(archivedHold.quoteCurrency, 'JPY');
+  assert.ok(archivedHold.confirmedAt && archivedHold.cancelledAt);
+  assert.ok(!('operationId' in archivedHold) && !('userId' in archivedHold));
+  assert.deepEqual((await request(other, 'GET', accountExport, 200, undefined, {
+    'X-Escapade-Subject': users[1].id,
+  })).reservations, []);
   const groupPath = '/api/v1/planning-groups';
   const groupDraft = { operationId: 'http-private-group', name: 'Synthetic private group' };
   await request('', 'GET', groupPath, 401);
