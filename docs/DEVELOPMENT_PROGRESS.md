@@ -1262,3 +1262,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The planner remembers Fahrenheit or Celsius in this browser and defaults to Fahrenheit until changed. The preference stores only the unit. Loading weather after navigation still requires an explicit action.
 - Scoped lint and the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified Celsius after navigation, no automatic forecast load, and one synthetic request after consent.
+
+## M10 same-process database readiness recovery
+
+- The production HTTP fixture starts with an absent, randomly named disposable database and verifies HTTP 503. After creating that database, the same process returns HTTP 200. The fixture stops the process and drops the temporary database before continuing with authenticated checks.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium was not rerun for this server fixture. Hosted and operator incident rehearsals remain open.

@@ -207,15 +207,33 @@ try {
   const build = spawn(process.execPath, [next, 'build'], { env, stdio: 'inherit', windowsHide: true });
   const [exit] = await once(build, 'exit');
   assert.equal(exit, 0, 'Production build');
-  const missingDatabase = new URL(env.DATABASE_URL);
-  missingDatabase.pathname = '/missing_health_fixture_' + crypto.randomUUID().replaceAll('-', '');
+  const readinessDatabaseName = 'escapade_readiness_' + randomBytes(16).toString('hex');
+  const missingDatabase = new URL(database);
+  missingDatabase.pathname = '/' + readinessDatabaseName;
+  const maintenanceDatabase = new URL(database);
+  maintenanceDatabase.pathname = '/postgres';
+  const maintenance = new PrismaClient({ datasourceUrl: maintenanceDatabase.toString() });
+  let readinessDatabaseCreated = false;
   const transportPath = '/api/v1/integrations/availability';
-  await startApp(missingDatabase.toString(), 'false', 'false', 'false');
-  await request('', 'POST', '/api/v1/reservations', 404, {});
-  await request('', 'GET', '/api/v1/planning-groups', 404);
-  await request('', 'POST', transportPath, 404, {});
-  await verifyHealth(503, 'unhealthy');
-  await stopApp();
+  try {
+    await startApp(missingDatabase.toString(), 'false', 'false', 'false');
+    await request('', 'POST', '/api/v1/reservations', 404, {});
+    await request('', 'GET', '/api/v1/planning-groups', 404);
+    await request('', 'POST', transportPath, 404, {});
+    await verifyHealth(503, 'unhealthy');
+    // PostgreSQL cannot bind an identifier. This name contains only a fixed prefix and random hex.
+    await maintenance.$executeRawUnsafe('CREATE DATABASE ' + readinessDatabaseName);
+    readinessDatabaseCreated = true;
+    await verifyHealth(200, 'healthy');
+    console.log('Verified readiness recovery without restarting the application.');
+  } finally {
+    try {
+      await stopApp();
+      if (readinessDatabaseCreated) await maintenance.$executeRawUnsafe('DROP DATABASE ' + readinessDatabaseName);
+    } finally {
+      await maintenance.$disconnect();
+    }
+  }
   await startApp();
   await verifyHealth(200, 'healthy');
   const healthCookie = await signIn(users[0]);
