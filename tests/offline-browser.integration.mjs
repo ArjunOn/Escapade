@@ -572,11 +572,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const basicDay = importDay.replace(/-/g, '');
     const allDayTitle = 'Synthetic all-day calendar event';
     const allDayDate = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+    const floatingTitle = 'Synthetic calendar event without a time zone';
+    const floatingDate = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
     const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
       ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
       'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:floating@example.test', 'SUMMARY:' + floatingTitle,
+      'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
@@ -626,6 +630,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(importedDay.startsAt, allDayStart);
     assert.equal(importedDay.endsAt, allDayEnd);
     await until(async () => !(await queue()).some(row => row.title === allDayTitle), 'all-day event queue cleared');
+    const floatingLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(floatingTitle)}))`;
+    assert.equal(await evaluate(`${floatingLabel}?.textContent.includes("Browser time zone (" + new Intl.DateTimeFormat().resolvedOptions().timeZone + ")")`), true);
+    const [floatingStart, floatingEnd] = await evaluate(`[...(${floatingLabel}).querySelectorAll("time")].map(time => time.dateTime)`);
+    await evaluate(`(${floatingLabel}).querySelector("input").click()`);
+    await clickButton('Import selected events');
+    const floatingSlot = await until(async () => (await fixture.verify(floatingTitle, floatingStart.slice(0, 10)))[0], 'floating slot saved');
+    assert.equal(floatingSlot.startsAt, floatingStart);
+    assert.equal(floatingSlot.endsAt, floatingEnd);
+    await until(async () => !(await queue()).some(row => row.title === floatingTitle), 'floating event queue cleared');
     await evaluate(`[...(${importControls}).querySelectorAll("label")]
       .find(label => label.textContent.includes(${JSON.stringify(overlappingItem)})).querySelector("input").click()`);
     await clickButton('Import selected events');

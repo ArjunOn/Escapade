@@ -1,10 +1,13 @@
 import { localSlotInstants } from "./planner-timezone.ts";
 
 export const maxCalendarBytes = 256 * 1024;
-type CalendarEvent = { uid: string; title: string; startsAt: string; endsAt: string; timeZone: string; allDay?: true };
+type CalendarEvent = {
+  uid: string; title: string; startsAt: string; endsAt: string; timeZone: string;
+  allDay?: true; floatingTimeZone?: string;
+};
 type Property = { value: string; parameters: string };
 
-function instant(property?: Property) {
+function instant(property?: Property, browserTimeZone?: string) {
   if (!property) return null;
   const parts = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})([0-5]\d)(Z?)$/.exec(property.value);
   if (!parts) return null;
@@ -15,15 +18,17 @@ function instant(property?: Property) {
   if (utc && !parameters) {
     const iso = date + "T" + time + ":" + second + ".000Z";
     const value = new Date(iso);
-    return Number.isFinite(+value) && value.toISOString() === iso ? { iso, timeZone: "UTC" } : null;
+    return Number.isFinite(+value) && value.toISOString() === iso ? { iso, timeZone: "UTC", floating: false } : null;
   }
   const zone = /^;TZID=(?:([A-Za-z][A-Za-z0-9_+/-]{0,79})|"([A-Za-z][A-Za-z0-9_+/-]{0,79})")$/i.exec(parameters);
-  if (utc || !zone) return null;
+  const floating = !parameters;
+  const requestedZone = floating ? browserTimeZone : zone?.[1] ?? zone?.[2];
+  if (utc || !requestedZone) return null;
   try {
-    const timeZone = new Intl.DateTimeFormat("en", { timeZone: zone[1] ?? zone[2] }).resolvedOptions().timeZone;
+    const timeZone = new Intl.DateTimeFormat("en", { timeZone: requestedZone }).resolvedOptions().timeZone;
     const matches = localSlotInstants(date, time, timeZone);
     return matches.length === 1
-      ? { iso: new Date(Date.parse(matches[0]) + Number(second) * 1000).toISOString(), timeZone }
+      ? { iso: new Date(Date.parse(matches[0]) + Number(second) * 1000).toISOString(), timeZone, floating }
       : null;
   } catch {
     return null;
@@ -59,12 +64,12 @@ function allDayInterval(start: string, end: Property | undefined, timeZone: stri
     ? { startsAt: starts[0], endsAt: ends[0], timeZone, allDay: true as const } : null;
 }
 
-function readEvent(properties: Map<string, Property>, allDayTimeZone?: string): CalendarEvent | null {
+function readEvent(properties: Map<string, Property>, browserTimeZone?: string): CalendarEvent | null {
   if (["RRULE", "RDATE", "EXDATE", "RECURRENCE-ID"].some(key => properties.has(key)) ||
     properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
   const startProperty = properties.get("DTSTART");
   const endProperty = properties.get("DTEND");
-  const start = instant(startProperty);
+  const start = instant(startProperty, browserTimeZone);
   const duration = properties.get("DURATION");
   if (duration && endProperty) return null;
   const uid = properties.get("UID")?.value.trim();
@@ -73,19 +78,21 @@ function readEvent(properties: Map<string, Property>, allDayTimeZone?: string): 
   if (!uid || uid.length > 512 || !title || title.length > 160 ||
     /[\u0000-\u001f\u007f]/.test(title + uid)) return null;
   const date = calendarDate(startProperty);
-  if (date && allDayTimeZone && !duration) {
-    const interval = allDayInterval(date, endProperty, allDayTimeZone);
+  if (date && browserTimeZone && !duration) {
+    const interval = allDayInterval(date, endProperty, browserTimeZone);
     return interval ? { uid, title, ...interval } : null;
   }
-  const endsAt = duration && start ? elapsedEnd(start.iso, duration) : instant(endProperty)?.iso;
+  const end = instant(endProperty, browserTimeZone);
+  const endsAt = duration && start ? elapsedEnd(start.iso, duration) : end?.iso;
   if (!start || !endsAt || start.iso >= endsAt) return null;
-  return { uid, title, startsAt: start.iso, endsAt, timeZone: start.timeZone };
+  return { uid, title, startsAt: start.iso, endsAt, timeZone: start.timeZone,
+    ...((start.floating || end?.floating) && { floatingTimeZone: browserTimeZone }) };
 }
 
-export function parsePlannerCalendar(source: string, allDayTimeZone?: string) {
+export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
   if (new TextEncoder().encode(source).length > maxCalendarBytes) return null;
-  if (allDayTimeZone) {
-    try { allDayTimeZone = new Intl.DateTimeFormat("en", { timeZone: allDayTimeZone }).resolvedOptions().timeZone; }
+  if (browserTimeZone) {
+    try { browserTimeZone = new Intl.DateTimeFormat("en", { timeZone: browserTimeZone }).resolvedOptions().timeZone; }
     catch { return null; }
   }
   const stack: string[] = [];
@@ -113,7 +120,7 @@ export function parsePlannerCalendar(source: string, allDayTimeZone?: string) {
       if (!stack.length) closed = true;
       if (stack.length === 1 && value.toUpperCase() === "VEVENT") {
         if (events.length + skipped >= 100) return null;
-        const event = duplicate ? null : readEvent(properties, allDayTimeZone);
+        const event = duplicate ? null : readEvent(properties, browserTimeZone);
         if (!event || seen.has(event.uid)) skipped++;
         else { seen.add(event.uid); events.push(event); }
       }

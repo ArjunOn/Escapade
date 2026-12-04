@@ -28,6 +28,20 @@ test('calendar preview refuses malformed structure and oversized files', () => {
   assert.equal(parsePlannerCalendar('BEGIN:VCALENDAR\nMETHOD:CANCEL\nEND:VCALENDAR'), null);
 });
 
+test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {
+  const floating = event('floating', ':20261101T030015', ':20261101T040000');
+  const ambiguous = event('ambiguous', ':20261101T013000', ':20261101T030000');
+  const skippedHour = event('nonexistent', ':20260308T023000', ':20260308T040000');
+  const unknownZone = event('unknown', ';TZID=Unknown/City:20261101T030000', ':20261101T040000');
+  const source = calendar(floating, ambiguous, skippedHour, unknownZone);
+  assert.equal(parsePlannerCalendar(source).events.length, 0);
+  const result = parsePlannerCalendar(source, 'America/New_York');
+  assert.equal(result.skipped, 3);
+  assert.deepEqual(result.events.map(({ startsAt, endsAt, floatingTimeZone }) => [startsAt, endsAt, floatingTimeZone]), [
+    ['2026-11-01T08:00:15.000Z', '2026-11-01T09:00:00.000Z', 'America/New_York'],
+  ]);
+});
+
 test('all-day dates use exclusive local midnight boundaries across daylight saving', () => {
   const oneDay = ['BEGIN:VEVENT', 'UID:all-day', 'SUMMARY:All day', 'DTSTART;VALUE=DATE:20261101', 'END:VEVENT'];
   const twoDays = event('two-days', ';VALUE=DATE:20261101', ';VALUE=DATE:20261103');

@@ -53,7 +53,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
 
   return <details className="space-y-2 border-t border-[var(--color-border)] pt-3 text-sm">
     <summary className="cursor-pointer font-medium">Import calendar file</summary>
-    <p>All-day events use this browser’s time zone. Review the preview and select the events to save.</p>
+    <p>All-day events and times without a time zone use this browser’s time zone. Review the preview before saving.</p>
     <label className="block">Choose an .ics file to preview
       <input className="block w-full" type="file" accept=".ics,text/calendar" disabled={busy}
         onChange={event => void readFile(event.target.files?.[0])} />
@@ -72,6 +72,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
             }} />
             <span>
               {event.title}{event.allDay ? " · All day (" + event.timeZone + ")" : ""}
+              {event.floatingTimeZone ? " · Browser time zone (" + event.floatingTimeZone + ")" : ""}
               <span className="block text-[var(--color-text-secondary)]">
                 <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone)}</time>
                 {" to "}
