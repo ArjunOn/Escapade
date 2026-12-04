@@ -51,7 +51,7 @@ Calendar import previews files locally and supports up to 100 preview events per
 
 Weekly rules also accept a list of weekdays in `BYDAY` and a week start in `WKST`, which defaults to Monday. The start date must fall on a selected weekday.
 
-Monthly rules accept weekdays in `BYDAY`, including ordinal weekdays such as `2TU` or `-1FR`. When combined with `BYMONTHDAY`, an occurrence must satisfy both fields.
+Monthly rules accept weekdays in `BYDAY`, including ordinal weekdays such as `2TU` or `-1FR`. When combined with `BYMONTHDAY`, an occurrence must satisfy both fields. An optional `BYSETPOS` selects positions in the monthly results, such as the last weekday when paired with a Monday–Friday filter.
 
 Monthly rules repeat on the start date’s day of the month by default. The optional `BYMONTHDAY` list can select multiple dates, including negative offsets such as `-1` for the last day. The start date must match the list. Yearly rules repeat on the same month and day. Both support `INTERVAL`, `COUNT`, and `UNTIL` under the same limits. Missing dates such as February 29 in non-leap years do not count toward `COUNT`. A generated start time that is missing or ambiguous during a clock change is also skipped without consuming the count.
 

@@ -130,6 +130,17 @@ test('monthly weekday rules support ordinals from either end and intersect selec
   assert.deepEqual(starts('intersection'), ['2026-01-02', '2026-02-06', '2026-03-06']);
 });
 
+test('monthly set positions select first and last matching weekdays in chronological order', () => {
+  const dates = ['RRULE:FREQ=MONTHLY;COUNT=4;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1,1'];
+  const valid = event('business-days', ':20260101T090000Z', ':20260101T093000Z', dates);
+  const invalid = event('missing-filter', ':20260101T090000Z', ':20260101T093000Z',
+    ['RRULE:FREQ=MONTHLY;COUNT=4;BYSETPOS=-1']);
+  const result = parsePlannerCalendar(calendar(valid, invalid));
+  assert.equal(result.skipped, 1);
+  assert.deepEqual(result.events.map(row => row.startsAt.slice(0, 10)),
+    ['2026-01-01', '2026-01-30', '2026-02-02', '2026-02-27']);
+});
+
 test('yearly rules preserve the month and day through non-leap years and century boundaries', () => {
   const yearly = (uid, rule) => event(uid, ';VALUE=DATE:20960229', ';VALUE=DATE:20960301',
     ['RRULE:FREQ=YEARLY;' + rule]);

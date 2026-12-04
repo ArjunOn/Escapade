@@ -132,8 +132,9 @@ function weeklyOffset(wallDate: string, interval: number, byDay?: string, weekSt
 }
 
 type MonthlyWeekday = { weekday: number; ordinal: number };
+type MonthFilters = { monthDays: number[] | null; weekdays: MonthlyWeekday[]; positions: number[] | null };
 
-function monthDates(wallDate: string, offset: number, monthDays: number[] | null, weekdays: MonthlyWeekday[]): string[] | null {
+function monthDates(wallDate: string, offset: number, { monthDays, weekdays, positions }: MonthFilters): string[] | null {
   const month = new Date(wallDate.slice(0, 7) + "-01");
   month.setUTCMonth(month.getUTCMonth() + offset);
   if (!Number.isFinite(+month) || month.getUTCFullYear() > 9999) return null;
@@ -142,10 +143,12 @@ function monthDates(wallDate: string, offset: number, monthDays: number[] | null
   const lastDay = end.getUTCDate();
   const prefix = month.toISOString().slice(0, 7);
   const selectedDays = monthDays ? new Set(monthDays.map(day => day > 0 ? day : lastDay + day + 1)) : null;
-  return Array.from({ length: lastDay }, (_, index) => index + 1)
+  const matchingDays = Array.from({ length: lastDay }, (_, index) => index + 1)
     .filter(day => (!selectedDays || selectedDays.has(day)) && (!weekdays.length || weekdays.some(({ weekday, ordinal }) =>
       (month.getUTCDay() + day - 1) % 7 === weekday &&
-      (ordinal === 0 || ordinal === Math.ceil(day / 7) || ordinal === -Math.ceil((lastDay - day + 1) / 7)))))
+      (ordinal === 0 || ordinal === Math.ceil(day / 7) || ordinal === -Math.ceil((lastDay - day + 1) / 7)))));
+  const indexes = positions ? new Set(positions.map(position => position > 0 ? position - 1 : matchingDays.length + position)) : null;
+  return matchingDays.filter((_, index) => !indexes || indexes.has(index))
     .map(day => prefix + "-" + String(day).padStart(2, "0"));
 }
 
@@ -153,7 +156,7 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   if (rule.parameters) return null;
   const fields = new Map<string, string>();
   for (const field of rule.value.toUpperCase().split(";")) {
-    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST|BYMONTHDAY)=([A-Z0-9,+-]+)$/.exec(field);
+    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST|BYMONTHDAY|BYSETPOS)=([A-Z0-9,+-]+)$/.exec(field);
     if (!match || fields.has(match[1])) return null;
     fields.set(match[1], match[2]);
   }
@@ -176,7 +179,10 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   if (!first || (until && (!last || last < first))) return null;
   const wallDate = start.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
   const monthDayRule = fields.get("BYMONTHDAY");
+  const positionFields = fields.get("BYSETPOS")?.split(",");
   if (monthDayRule && frequency !== "MONTHLY") return null;
+  if (positionFields && (frequency !== "MONTHLY" || (!monthDayRule && !byDay) ||
+      positionFields.some(value => !/^[+-]?[1-9]\d{0,2}$/.test(value) || Math.abs(Number(value)) > 366))) return null;
   const dayFields = monthDayRule?.split(",");
   if (dayFields?.some(day => !/^[+-]?(?:[1-9]|[12]\d|3[01])$/.test(day))) return null;
   const monthlyWeekdays: MonthlyWeekday[] = [];
@@ -188,7 +194,8 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
     }
   }
   const monthDays = dayFields?.map(Number) ?? (monthlyWeekdays.length ? null : [new Date(wallDate).getUTCDate()]);
-  if ((monthDayRule || monthlyWeekdays.length) && !monthDates(wallDate, 0, monthDays, monthlyWeekdays)?.includes(wallDate)) return null;
+  const monthFilters = { monthDays, weekdays: monthlyWeekdays, positions: positionFields?.map(Number) ?? null };
+  if ((monthDayRule || monthlyWeekdays.length) && !monthDates(wallDate, 0, monthFilters)?.includes(wallDate)) return null;
   const dates: Property[] = [];
   const offset = frequency === "WEEKLY" ? weeklyOffset(wallDate, Number(interval), byDay, weekStart)
     : (index: number) => index * Number(interval);
@@ -196,7 +203,7 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   const limit = count ? Number(count) : 101;
   for (let index = 0; dates.length + 1 < limit; index++) {
     const days = frequency === "MONTHLY" || frequency === "YEARLY"
-      ? monthDates(wallDate, offset(index) * (frequency === "YEARLY" ? 12 : 1), monthDays, monthlyWeekdays)
+      ? monthDates(wallDate, offset(index) * (frequency === "YEARLY" ? 12 : 1), monthFilters)
       : [shiftCalendarDate(wallDate, offset(index))];
     if (!days) return last ? dates : null;
     for (const date of days) {

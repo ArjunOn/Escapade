@@ -1130,3 +1130,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Monthly rules accept ordinary and ordinal weekdays, including the second Tuesday and last Friday. When day-of-month and weekday filters are both present, an occurrence must satisfy both.
 - All 68 unit tests, scoped lint, and TypeScript checking passed. Tests covered positive and negative weekday ordinals and the intersection with dates. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 positions in monthly calendar rules
+
+- Monthly rules accept positive and negative positions in the filtered result set, supporting schedules such as the first and last weekday. Positions require an explicit weekday or month-day filter.
+- All 69 unit tests, scoped lint, and TypeScript checking passed. The regression verifies first and last weekdays in chronological order and rejection of a position without a filter. Chromium and PostgreSQL were not rerun for this parser change.
