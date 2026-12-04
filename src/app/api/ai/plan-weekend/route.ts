@@ -186,7 +186,10 @@ export async function POST(request: NextRequest) {
     let allEvents: PlannerEvent[] = [];
     let catalogVerified = false;
     try {
-      allEvents = await findNearbyCatalog({ lat, lng, radius: 30, from: now, to: twoWeeksOut, limit: 150 });
+      allEvents = await findNearbyCatalog({
+        lat, lng, radius: 30, from: now, to: twoWeeksOut, limit: 150,
+        sourceFreshAt: intent === "planning" ? now : undefined,
+      });
       catalogVerified = true;
     } catch {
       allEvents = body.nearbyEvents || [];

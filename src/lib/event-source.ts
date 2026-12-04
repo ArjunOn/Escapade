@@ -2,6 +2,8 @@ const sourceLabels: Record<string, string> = {
   eventbrite: "Eventbrite", ticketmaster: "Ticketmaster", meetup: "Meetup",
 };
 
+export const EVENT_SOURCE_FRESHNESS_MS = 86_400_000;
+
 export function eventSourceLabel(source: string) {
   return Object.hasOwn(sourceLabels, source) ? sourceLabels[source] : source || "Unknown source";
 }
@@ -21,7 +23,7 @@ export function eventSourceStatus(checkedAt: string | Date | null | undefined, n
   if (!checked || !Number.isFinite(+checked) || checked > now) {
     return { freshness: "unknown", checkedAt: null } as const;
   }
-  return { freshness: +now - +checked <= 86_400_000 ? "recent" : "stale", checkedAt: checked.toISOString() } as const;
+  return { freshness: +now - +checked <= EVENT_SOURCE_FRESHNESS_MS ? "recent" : "stale", checkedAt: checked.toISOString() } as const;
 }
 
 export function eventSourceMessage(status: ReturnType<typeof eventSourceStatus>) {

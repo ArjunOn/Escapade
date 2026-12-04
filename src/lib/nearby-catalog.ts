@@ -1,5 +1,6 @@
 import { Prisma, type ExternalEvent } from "@prisma/client";
 import { prisma } from "@/lib/db-utils";
+import { EVENT_SOURCE_FRESHNESS_MS } from "@/lib/event-source";
 
 type NearbyCatalogQuery = {
   lat: number;
@@ -11,9 +12,10 @@ type NearbyCatalogQuery = {
   free?: boolean;
   maxCost?: number;
   category?: string;
+  sourceFreshAt?: Date;
 };
 
-export function findNearbyCatalog({ lat, lng, radius, from, to, limit, free, maxCost, category }: NearbyCatalogQuery) {
+export function findNearbyCatalog({ lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt }: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
   const latDelta = angularRadius * 180 / Math.PI;
   const maxHaversine = Math.sin(angularRadius / 2) ** 2;
@@ -26,6 +28,9 @@ export function findNearbyCatalog({ lat, lng, radius, from, to, limit, free, max
       ${free ? Prisma.sql`AND "isFree"` : Prisma.empty}
       ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
+      ${sourceFreshAt ? Prisma.sql`AND "sourceCheckedAt" BETWEEN
+        ${new Date(sourceFreshAt.getTime() - EVENT_SOURCE_FRESHNESS_MS)}::timestamptz
+        AND ${sourceFreshAt}::timestamptz` : Prisma.empty}
       AND (
         ("isVirtual" AND (lat IS NULL OR lng IS NULL))
         OR (

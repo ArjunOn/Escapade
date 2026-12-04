@@ -1030,3 +1030,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The itinerary API and nearby discovery now share the same catalog radius query. Itinerary drafting rejects invalid coordinates and still applies source freshness, availability, overlap, and budget checks to candidates.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified drafts at zero coordinates and across the date line, along with rejection of invalid coordinates. Chromium was not rerun for this API change.
+
+## M1/M3 itinerary source freshness before the candidate limit
+
+- Itinerary drafting applies the shared 24-hour source freshness rule before limiting catalog candidates. General discovery still returns stale listings with their source status.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The HTTP fixture placed 150 stale, unchecked, or future-checked listings before a fresh match and verified the draft still selected that match. Chromium was not rerun for this API change.

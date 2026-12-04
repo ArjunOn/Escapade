@@ -388,6 +388,13 @@ try {
         { ...catalogEvent('date line', hour), lat: 10, lng: -179.9, isFree: true },
         { ...catalogEvent('virtual no coordinates', hour + 60_000), lat: null, lng: null,
           isVirtual: true, category: 'Remote', sourceCheckedAt: null },
+        ...Array.from({ length: 150 }, (_, index) => ({
+          ...catalogEvent('earlier date line ' + index, hour - 60_000),
+          lat: 10,
+          lng: -179.9,
+          sourceCheckedAt: index < 148 ? new Date(Date.now() - 2 * 86_400_000)
+            : index === 148 ? null : new Date(Date.now() + 86_400_000),
+        })),
       ],
     });
   } finally {
@@ -425,6 +432,8 @@ try {
   assert.deepEqual(dateLine.events.map(event => event.id), ['http-itinerary-date-line']);
   const remote = await request('', 'GET', '/api/events?lat=90&lng=180&category=remote', 200);
   assert.deepEqual(remote.events.map(event => event.id), ['http-itinerary-virtual-no-coordinates']);
+  const unfiltered = await request('', 'GET', '/api/events?lat=10&lng=179.9&limit=1', 200);
+  assert.equal(unfiltered.events[0].sourceStatus.freshness, 'stale');
   const listingPage = await fetch(origin + '/events/http-itinerary-unavailable', { signal: AbortSignal.timeout(15000) });
   assert.equal(listingPage.status, 200);
   const listingHtml = await listingPage.text();
