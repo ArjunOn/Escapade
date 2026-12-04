@@ -1287,3 +1287,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - An open calendar preview updates its dates and times when browser language preferences change. Gregorian dates and event time zones are preserved. The queued values remain the original instants.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium switched an open preview to German and verified that the selected event still imported with its original duration.
+
+## M7 manual recovery from a transient replay response
+
+- The synced planner tells users that changes remain queued when a temporary server response interrupts replay and points to Retry sync.
+- Scoped lint and the full local verifier passed. Chromium injected HTTP 503 during replay, verified that no slot had been committed and that the same operation remained queued, then retried it and verified one saved slot.

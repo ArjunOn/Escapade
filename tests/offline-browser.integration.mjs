@@ -382,12 +382,31 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'revoked browser cannot replay after reload');
     assert.deepEqual(await fixture.verify(title, day), []);
     assert.equal((await queue()).find(row => row.title === title).operationId, queued.operationId);
+    await evaluate(`(() => {
+      const send = window.fetch.bind(window);
+      window.plannerRetryOperations = [];
+      window.fetch = async (url, options) => {
+        if (url === "/api/v1/planner/slots" && options?.method === "POST") {
+          const operation = JSON.parse(options.body).operationId;
+          window.plannerRetryOperations.push(operation);
+          if (window.plannerRetryOperations.length === 1) return new Response(null, { status: 503 });
+        }
+        return send(url, options);
+      };
+    })()`);
     assert.notEqual(await authorizeBrowser(), firstDevice);
+    await until(() => evaluate('document.querySelector("#synced-schedule").textContent.includes("Your changes are still queued")'),
+      'transient sync failure explains retry');
+    assert.deepEqual(await fixture.verify(title, day), []);
+    assert.equal((await queue()).find(row => row.title === title).operationId, queued.operationId);
+    await clickButton('Retry sync');
+
     const [saved] = await until(async () => {
       const rows = await fixture.verify(title, day);
       return rows.length ? rows : null;
     });
     assert.equal(saved.operationId, queued.operationId);
+    assert.deepEqual(await evaluate('window.plannerRetryOperations'), [queued.operationId, queued.operationId]);
     await until(async () => !(await queue())?.some(row => row.title === title));
     await openPlannerAs(0);
     assert.equal((await fixture.verify(title, day)).length, 1);

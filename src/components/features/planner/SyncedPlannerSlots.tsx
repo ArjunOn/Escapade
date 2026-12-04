@@ -75,7 +75,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           if (!controller.signal.aborted) setNotice("Authorize this browser in Planner sync devices to retry queued changes.");
           break;
         }
-        if (result === "pending") break;
+        if (result === "pending") {
+          if (!controller.signal.aborted) setNotice("Sync could not finish. Your changes are still queued. Try Retry sync.");
+          break;
+        }
         if (result === "saved") {
           await removePlannerSlot(entry);
           if (!controller.signal.aborted) {
