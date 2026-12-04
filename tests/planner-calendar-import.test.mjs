@@ -81,6 +81,17 @@ test('zoned overrides retain occurrence identities across a clock change and res
   assert.deepEqual(parsePlannerCalendar(calendar(excluded, invalidMove)).events, [original[0], original[2]]);
 });
 
+test('calendar import bounds combined recurrence expansion even when exclusions keep the preview small', () => {
+  const excluded = Array.from({ length: 100 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 10, 1 + index));
+    return date.toISOString().replace(/[-:]/g, '').replace('.000', '');
+  });
+  const series = index => event('series-' + index, ':20261101T000000Z', ':20261101T010000Z',
+    ['RRULE:FREQ=DAILY;COUNT=100', 'EXDATE:' + excluded.join(',')]);
+  assert.deepEqual(parsePlannerCalendar(calendar(series(0))), { events: [], skipped: 1 });
+  assert.equal(parsePlannerCalendar(calendar(...Array.from({ length: 8 }, (_, index) => series(index)))), null);
+});
+
 test('explicit all-day dates preserve the number of local days over a clock change', () => {
   const file = calendar(event('all-day-repeat', ';VALUE=DATE:20261030', ';VALUE=DATE:20261101',
     ['RDATE;VALUE=DATE:20261101']));

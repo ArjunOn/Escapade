@@ -27,7 +27,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
       const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
       const parsed = file.size <= maxCalendarBytes ? parsePlannerCalendar(await file.text(), timeZone) : null;
       if (request !== previewRequest.current) return;
-      if (!parsed) { setError("Choose a valid .ics file under 256 KB with up to 100 events."); return; }
+      if (!parsed) { setError("Choose a valid .ics file up to 256 KiB with up to 100 events. If it contains many recurring events, try exporting a shorter date range."); return; }
       setPreview(parsed);
     } catch {
       if (request === previewRequest.current) setError("Could not read the calendar file.");

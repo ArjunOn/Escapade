@@ -1,6 +1,7 @@
 import { localSlotInstants } from "./planner-timezone.ts";
 
 export const maxCalendarBytes = 256 * 1024;
+const maxRecurrenceWork = 2048;
 type CalendarEvent = {
   uid: string; title: string; startsAt: string; endsAt: string; timeZone: string;
   allDay?: true; floatingTimeZone?: string;
@@ -152,7 +153,10 @@ function monthDates(wallDate: string, offset: number, { monthDays, weekdays, pos
     .map(day => prefix + "-" + String(day).padStart(2, "0"));
 }
 
-function ruleDates(rule: Property, start: Property, resolve: (property: Property) => string | null | undefined): Property[] | null {
+function ruleDates(
+  rule: Property, start: Property, resolve: (property: Property) => string | null | undefined,
+  spendWork: (amount: number) => boolean,
+): Property[] | null {
   if (rule.parameters) return null;
   const fields = new Map<string, string>();
   for (const field of rule.value.toUpperCase().split(";")) {
@@ -206,6 +210,7 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
       ? monthDates(wallDate, offset(index) * (frequency === "YEARLY" ? 12 : 1), monthFilters)
       : [shiftCalendarDate(wallDate, offset(index))];
     if (!days) return last ? dates : null;
+    if (!spendWork(1 + days.length)) return null;
     for (const date of days) {
       if (!date) return last ? dates : null;
       if (date <= wallDate) continue;
@@ -224,7 +229,7 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
 
 function calendarOccurrences(
   properties: Map<string, Property>, extraDates: Property[], excludedDates: Property[],
-  overrides: RecurrenceOverride[], browserTimeZone?: string,
+  overrides: RecurrenceOverride[], spendWork: (amount: number) => boolean, browserTimeZone?: string,
 ) {
   const base = readEvent(properties, browserTimeZone);
   if (!base) return null;
@@ -232,7 +237,8 @@ function calendarOccurrences(
   if (!rule && !extraDates.length && !excludedDates.length) return overrides.length ? null : [base];
   const startProperty = properties.get("DTSTART")!;
   const key = (property: Property) => base.allDay ? calendarDate(property) : instant(property, browserTimeZone)?.iso;
-  const generated = rule ? ruleDates(rule, startProperty, key) : [];
+  if (!spendWork(extraDates.length + excludedDates.length + overrides.length)) return null;
+  const generated = rule ? ruleDates(rule, startProperty, key, spendWork) : [];
   if (!generated) return null;
   const baseKey = key(startProperty)!;
   const exclusions = new Set<string>();
@@ -352,12 +358,15 @@ export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
       component.properties.has("RRULE") || Boolean(component.extraDates.length || component.excludedDates.length) });
     overrides.set(uid, entries);
   }
+  let remainingWork = maxRecurrenceWork;
+  const spendWork = (amount: number) => (remainingWork -= amount) >= 0;
   for (const component of components) {
     if (component.properties.has("RECURRENCE-ID")) continue;
     const uid = component.properties.get("UID")?.value.trim();
     const parsed = component.unsupported || !uid || seen.has(uid) ? null
       : calendarOccurrences(component.properties, component.extraDates, component.excludedDates,
-        overrides.get(uid) ?? [], browserTimeZone);
+        overrides.get(uid) ?? [], spendWork, browserTimeZone);
+    if (remainingWork < 0) return null;
     if (uid && parsed) seen.add(uid);
     if (parsed?.length) events.push(...parsed);
     else skipped++;

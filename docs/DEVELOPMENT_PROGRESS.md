@@ -1252,3 +1252,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - An excluded recurrence stays excluded even if a matching override has an invalid replacement time. Other dates in the series still preview.
 - All 75 unit tests, scoped lint, and TypeScript passed. The regression test covers a named-zone move across the autumn clock change, stable import identity, and exclusion precedence. Chromium and the database verifier were not rerun for this parser correction.
+
+## M3 file-wide calendar recurrence work limit
+
+- Calendar import now caps recurrence work across the entire file. The limit also counts candidates removed by exclusions, so a small preview cannot conceal excessive expansion. The import error suggests a shorter export range.
+- All 76 unit tests, scoped lint, and TypeScript passed. The regression fixture verifies that one fully excluded series fits the limit and eight such series exceed it. Chromium and the database verifier were not rerun for this change.
