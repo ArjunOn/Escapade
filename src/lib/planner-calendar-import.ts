@@ -90,7 +90,7 @@ function allDayInterval(start: string, end: Property | undefined, duration: Prop
 }
 
 function readEvent(properties: Map<string, Property>, browserTimeZone?: string): CalendarEvent | null {
-  if (["RRULE", "RECURRENCE-ID"].some(key => properties.has(key)) ||
+  if (properties.has("RECURRENCE-ID") ||
     properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
   const startProperty = properties.get("DTSTART");
   const endProperty = properties.get("DTEND");
@@ -114,12 +114,53 @@ function readEvent(properties: Map<string, Property>, browserTimeZone?: string):
     ...((start.floating || end?.floating) && { floatingTimeZone: browserTimeZone }) };
 }
 
+function ruleDates(rule: Property, start: Property, resolve: (property: Property) => string | null | undefined): Property[] | null {
+  if (rule.parameters) return null;
+  const fields = new Map<string, string>();
+  for (const field of rule.value.toUpperCase().split(";")) {
+    const match = /^(FREQ|INTERVAL|COUNT|UNTIL)=([A-Z0-9]+)$/.exec(field);
+    if (!match || fields.has(match[1])) return null;
+    fields.set(match[1], match[2]);
+  }
+  const frequency = fields.get("FREQ");
+  const interval = fields.get("INTERVAL") ?? "1";
+  const count = fields.get("COUNT");
+  const until = fields.get("UNTIL");
+  if ((frequency !== "DAILY" && frequency !== "WEEKLY") || !/^[1-9]\d{0,5}$/.test(interval) ||
+      (count ? Boolean(until) || !/^[1-9]\d{0,2}$/.test(count) || Number(count) > 100 : !until)) return null;
+
+  const first = resolve(start);
+  const dateOnly = start.parameters.toUpperCase() === ";VALUE=DATE";
+  const zoned = start.value.endsWith("Z") || /;TZID=/i.test(start.parameters);
+  if (until && (dateOnly ? !/^\d{8}$/.test(until) : until.endsWith("Z") !== zoned)) return null;
+  const untilParameters = until?.endsWith("Z") ? "" : start.parameters;
+  const last = until ? resolve({ parameters: untilParameters, value: until }) : undefined;
+  if (!first || (until && (!last || last < first))) return null;
+  const wallDate = start.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+  const dates: Property[] = [];
+  const step = Number(interval) * (frequency === "WEEKLY" ? 7 : 1);
+  for (let index = 1; index < (count ? Number(count) : 101); index++) {
+    const date = shiftCalendarDate(wallDate, index * step);
+    if (!date) return null;
+    const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
+    const key = resolve(candidate);
+    if (!key) return null;
+    if (last && key > last) break;
+    if (index === 100) return null;
+    dates.push(candidate);
+  }
+  return dates;
+}
+
 function calendarOccurrences(properties: Map<string, Property>, extraDates: Property[], excludedDates: Property[], browserTimeZone?: string) {
   const base = readEvent(properties, browserTimeZone);
   if (!base) return null;
-  if (!extraDates.length && !excludedDates.length) return [base];
+  const rule = properties.get("RRULE");
+  if (!rule && !extraDates.length && !excludedDates.length) return [base];
   const startProperty = properties.get("DTSTART")!;
   const key = (property: Property) => base.allDay ? calendarDate(property) : instant(property, browserTimeZone)?.iso;
+  const generated = rule ? ruleDates(rule, startProperty, key) : [];
+  if (!generated) return null;
   const baseKey = key(startProperty)!;
   const exclusions = new Set<string>();
   const occurrences = new Map<string, CalendarEvent>([[baseKey, base]]);
@@ -129,7 +170,7 @@ function calendarOccurrences(properties: Map<string, Property>, extraDates: Prop
     exclusions.add(excluded);
   }
   const explicitEnd = properties.get("DTEND");
-  for (const property of extraDates) {
+  for (const property of [...generated, ...extraDates]) {
     const occurrence = key(property);
     if (!occurrence) return null;
     if (exclusions.has(occurrence) || occurrences.has(occurrence)) continue;

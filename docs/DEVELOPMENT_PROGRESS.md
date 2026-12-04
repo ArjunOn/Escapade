@@ -1095,3 +1095,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import supports explicit additions and exclusions with `RDATE` and `EXDATE`. The preview selects occurrences independently, preserves the original event UID’s replay behavior, and gives added occurrences stable operation IDs. Rule-based series and series containing individual overrides remain unsupported.
 - All 61 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered exclusions, duplicate dates, stable IDs, expansion limits, and daylight-saving boundaries. Chromium saved two occurrences independently and verified distinct operation IDs.
+
+## M3 bounded daily and weekly calendar rules
+
+- Calendar import expands daily and weekly rules with an interval and either a count or inclusive end date. It preserves local start times across daylight-saving changes, applies exclusions after generating dates, and caps expansion at 100 dates.
+- All 62 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium saved two daily occurrences separately. Other rule fields and frequencies and individual overrides remain unsupported.

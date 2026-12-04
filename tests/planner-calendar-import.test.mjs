@@ -55,6 +55,28 @@ test('explicit all-day dates preserve the number of local days over a clock chan
   assert.equal(result.events[1].endsAt, '2026-11-03T05:00:00.000Z');
 });
 
+test('bounded daily and weekly rules preserve wall time and apply exclusions after counting dates', () => {
+  const zoned = ';TZID=America/New_York:';
+  const daily = event('daily', zoned + '20261031T090000', zoned + '20261031T093000', [
+    'RRULE:FREQ=DAILY;COUNT=3', 'EXDATE;TZID=America/New_York:20261101T090000',
+  ]);
+  const weekly = event('weekly', ';VALUE=DATE:20261101', ';VALUE=DATE:20261102',
+    ['RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20261129']);
+  const tooLarge = event('too-large', ':20261101T090000Z', ':20261101T093000Z', ['RRULE:FREQ=DAILY;COUNT=101']);
+  const unsupported = event('unsupported', ':20261101T090000Z', ':20261101T093000Z',
+    ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3']);
+  const inclusive = event('inclusive', zoned + '20261031T090000', zoned + '20261031T093000',
+    ['RRULE:FREQ=DAILY;UNTIL=20261101T140000Z']);
+  const result = parsePlannerCalendar(calendar(daily, weekly, tooLarge, unsupported, inclusive), 'America/New_York');
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(result.events.filter(row => row.uid === 'daily').map(row => row.startsAt),
+    ['2026-10-31T13:00:00.000Z', '2026-11-02T14:00:00.000Z']);
+  assert.deepEqual(result.events.filter(row => row.uid === 'weekly').map(row => row.startsAt),
+    ['2026-11-01T04:00:00.000Z', '2026-11-15T05:00:00.000Z', '2026-11-29T05:00:00.000Z']);
+  assert.deepEqual(result.events.filter(row => row.uid === 'inclusive').map(row => row.startsAt),
+    ['2026-10-31T13:00:00.000Z', '2026-11-01T14:00:00.000Z']);
+});
+
 test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {
   const floating = event('floating', ':20261101T030015', ':20261101T040000');
   const ambiguous = event('ambiguous', ':20261101T013000', ':20261101T030000');
