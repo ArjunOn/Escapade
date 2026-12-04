@@ -1055,3 +1055,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Drafting filters individual catalog prices against the exact budget before limiting candidates. It uses the upper listed price, excludes paid non-USD listings and fractional-cent prices, and still validates the combined itinerary total in minor units.
 - All 56 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified that 150 earlier ineligible listings did not hide an event priced exactly at the budget limit. Chromium was not rerun for this API change.
+
+## M1 integrated itinerary verification after catalog filtering
+
+- Ran the full local verifier with `-WithBrowser` against code checkpoint `179b12d`. The production build, two-account HTTP suite, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed.
+- Chromium generated an editable draft, rejected an expired approval, regenerated the draft, excluded one event, and retried approval after a blocked request. The fixture verified that the selected event and its exact commitment were saved. The run also verified account isolation and offline replay.
