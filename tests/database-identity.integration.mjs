@@ -261,12 +261,12 @@ try {
     where: { groupId_userId: { groupId: group.id, userId: first.id } },
   })).invitationExpiresAt, null);
   const participants = [owner.id, first.id];
-  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, first.id, 'expense-a', participants), { outcome: 'denied' });
-  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', [owner.id, 'test-b']),
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, first.id, 'expense-a', participants, 'fixture-split'), { outcome: 'denied' });
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', [owner.id, 'test-b'], 'fixture-split'),
     { outcome: 'invalid_participants' });
-  const publishedExpense = await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants);
+  const publishedExpense = await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants, 'fixture-split');
   assert.equal(publishedExpense.created, true);
-  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', [...participants].reverse()),
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', [...participants].reverse(), 'fixture-split'),
     { outcome: 'saved', id: publishedExpense.id, created: false });
   const ownerShare = await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id);
   const viewerShare = await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id);
@@ -279,7 +279,7 @@ try {
   await setGroupEligibility(first.id, false);
   assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
   assert.deepEqual((await readAccountExport(db, owner.id)).archive.groups.expenseShares, []);
-  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants),
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants, 'fixture-split'),
     { outcome: 'invalid_participants' });
   assert.equal(await leavePlanningGroup(db, group.id, owner.id), false);
   assert.equal(await leavePlanningGroup(db, group.id, "test-b"), false);

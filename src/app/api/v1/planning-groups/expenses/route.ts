@@ -49,6 +49,7 @@ async function handle(request: NextRequest) {
         ? new NextResponse(null, { status: 204, headers }) : unavailable();
     }
 
+    if (typeof body?.operationId !== "string" || !identifier.test(body.operationId)) return invalid();
     const subjects: unknown = body?.participantSubjects;
     if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
         typeof body.expenseId !== "string" || !identifier.test(body.expenseId) || body.confirmed !== true ||
@@ -60,7 +61,7 @@ async function handle(request: NextRequest) {
       where: { authUserId: { in: normalized } }, select: { id: true },
     });
     if (participants.length !== normalized.length) return unavailable();
-    const result = await saveGroupExpenseAllocation(db, body.groupId, actor.id, body.expenseId, participants.map(row => row.id));
+    const result = await saveGroupExpenseAllocation(db, body.groupId, actor.id, body.expenseId, participants.map(row => row.id), body.operationId);
     if (result.outcome === "denied") return unavailable();
     if (result.outcome === "conflict") return NextResponse.json({ code: "allocation_conflict" }, { status: 409, headers });
     if (result.outcome !== "saved") return unavailable();

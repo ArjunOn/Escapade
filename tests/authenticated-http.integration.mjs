@@ -556,7 +556,7 @@ try {
   await request(owner, 'DELETE', groupItinerary, 204, retract, ownerSubject);
   assert.deepEqual(await request(other, 'GET', itineraryQuery, 200, undefined, inviteeSubject), { items: [] });
   const groupExpenses = groupPath + '/expenses';
-  const split = { groupId: membership.groupId, expenseId: paid.expense.id,
+  const split = { groupId: membership.groupId, expenseId: paid.expense.id, operationId: "http-first-allocation",
     participantSubjects: users.map(user => user.id), confirmed: true };
   await request(owner, 'POST', groupExpenses, 400, { ...split, confirmed: false }, ownerSubject);
   await request(other, 'POST', groupExpenses, 404, split, inviteeSubject);
@@ -582,7 +582,10 @@ try {
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true } });
   assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [], nextCursor: null });
   assert.equal((await fixtureDb.budgetExpense.findUniqueOrThrow({ where: { id: paid.expense.id } })).amountMinor, 1199n);
-  const replacementAllocation = await request(owner, 'POST', groupExpenses, 201, split, ownerSubject);
+  await request(owner, 'POST', groupExpenses, 409, split, ownerSubject);
+  const replacementAllocation = await request(owner, 'POST', groupExpenses, 201,
+    { ...split, operationId: 'http-replacement-allocation' }, ownerSubject);
+  await request(owner, 'POST', groupExpenses, 409, split, ownerSubject);
   assert.notEqual(replacementAllocation.allocationId, allocated.allocationId);
   await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
   await fixtureDb.user.update({ where: { id: invitee.id }, data: { privatePlanningGroupAllowed: false } });

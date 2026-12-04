@@ -969,3 +969,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The expense shares panel now lets eligible source expense owners confirm withdrawal. The listing reports the caller's permission without exposing the source expense owner or any other participant.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified canceling withdrawal, confirming it, and the share disappearing for the other participant. Delayed creation retries remain an open gap.
+
+## M4/M5 prevent replay of withdrawn splits
+
+- The group expense API requires an operation ID. A new protected table records successful operations in the same transaction as allocation. An old operation cannot recreate a withdrawn split, including after a replacement is created. A deliberately new operation can allocate the expense again. The migration adds an empty table without changing existing allocations.
+- Prisma client generation, scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration replay, parity, and restore passed. HTTP exercised exact replay and rejection of the old request both before and after reallocation.

@@ -152,6 +152,7 @@ model PlanningGroup {
   members PlanningGroupMember[]
   itineraryItems GroupItineraryItem[]
   expenseAllocations GroupExpenseAllocation[]
+  expenseOperations GroupExpenseOperation[]
 
   @@index([ownerId])
 }
@@ -166,6 +167,18 @@ model GroupExpenseAllocation {
   shares          GroupExpenseShare[]
 
   @@unique([groupId, sourceExpenseId])
+  @@index([sourceExpenseId])
+}
+
+model GroupExpenseOperation {
+  groupId         String
+  sourceExpenseId String
+  operationId     String
+  allocationId    String
+  group           PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sourceExpense   BudgetExpense @relation(fields: [sourceExpenseId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, sourceExpenseId, operationId])
   @@index([sourceExpenseId])
 }
 
@@ -422,6 +435,7 @@ model BudgetCommitment {
 
 model BudgetExpense {
   groupAllocations GroupExpenseAllocation[]
+  groupAllocationOperations GroupExpenseOperation[]
   id           String   @id @default(cuid())
   periodId     String
   commitmentId String?

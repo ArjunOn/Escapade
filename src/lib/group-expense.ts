@@ -3,8 +3,9 @@ import { splitExpenseEqually } from "./expense-split.ts";
 import { hasPlanningGroupPermission, lockEligibleGroupAccounts, lockPlanningGroup } from "./planning-group.ts";
 
 export async function saveGroupExpenseAllocation(
-  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, expenseId: string, participantIds: readonly string[],
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, expenseId: string, participantIds: readonly string[], operationId: string,
 ) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(operationId)) return { outcome: "conflict" } as const;
   const participants = [...new Set(participantIds)].sort();
   if (participants.length !== participantIds.length || participants.length < 2 ||
       participants.length > 100 || !participants.includes(actorId)) return { outcome: "invalid_participants" } as const;
@@ -31,9 +32,16 @@ export async function saveGroupExpenseAllocation(
       where: { groupId_sourceExpenseId: key },
       select: { id: true, shares: { select: { userId: true }, orderBy: { userId: "asc" } } },
     });
+    const operation = { ...key, operationId };
+    const previous = await tx.groupExpenseOperation.findUnique({
+      where: { groupId_sourceExpenseId_operationId: operation },
+      select: { allocationId: true },
+    });
+    if (previous && previous.allocationId !== existing?.id) return { outcome: "conflict" } as const;
     if (existing) {
       const prior = new Set(existing.shares.map(share => share.userId));
       if (prior.size === participants.length && participants.every(id => prior.has(id))) {
+        if (!previous) await tx.groupExpenseOperation.create({ data: { ...operation, allocationId: existing.id } });
         return { outcome: "saved", id: existing.id, created: false } as const;
       }
       return { outcome: "conflict" } as const;
@@ -44,6 +52,7 @@ export async function saveGroupExpenseAllocation(
       })) } },
       select: { id: true },
     });
+    await tx.groupExpenseOperation.create({ data: { ...operation, allocationId: allocation.id } });
     return { outcome: "saved", id: allocation.id, created: true } as const;
   });
 }

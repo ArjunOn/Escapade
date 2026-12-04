@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { LedgerAmount } from "./LedgerAmount";
 import { splitExpenseEqually } from "@/lib/expense-split";
 
@@ -26,6 +26,7 @@ export function GroupExpenseAllocationForm({ expenseId, amountMinor, currency, s
   const [codes, setCodes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const operation = useRef<{ draft: string; id: string }>(null);
   const [saved, setSaved] = useState(false);
   const participants = [subject, ...codes.toLowerCase().split(/[\s,]+/).filter(Boolean)];
   const valid = participants.every(code => uuid.test(code)) && new Set(participants).size === participants.length;
@@ -49,12 +50,14 @@ export function GroupExpenseAllocationForm({ expenseId, amountMinor, currency, s
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !groupId || !split || saved) return;
+    const draft = JSON.stringify([groupId, [...participants].sort()]);
+    if (operation.current?.draft !== draft) operation.current = { draft, id: crypto.randomUUID() };
     setBusy(true);
     setError("");
     try {
       const response = await fetch(groupEndpoint + "/expenses", {
         method: "POST", headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject },
-        body: JSON.stringify({ groupId, expenseId, participantSubjects: participants, confirmed: true }),
+        body: JSON.stringify({ groupId, expenseId, operationId: operation.current.id, participantSubjects: participants, confirmed: true }),
       });
       if (!response.ok) {
         setError(response.status === 409 ? "This expense already has a different split in that group."
