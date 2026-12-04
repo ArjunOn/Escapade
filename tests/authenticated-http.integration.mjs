@@ -811,6 +811,15 @@ try {
           return page.shares[0];
         });
       },
+      withReservationEligibility: async check => {
+        await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true } });
+        try {
+          await check(async () => request(owner, 'POST', reservationPath, 201,
+            { ...holdRequest, operationId: crypto.randomUUID() }, ownerSubject));
+        } finally {
+          await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
+        }
+      },
       withPrivateGroupEligibility: async check => {
         const authUserIds = users.map(user => user.id);
         await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: true } });

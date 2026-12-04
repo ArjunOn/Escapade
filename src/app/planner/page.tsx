@@ -5,6 +5,7 @@ import { Suspense, useState, useMemo, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { SyncedPreferences } from "@/components/features/planner/SyncedPreferences";
 import { SyncedAvailability } from "@/components/features/planner/SyncedAvailability";
+import { PlannerReservations } from "@/components/features/planner/PlannerReservations";
 import { PrivatePlanningGroups } from "@/components/features/planner/PrivatePlanningGroups";
 import { SyncedPlannerSlots } from "@/components/features/planner/SyncedPlannerSlots";
 import { AccountDeletionRequest } from "@/components/features/profile/AccountDeletionRequest";
@@ -324,6 +325,7 @@ export default function PlannerPage() {
         subject={user.id} from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} /></Suspense>}
       {user && <PrivatePlanningGroups key={user.id} subject={user.id}
         from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} />}
+      {user && <PlannerReservations key={user.id} subject={user.id} />}
       {user && <SyncedAvailability key={user.id} />}
       {user && <SyncedPreferences key={user.id} />}
       {user && <PlannerBudgetPanel key={user.id} />}

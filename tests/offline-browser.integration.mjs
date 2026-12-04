@@ -932,6 +932,28 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
         'consented grant persisted');
     });
+    await fixture.withReservationEligibility(async createHold => {
+      await createHold();
+      const reservations = 'document.querySelector(\'section[aria-label="Internal reservations"]\')';
+      await openPlannerAs(0);
+      await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
+      await clickButton('Confirm reservation');
+      await clickButton('Keep current status');
+      await clickButton('Confirm reservation');
+      await clickButton('Continue with confirm');
+      await until(() => evaluate(`${reservations}?.textContent.includes("Reservation confirmed.")`), 'quoted reservation confirmed');
+      await clickButton('Cancel reservation');
+      await clickButton('Continue with cancel');
+      await until(() => evaluate(`${reservations}?.textContent.includes("Reservation cancelled.")`), 'reservation cancelled');
+      await createHold();
+      await openPlannerAs(0);
+      await clickButton('Release hold');
+      await clickButton('Continue with release');
+      await until(() => evaluate(`${reservations}?.textContent.includes("Hold released.")`), 'hold released');
+      await openPlannerAs(1);
+      await evaluate('fetch("/api/v1/reservations").catch(() => null)');
+      assert.equal(await evaluate(`Boolean(${reservations})`), false);
+    });
     await fixture.withPrivateGroupEligibility(async () => {
       const groupPanel = 'document.querySelector(\'section[aria-label="Private planning groups"]\')';
       const groupName = 'Browser private group';

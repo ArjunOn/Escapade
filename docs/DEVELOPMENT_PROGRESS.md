@@ -989,3 +989,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The gated reservation API now lists the caller's holds and reservations with exact quotes, lifecycle status, and a bounded cursor. Verified owners retain access after eligibility loss. Account and operation identifiers are omitted.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified held, confirmed, and cancelled status, exact quote recovery, cursor continuation, and isolation. Chromium was not rerun for this API-only change.
+
+## M6 internal reservation planner panel
+
+- The gated planner panel shows owned hold and reservation history with exact quote totals. Owners can review and confirm a quote, release a hold, or cancel a reservation with an explicit confirmation. The panel does not expose public inventory or move money.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised canceling a confirmation, accepting the quote, canceling the reservation, and releasing a newly held place. Holds were created through the fixture API.
