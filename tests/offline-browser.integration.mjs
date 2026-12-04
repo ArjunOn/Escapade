@@ -273,6 +273,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(weatherRequest.referrerPolicy, 'no-referrer');
     assert.equal(weatherRequest.cache, 'no-store');
     assert.equal(weatherRequest.redirect, 'error');
+    const forecastSection = 'document.querySelector(\'section[aria-label="Seven-day forecast"]\')';
+    assert.equal(await evaluate(`${forecastSection}.textContent.includes("50°F")`), true);
+    await evaluate(`(() => {
+      const unit = ${forecastSection}.querySelector("select");
+      unit.value = "celsius";
+      unit.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    await until(() => evaluate(`${forecastSection}.textContent.includes("10°C")`), 'Celsius forecast rendered');
+    assert.equal(await evaluate('window.plannerWeatherRequests.length'), 1);
     await clickButton('Hide forecast');
     await until(() => evaluate('!document.body.textContent.includes("7-Day Forecast")'), 'forecast dismissed');
     assert.equal(await evaluate('window.plannerWeatherRequests.length'), 1);

@@ -1217,3 +1217,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The planner lets users select any weekday as the start of the week. The choice is stored in this browser, defaults to Monday, and drives both the displayed week and the synced schedule range. Weekday options use the browser’s language.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified the German Sunday label, the Sunday-aligned week, and persistence after reload.
+
+## M3/M8 forecast temperature units
+
+- The planner forecast can switch between Fahrenheit and Celsius using the same loaded response. It uses the browser’s number formatting and labels the unit. Fahrenheit remains the initial display on each planner visit.
+- Scoped lint and the full local verifier passed. Chromium checked 50°F and 10°C for the same synthetic response and verified the switch did not send another weather request.

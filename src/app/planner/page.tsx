@@ -59,6 +59,7 @@ export default function PlannerPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const browserLocales = useBrowserLocales();
+  const [temperatureUnit, setTemperatureUnit] = useState<"fahrenheit" | "celsius">("fahrenheit");
   const presentation = useMemo(() => {
     const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
     return {
@@ -67,8 +68,11 @@ export default function PlannerPage() {
       fullWeekday: new Intl.DateTimeFormat(locales, { weekday: "long", timeZone: "UTC" }),
       day: new Intl.NumberFormat(locales, { useGrouping: false }),
       time: new Intl.DateTimeFormat(locales, { hour: "numeric", minute: "2-digit" }),
+      temperature: new Intl.NumberFormat(locales, {
+        style: "unit", unit: temperatureUnit, unitDisplay: "short", maximumFractionDigits: 0,
+      }),
     };
-  }, [browserLocales]);
+  }, [browserLocales, temperatureUnit]);
   const weekStartsOn = useSyncExternalStore<Weekday>(subscribeWeekStart, readWeekStart, () => 1);
   const [weekDate, setWeekDate] = useState(() => new Date());
   const weekStart = useMemo(() => startOfWeek(weekDate, { weekStartsOn }), [weekDate, weekStartsOn]);
@@ -209,8 +213,15 @@ export default function PlannerPage() {
       </section>}
       {/* Weather Strip */}
       {weather.length > 0 && (
-        <div className="card p-3">
+        <section className="card p-3 space-y-2" aria-label="Seven-day forecast">
           <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-2">7-Day Forecast · {location?.location || (location ? "Saved location" : "Detroit")}</p>
+          <label className="text-sm text-[var(--color-text-secondary)]">Temperature unit{" "}
+            <select className="btn-secondary" value={temperatureUnit}
+              onChange={event => setTemperatureUnit(event.target.value === "celsius" ? "celsius" : "fahrenheit")}>
+              <option value="fahrenheit">Fahrenheit (°F)</option>
+              <option value="celsius">Celsius (°C)</option>
+            </select>
+          </label>
           <div className="grid grid-cols-7 gap-1">
             {weather.slice(0, 7).map((day, i) => {
               const date = new Date(day.date + "T00:00:00");
@@ -228,7 +239,8 @@ export default function PlannerPage() {
                   </span>
                   <span className="text-base">{day.icon}</span>
                   <span className="text-[10px] text-[var(--color-text-primary)] font-medium">
-                    {day.temperatureMax}°
+                    {presentation.temperature.format(temperatureUnit === "celsius" ? day.temperatureMaxCelsius
+                      : day.temperatureMaxCelsius * 9 / 5 + 32)}
                   </span>
                   {rainy && (
                     <span className="text-[9px] text-blue-500 font-medium">{day.precipitationProbability}%</span>
@@ -240,7 +252,7 @@ export default function PlannerPage() {
               );
             })}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Completion bar */}

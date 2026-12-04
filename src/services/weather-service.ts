@@ -4,8 +4,8 @@ export interface WeatherDay {
   date: string; // YYYY-MM-DD
   weatherCode: number;
   precipitationProbability: number; // 0–100
-  temperatureMax: number; // Fahrenheit
-  temperatureMin: number; // Fahrenheit
+  temperatureMaxCelsius: number;
+  temperatureMinCelsius: number;
   description: string;
   icon: string; // emoji
 }
@@ -32,10 +32,6 @@ const WMO: Record<number, { desc: string; icon: string }> = {
   95: { desc: "Thunderstorm",       icon: "⛈️"  },
   99: { desc: "Thunderstorm + hail",icon: "⛈️"  },
 };
-
-function celsiusToFahrenheit(c: number): number {
-  return Math.round((c * 9) / 5 + 32);
-}
 
 export async function getWeatherForecast(lat: number, lng: number, signal: AbortSignal): Promise<WeatherDay[]> {
   if (!plannerWeatherEnabled || signal.aborted || !Number.isFinite(lat) || !Number.isFinite(lng) ||
@@ -72,8 +68,8 @@ export async function getWeatherForecast(lat: number, lng: number, signal: Abort
         date,
         weatherCode: code,
         precipitationProbability: rain,
-        temperatureMax: celsiusToFahrenheit(maximum),
-        temperatureMin: celsiusToFahrenheit(minimum),
+        temperatureMaxCelsius: maximum,
+        temperatureMinCelsius: minimum,
         description: wmo.desc,
         icon: wmo.icon,
       }];
