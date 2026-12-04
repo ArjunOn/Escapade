@@ -1161,3 +1161,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added the shared secondary-button styling used by the planner and other workflows. Enabled controls have a visible border and focus outline, and the styled controls have a 32-pixel minimum height.
 - Contrast unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium checked the planner secondary action at 4.5:1 in both themes and verified its keyboard outline and height. Other controls and manual accessibility acceptance remain open.
+
+## M0–M10 milestone evidence inventory
+
+- Updated project status with evidence and open requirements for each milestone. The review identified a distinct FR-04 gap in travel-time feasibility. Current itinerary checks validate availability, overlap, price, and freshness, with no travel-time calculation.
+- Verified all 11 milestone rows and 14 relative documentation links, including their section anchors. This was a documentation update.
