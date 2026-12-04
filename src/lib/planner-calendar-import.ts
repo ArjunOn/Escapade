@@ -172,7 +172,7 @@ function ruleDates(
   const weekStart = fields.get("WKST");
   if (!frequency || !["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(frequency) || !/^[1-9]\d{0,5}$/.test(interval) ||
       (count ? Boolean(until) || !/^[1-9]\d{0,2}$/.test(count) || Number(count) > 100 : !until)) return null;
-  if ((frequency !== "WEEKLY" && weekStart) || (frequency !== "WEEKLY" && frequency !== "MONTHLY" && byDay)) return null;
+  if (frequency !== "WEEKLY" && weekStart) return null;
 
   const first = resolve(start);
   const dateOnly = start.parameters.toUpperCase() === ";VALUE=DATE";
@@ -187,15 +187,17 @@ function ruleDates(
   if (monthFields && (frequency !== "YEARLY" || monthFields.some(month => !/^(?:[1-9]|1[0-2])$/.test(month)))) return null;
   const months = monthFields ? [...new Set(monthFields.map(Number))].sort((a, b) => a - b) : [startMonth];
   if (!months.includes(startMonth)) return null;
+  const usesMonthFilters = frequency === "MONTHLY" || (frequency === "YEARLY" && Boolean(monthFields));
+  if (byDay && frequency !== "WEEKLY" && !usesMonthFilters) return null;
   const monthDayRule = fields.get("BYMONTHDAY");
   const positionFields = fields.get("BYSETPOS")?.split(",");
-  if (monthDayRule && frequency !== "MONTHLY") return null;
+  if (monthDayRule && !usesMonthFilters) return null;
   if (positionFields && (frequency !== "MONTHLY" || (!monthDayRule && !byDay) ||
       positionFields.some(value => !/^[+-]?[1-9]\d{0,2}$/.test(value) || Math.abs(Number(value)) > 366))) return null;
   const dayFields = monthDayRule?.split(",");
   if (dayFields?.some(day => !/^[+-]?(?:[1-9]|[12]\d|3[01])$/.test(day))) return null;
   const monthlyWeekdays: MonthlyWeekday[] = [];
-  if (frequency === "MONTHLY" && byDay) {
+  if (usesMonthFilters && byDay) {
     for (const token of byDay.split(",")) {
       const match = /^([+-]?[1-5])?(SU|MO|TU|WE|TH|FR|SA)$/.exec(token);
       if (!match) return null;

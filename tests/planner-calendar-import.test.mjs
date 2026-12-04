@@ -269,3 +269,16 @@ test('yearly month selection expands in order and preserves the starting day', (
   assert.deepEqual(dates('COUNT=2;BYMONTH=10,13'), []);
   assert.deepEqual(dates('COUNT=2;BYMONTH=12'), []);
 });
+
+test('yearly rules with selected months can use month-relative weekdays and month days', () => {
+  const dates = (start, rule) => {
+    const source = calendar(['BEGIN:VEVENT', 'UID:yearly-filtered', 'SUMMARY:Annual event',
+      'DTSTART;VALUE=DATE:' + start, 'RRULE:FREQ=YEARLY;' + rule, 'END:VEVENT']);
+    return parsePlannerCalendar(source, 'UTC').events.map(row => row.startsAt.slice(0, 10));
+  };
+  assert.deepEqual(dates('20260907', 'COUNT=3;BYMONTH=9;BYDAY=1MO'), ['2026-09-07', '2027-09-06', '2028-09-04']);
+  assert.deepEqual(dates('20260928', 'COUNT=3;BYMONTH=9,10;BYDAY=-1MO;BYMONTHDAY=-7,-6,-5,-4,-3,-2,-1'),
+    ['2026-09-28', '2026-10-26', '2027-09-27']);
+  assert.deepEqual(dates('20260930', 'COUNT=3;BYMONTH=9,10;BYMONTHDAY=-1'), ['2026-09-30', '2026-10-31', '2027-09-30']);
+  assert.deepEqual(dates('20260907', 'COUNT=3;BYDAY=1MO'), []);
+});

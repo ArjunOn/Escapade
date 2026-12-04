@@ -1307,3 +1307,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Bounded yearly recurrences accept BYMONTH and keep the original day of the month. Repeated months are deduplicated, nonexistent dates are skipped, and months are processed in order. Yearly month checks count toward the existing file-wide work limit.
 - All 78 unit tests, scoped lint, and TypeScript passed. Unit coverage verifies count, inclusive end, year interval, duplicate months, missing days, and invalid rules. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 yearly calendar day filters
+
+- Bounded yearly rules with selected months now accept month-relative weekday and month-day filters. The parser reuses the monthly date matcher and preserves the file-wide recurrence limit. Year-wide ordinals without selected months remain unsupported.
+- All 79 unit tests, scoped lint, and TypeScript passed. Fixtures cover first and last Monday, negative month days, combined filters, and an unsupported year-wide ordinal. Chromium and PostgreSQL were not rerun for this parser change.
