@@ -259,3 +259,13 @@ test('all-day duration accepts whole days and weeks and refuses timed or overflo
   assert.equal(result.skipped, 5);
   assert.deepEqual(result.events.map(row => row.endsAt), ['2026-11-03T05:00:00.000Z', '2026-11-08T05:00:00.000Z']);
 });
+
+test('yearly month selection expands in order and preserves the starting day', () => {
+  const series = rule => event('selected-months', ';VALUE=DATE:20261031', ';VALUE=DATE:20261101',
+    ['RRULE:FREQ=YEARLY;INTERVAL=2;' + rule]);
+  const dates = rule => parsePlannerCalendar(calendar(series(rule)), 'UTC').events.map(row => row.startsAt.slice(0, 10));
+  assert.deepEqual(dates('COUNT=4;BYMONTH=12,9,10,10,1'), ['2026-10-31', '2026-12-31', '2028-01-31', '2028-10-31']);
+  assert.deepEqual(dates('UNTIL=20280131;BYMONTH=12,10,1'), ['2026-10-31', '2026-12-31', '2028-01-31']);
+  assert.deepEqual(dates('COUNT=2;BYMONTH=10,13'), []);
+  assert.deepEqual(dates('COUNT=2;BYMONTH=12'), []);
+});

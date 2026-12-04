@@ -160,7 +160,7 @@ function ruleDates(
   if (rule.parameters) return null;
   const fields = new Map<string, string>();
   for (const field of rule.value.toUpperCase().split(";")) {
-    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST|BYMONTHDAY|BYSETPOS)=([A-Z0-9,+-]+)$/.exec(field);
+    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST|BYMONTHDAY|BYSETPOS|BYMONTH)=([A-Z0-9,+-]+)$/.exec(field);
     if (!match || fields.has(match[1])) return null;
     fields.set(match[1], match[2]);
   }
@@ -182,6 +182,11 @@ function ruleDates(
   const last = until ? resolve({ parameters: untilParameters, value: until }) : undefined;
   if (!first || (until && (!last || last < first))) return null;
   const wallDate = start.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+  const startMonth = Number(wallDate.slice(5, 7));
+  const monthFields = fields.get("BYMONTH")?.split(",");
+  if (monthFields && (frequency !== "YEARLY" || monthFields.some(month => !/^(?:[1-9]|1[0-2])$/.test(month)))) return null;
+  const months = monthFields ? [...new Set(monthFields.map(Number))].sort((a, b) => a - b) : [startMonth];
+  if (!months.includes(startMonth)) return null;
   const monthDayRule = fields.get("BYMONTHDAY");
   const positionFields = fields.get("BYSETPOS")?.split(",");
   if (monthDayRule && frequency !== "MONTHLY") return null;
@@ -206,9 +211,12 @@ function ruleDates(
   if (!offset) return null;
   const limit = count ? Number(count) : 101;
   for (let index = 0; dates.length + 1 < limit; index++) {
-    const days = frequency === "MONTHLY" || frequency === "YEARLY"
-      ? monthDates(wallDate, offset(index) * (frequency === "YEARLY" ? 12 : 1), monthFilters)
-      : [shiftCalendarDate(wallDate, offset(index))];
+    const step = offset(index);
+    if (frequency === "YEARLY" && !spendWork(months.length)) return null;
+    const days = frequency === "YEARLY"
+      ? months.flatMap(month => monthDates(wallDate, step * 12 + month - startMonth, monthFilters) ?? [null])
+      : frequency === "MONTHLY" ? monthDates(wallDate, step, monthFilters)
+      : [shiftCalendarDate(wallDate, step)];
     if (!days) return last ? dates : null;
     if (!spendWork(1 + days.length)) return null;
     for (const date of days) {

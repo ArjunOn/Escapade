@@ -1302,3 +1302,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Synced activity dates and last-sync times follow changes to browser language preferences. Activity times retain their saved zone and expose their original timestamp through a time element.
 - Scoped lint and the full local verifier passed, including production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium updated an open synced schedule to German and verified that the timestamp and zone were preserved.
+
+## M3 yearly calendar month selection
+
+- Bounded yearly recurrences accept BYMONTH and keep the original day of the month. Repeated months are deduplicated, nonexistent dates are skipped, and months are processed in order. Yearly month checks count toward the existing file-wide work limit.
+- All 78 unit tests, scoped lint, and TypeScript passed. Unit coverage verifies count, inclusive end, year interval, duplicate months, missing days, and invalid rules. Chromium and PostgreSQL were not rerun for this parser change.
