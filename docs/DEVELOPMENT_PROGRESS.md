@@ -1171,3 +1171,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Drafting and approval use the same deterministic estimate between selected physical events with known coordinates. Venues within 0.1 miles need no additional gap. Longer distances use straight-line mileage at 25 miles per hour, rounded up to the minute, plus ten minutes. Drafts disclose the estimate. Route-aware travel and travel involving existing slots remain open.
 - All 72 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified exclusion of an infeasible event and rejection at approval when changed venue coordinates invalidated a previously feasible draft.
+
+## M1/M3 travel around existing catalog activities
+
+- Drafting and approval now consider the current locations of catalog events linked to the same account's active planner slots through itinerary approval. Cancelled slots and virtual events do not supply travel stops. Standalone slots still have no venue data.
+- All 72 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified a candidate could become infeasible after adding an earlier venue stop, and approval rejected the previously generated draft. Chromium was not rerun for this server-only change.

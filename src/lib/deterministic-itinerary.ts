@@ -14,7 +14,7 @@ type Event = {
   lng?: number | null;
 };
 
-function eventLocation(event: Event) {
+function eventLocation(event: Pick<Event, "lat" | "lng" | "isVirtual">) {
   const { lat, lng } = event;
   return !event.isVirtual && typeof lat === "number" && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
     typeof lng === "number" && Number.isFinite(lng) && Math.abs(lng) <= 180 ? { lat, lng } : null;
@@ -47,9 +47,15 @@ export function selectItinerary(
   budget: number | string,
   occupied: readonly { startsAt: string; endsAt: string }[],
   now: Date,
+  existingVenues: readonly { startsAt: Date; endsAt: Date; lat: number | null; lng: number | null; isVirtual: boolean }[] = [],
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
   const located: { location: NonNullable<ReturnType<typeof eventLocation>>; from: number; to: number }[] = [];
+  for (const venue of existingVenues) {
+    const slot = interval(venue.startsAt, venue.endsAt);
+    const location = eventLocation(venue);
+    if (slot && location) located.push({ ...slot, location });
+  }
   const items: { eventId?: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
   const limit = BigInt(itineraryBudgetMinor(budget));
   let total = BigInt(0);

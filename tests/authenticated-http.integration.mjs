@@ -488,6 +488,27 @@ try {
   } finally {
     await fixtureDb.$disconnect();
   }
+  const travelAnchorId = crypto.randomUUID();
+  try {
+    await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.01 } });
+    const account = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id } });
+    await fixtureDb.plannerSlot.create({ data: {
+      id: travelAnchorId, userId: account.id, title: 'Travel fixture anchor', operationId: crypto.randomUUID(),
+      startsAt: new Date(hour - 30 * 60_000), endsAt: new Date(hour - 5 * 60_000), timeZone: 'UTC',
+      commitments: { create: {
+        id: 'itinerary_' + travelAnchorId + '_http-itinerary-travel-too-far', periodId: created.budget.id, amountMinor: 0,
+      } },
+    } });
+    const anchoredDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
+    assert.deepEqual(anchoredDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-too-far']);
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
+      budgetId: travelDraft.approvalBudgetId, operationId: travelDraft.approvalId, items: travelDraft.itinerary.items,
+    }, ownerBinding)).code, 'itinerary_stale');
+  } finally {
+    await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: travelAnchorId } });
+    await fixtureDb.plannerSlot.deleteMany({ where: { id: travelAnchorId } });
+    await fixtureDb.$disconnect();
+  }
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });
   assert.deepEqual(availableDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-availability-window']);
   const pricedDraft = await request(owner, 'POST', draftPath, 200, {
