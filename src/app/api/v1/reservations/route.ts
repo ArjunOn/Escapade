@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
-import { cancelInventoryReservation, confirmInventoryReservation, createInventoryHold, releaseInventoryHold } from "@/lib/inventory-hold";
+import { cancelInventoryReservation, confirmInventoryReservation, createInventoryHold, listOwnedReservations, releaseInventoryHold } from "@/lib/inventory-hold";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -22,6 +22,11 @@ async function handle(request: Request) {
     const unavailable = () => NextResponse.json({ code: "reservation_unavailable" }, { status: 404, headers });
     const invalid = () => NextResponse.json({ code: "invalid_reservation_request" }, { status: 400, headers });
     if (!actor) return unavailable();
+    if (request.method === "GET") {
+      const after = new URL(request.url).searchParams.get("after");
+      if (after !== null && !idPattern.test(after)) return invalid();
+      return NextResponse.json(await listOwnedReservations(db, actor.id, after ?? undefined), { headers });
+    }
     const body = await request.json().catch(() => null);
     if (typeof body?.inventoryId !== "string" || !idPattern.test(body.inventoryId)) return invalid();
 
@@ -54,4 +59,4 @@ async function handle(request: Request) {
   }
 }
 
-export { handle as POST, handle as PUT, handle as DELETE };
+export { handle as GET, handle as POST, handle as PUT, handle as DELETE };

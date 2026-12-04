@@ -128,3 +128,21 @@ export async function cancelInventoryReservation(
     return true;
   });
 }
+
+export async function listOwnedReservations(
+  db: Pick<PrismaClient, "inventoryHold">, actorId: string, after?: string, asOf = new Date(),
+) {
+  const limit = 50;
+  const rows = await db.inventoryHold.findMany({
+    where: { userId: actorId, user: { authUserId: { not: null } }, ...(after && { id: { gt: after } }) },
+    select: { ...holdFields, ...reservationFields, inventoryId: true },
+    orderBy: { id: "asc" },
+    take: limit + 1,
+  });
+  const reservations = rows.slice(0, limit).map(row => ({
+    ...serializeQuote(row),
+    status: row.cancelledAt ? "cancelled" : row.confirmedAt ? "confirmed" :
+      row.releasedAt ? "released" : row.expiresAt <= asOf ? "expired" : "held",
+  }));
+  return { reservations, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
+}

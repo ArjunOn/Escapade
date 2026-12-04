@@ -984,3 +984,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added a default-off API for holds, exact quote confirmation, release, and cancellation. Verified identity and subject binding apply to each operation. The API uses the existing transactional inventory and eligibility rules and does not activate merchant services or payments.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified default-off and eligibility denial, exact quote above JavaScript's safe integer limit, hold and confirmation replay, explicit confirmation, quote mismatch, foreign cancellation denial, and owner cancellation after loss of eligibility. Browser tests were not rerun for this API-only change.
+
+## M6 owner reservation history
+
+- The gated reservation API now lists the caller's holds and reservations with exact quotes, lifecycle status, and a bounded cursor. Verified owners retain access after eligibility loss. Account and operation identifiers are omitted.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified held, confirmed, and cancelled status, exact quote recovery, cursor continuation, and isolation. Chromium was not rerun for this API-only change.

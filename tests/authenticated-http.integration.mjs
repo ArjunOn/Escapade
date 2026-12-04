@@ -516,17 +516,28 @@ try {
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true } });
   const { hold } = await request(owner, 'POST', reservationPath, 201, holdRequest, ownerSubject);
   assert.equal(hold.quoteTotalMinor, '9007199254740993');
+  const readReservations = async (cookie, subject, suffix = '') =>
+    request(cookie, 'GET', reservationPath + suffix, 200, undefined, subject);
+  const heldPage = await readReservations(owner, ownerSubject);
+  assert.deepEqual(heldPage.reservations.map(row => [row.id, row.inventoryId, row.status, row.quoteTotalMinor]),
+    [[hold.id, inventory.id, 'held', '9007199254740993']]);
+  assert.ok(!('userId' in heldPage.reservations[0]) && !('operationId' in heldPage.reservations[0]));
+  assert.deepEqual(await readReservations(other, { 'X-Escapade-Subject': users[1].id }),
+    { reservations: [], nextCursor: null });
+  assert.deepEqual(await readReservations(owner, ownerSubject, '?after=' + hold.id), { reservations: [], nextCursor: null });
   assert.deepEqual(await request(owner, 'POST', reservationPath, 200, holdRequest, ownerSubject), { hold });
   const confirmation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true,
     quote: { currency: 'JPY', totalMinor: hold.quoteTotalMinor } };
   await request(owner, 'PUT', reservationPath, 400, { ...confirmation, confirmed: false }, ownerSubject);
   await request(owner, 'PUT', reservationPath, 409, { ...confirmation, quote: { ...confirmation.quote, totalMinor: '1' } }, ownerSubject);
   const reservation = await request(owner, 'PUT', reservationPath, 201, confirmation, ownerSubject);
+  assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'confirmed');
   assert.deepEqual(await request(owner, 'PUT', reservationPath, 200, confirmation, ownerSubject), reservation);
   const cancellation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true, action: 'cancel' };
   await request(other, 'DELETE', reservationPath, 404, cancellation, { 'X-Escapade-Subject': users[1].id });
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
   await request(owner, 'DELETE', reservationPath, 204, cancellation, ownerSubject);
+  assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'cancelled');
   const groupPath = '/api/v1/planning-groups';
   const groupDraft = { operationId: 'http-private-group', name: 'Synthetic private group' };
   await request('', 'GET', groupPath, 401);
