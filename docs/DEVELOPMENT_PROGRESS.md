@@ -1267,3 +1267,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The production HTTP fixture starts with an absent, randomly named disposable database and verifies HTTP 503. After creating that database, the same process returns HTTP 200. The fixture stops the process and drops the temporary database before continuing with authenticated checks.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium was not rerun for this server fixture. Hosted and operator incident rehearsals remain open.
+
+## M2 expired itinerary draft retention rehearsal
+
+- The loopback-only cleanup command has an explicit itinerary draft mode. It counts expired drafts by default and removes them with --apply. The existing memory mode keeps its behavior.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The fixture showed dry-run preservation, deletion of the expired draft, and survival of live drafts for both accounts. Chromium was not rerun for this maintenance change. Scheduled production execution remains open.

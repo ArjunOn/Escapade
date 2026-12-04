@@ -693,6 +693,24 @@ try {
   assert.equal(otherArchive.slots.length, 0);
   assert.equal(otherArchive.itineraryDrafts.length, 1);
   assert.equal(otherArchive.itineraryDrafts[0].budgetId, otherBudget.budget.id);
+  try {
+    const activeDraft = await fixtureDb.itineraryDraft.findUniqueOrThrow({ where: { id: approval.operationId } });
+    const expiredDraft = await fixtureDb.itineraryDraft.create({ data: {
+      userId: activeDraft.userId, budgetId: activeDraft.budgetId, items: activeDraft.items, expiresAt: new Date(0),
+    } });
+    for (const args of [[], ['--apply']]) {
+      const cleanup = spawn(process.execPath, ['scripts/cleanup-planner-memory.mjs', '--itinerary-drafts', ...args], {
+        env, stdio: 'inherit', windowsHide: true,
+      });
+      assert.deepEqual(await once(cleanup, 'exit'), [0, null]);
+      const expired = await fixtureDb.itineraryDraft.findUnique({ where: { id: expiredDraft.id } });
+      assert.equal(Boolean(expired), args.length === 0);
+      assert.ok(await fixtureDb.itineraryDraft.findUnique({ where: { id: activeDraft.id } }));
+      assert.ok(await fixtureDb.itineraryDraft.findUnique({ where: { id: otherDraft.approvalId } }));
+    }
+  } finally {
+    await fixtureDb.$disconnect();
+  }
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
   const reservationPath = '/api/v1/reservations';

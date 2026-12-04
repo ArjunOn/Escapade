@@ -1,11 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 
 const args = process.argv.slice(2);
-if (args.length > 1 || (args.length === 1 && args[0] !== '--apply')) {
-  throw new Error('Usage: node scripts/cleanup-planner-memory.mjs [--apply]');
+if (new Set(args).size !== args.length || args.some(arg => arg !== '--apply' && arg !== '--itinerary-drafts')) {
+  throw new Error('Usage: node scripts/cleanup-planner-memory.mjs [--itinerary-drafts] [--apply]');
 }
 
-const invalidTarget = 'Planner memory cleanup requires the isolated loopback Escapade database.';
+const invalidTarget = 'Planner retention cleanup requires the isolated loopback Escapade database.';
 let target;
 try {
   target = new URL(process.env.DATABASE_URL ?? '');
@@ -20,12 +20,14 @@ if (!['postgresql:', 'postgres:'].includes(target.protocol) || target.hostname !
 const db = new PrismaClient({ datasourceUrl: target.href });
 try {
   const where = { expiresAt: { lte: new Date() } };
-  if (args[0] === '--apply') {
-    const { count } = await db.plannerMemory.deleteMany({ where });
-    console.log(`Deleted ${count} expired planner memory records.`);
+  const drafts = args.includes('--itinerary-drafts');
+  const label = drafts ? 'itinerary draft' : 'planner memory';
+  if (args.includes('--apply')) {
+    const { count } = drafts ? await db.itineraryDraft.deleteMany({ where }) : await db.plannerMemory.deleteMany({ where });
+    console.log(`Deleted ${count} expired ${label} records.`);
   } else {
-    const count = await db.plannerMemory.count({ where });
-    console.log(`Found ${count} expired planner memory records. Use --apply to delete them.`);
+    const count = drafts ? await db.itineraryDraft.count({ where }) : await db.plannerMemory.count({ where });
+    console.log(`Found ${count} expired ${label} records. Use --apply to delete them.`);
   }
 } finally {
   await db.$disconnect();
