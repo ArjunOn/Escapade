@@ -115,14 +115,16 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: 
   if ("slotId" in entry) {
     if (entry.version !== 1) return "pending";
     const complete = entry.kind === "complete";
-    if (!complete && !Number.isInteger(entry.expectedRevision)) {
-      return { conflict: "This cancellation has no saved revision. Review the schedule and confirm it again.", canRevise: false };
+    if (!Number.isInteger(entry.expectedRevision)) {
+      const action = complete ? "completion" : "cancellation";
+      return { conflict: `This ${action} has no saved revision. Review the schedule and confirm it again.`, canRevise: false };
     }
     const path = "/api/v1/planner/slots/" + encodeURIComponent(entry.slotId);
     const response = await fetch(path + (complete ? "/completion" : ""), {
       method: complete ? "PUT" : "DELETE",
       headers: { "X-Escapade-Subject": entry.subject, "X-Escapade-Planner-Replay": "1",
-        ...(complete ? { "Content-Type": "application/json" } : { "X-Escapade-Slot-Revision": String(entry.expectedRevision) }) },
+        "X-Escapade-Slot-Revision": String(entry.expectedRevision),
+        ...(complete && { "Content-Type": "application/json" }) },
       body: complete ? JSON.stringify({ completeOnly: true }) : undefined,
       signal,
     });

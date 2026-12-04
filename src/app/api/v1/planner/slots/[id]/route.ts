@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { plannerReplayCredential } from "@/lib/planner-sync-request";
+import { plannerActionRevision, plannerReplayCredential } from "@/lib/planner-sync-request";
 import { runPlannerMutation } from "@/lib/planner-sync-device";
 import { db } from "@/lib/db";
 import { cancelPlannerSlot, parsePlannerSlotEdit, revisePlannerSlot } from "@/lib/planner-slots";
@@ -49,13 +49,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     }
     const { id } = await params;
-    const revision = request.headers.get("X-Escapade-Slot-Revision");
-    if ((revision === null && request.headers.get("X-Escapade-Planner-Replay") === "1") ||
-        (revision !== null && (!/^\d+$/.test(revision) || Number(revision) > 2147483647))) {
+    const revision = plannerActionRevision(request);
+    if (revision === null) {
       return NextResponse.json({ code: "invalid_slot_revision" }, { status: 400 });
     }
     const mutation = actor ? await runPlannerMutation(db, actor.id, credential,
-      tx => cancelPlannerSlot(tx, actor.id, id, revision === null ? undefined : Number(revision)))
+      tx => cancelPlannerSlot(tx, actor.id, id, revision))
       : { authorized: true, value: "missing" } as const;
     if (!mutation.authorized) return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     const result = mutation.value;

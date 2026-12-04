@@ -85,7 +85,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           }
         } else {
           await markPlannerConflict(entry, result);
-          if ((entry.kind === "edit" || entry.kind === "cancel") && !controller.signal.aborted) setVersion(value => value + 1);
+          if ((entry.kind === "edit" || entry.kind === "cancel" || entry.kind === "complete") &&
+             !controller.signal.aborted) setVersion(value => value + 1);
         }
       }
       if (!controller.signal.aborted) setQueue(await pendingPlannerSlots(subject));
@@ -296,7 +297,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     finally { setBusy(false); }
   }
 
-  async function queueSlotAction(id: string, kind: "cancel" | "complete", expectedRevision?: number) {
+  async function queueSlotAction(id: string, kind: "cancel" | "complete", expectedRevision: number) {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -401,7 +402,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           {connectionLost && !slot.completedAt && reflection?.id !== slot.id && Date.parse(slot.startsAt) <= Date.now() &&
             !queue.some(entry => "slotId" in entry && entry.slotId === slot.id) &&
             <button type="button" className="btn-secondary" disabled={busy}
-              onClick={() => queueSlotAction(slot.id, "complete")}>Queue completion</button>}
+              onClick={() => queueSlotAction(slot.id, "complete", slot.revision)}>Queue completion</button>}
           {!slot.completedAt && !queue.some(entry => "slotId" in entry && entry.slotId === slot.id) &&
             (cancelId === slot.id ? <>
               <button type="button" className="btn-secondary" disabled={busy} onClick={() => queueSlotAction(slot.id, "cancel", slot.revision)}>Confirm cancellation</button>

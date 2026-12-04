@@ -1065,3 +1065,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Planner cancellation replay now requires the observed slot revision. A newer active revision survives the stale cancellation. Older queued cancellations without a revision are held for review, and existing direct non-replay calls can still omit the revision.
 - All 56 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests checked header binding and legacy queue handling. HTTP verified stale, invalid, and foreign cancellation denial and idempotent cancellation at the current revision. Chromium verified the existing offline cancellation flow.
+
+## M7 revision-aware queued completion
+
+- Status-only planner completion replay now checks the observed slot revision in the update. A stale action leaves the newer activity untouched, and legacy queue entries without a revision stay visible for review. Direct status-only requests can still omit the revision.
+- All 56 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified stale completion rejection and same-revision retry. Chromium verified the existing offline completion flow.

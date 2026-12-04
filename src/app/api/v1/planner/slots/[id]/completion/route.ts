@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { plannerReplayCredential } from "@/lib/planner-sync-request";
+import { plannerActionRevision, plannerReplayCredential } from "@/lib/planner-sync-request";
 import { runPlannerMutation } from "@/lib/planner-sync-device";
 import { db } from "@/lib/db";
 import { completePlannerSlot, markPlannerSlotComplete, parseReflection, readSlotCompletion } from "@/lib/planner-completion";
@@ -48,10 +48,14 @@ export async function PUT(request: Request, { params }: Context) {
       if (credential === null || (credential && !actor)) {
         return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
       }
-      const mutation = actor ? await runPlannerMutation(db, actor.id, credential, tx => markPlannerSlotComplete(tx, actor.id, id, new Date()))
+      const revision = plannerActionRevision(request);
+      if (revision === null) return NextResponse.json({ code: "invalid_slot_revision" }, { status: 400 });
+      const mutation = actor ? await runPlannerMutation(db, actor.id, credential,
+        tx => markPlannerSlotComplete(tx, actor.id, id, new Date(), revision))
         : { authorized: true, value: null } as const;
       if (!mutation.authorized) return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
       const completion = mutation.value;
+      if (completion === "stale") return NextResponse.json({ code: "slot_stale" }, { status: 409 });
       return completion ? NextResponse.json({ completion }) : NextResponse.json({ code: "slot_unavailable" }, { status: 404 });
     }
     const input = parseReflection(body);

@@ -28,3 +28,9 @@ export async function plannerReplayCredential(request: Request, subject: string)
   if (request.headers.get("X-Escapade-Planner-Replay") !== "1" || !plannerSyncDeviceRequired()) return undefined;
   return readPlannerDeviceCookie(subject);
 }
+
+export function plannerActionRevision(request: Request) {
+  const revision = request.headers.get("X-Escapade-Slot-Revision");
+  if (revision === null) return request.headers.get("X-Escapade-Planner-Replay") === "1" ? null : undefined;
+  return /^\d+$/.test(revision) && Number(revision) <= 2147483647 ? Number(revision) : null;
+}

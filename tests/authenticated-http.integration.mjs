@@ -304,6 +304,9 @@ try {
   await request(owner, 'PUT', completion, 409, { reflection: 'Stale edit', previousReflection: null });
   const completedAt = (await request(owner, 'PUT', completion, 200, { completeOnly: true })).completion.completedAt;
   assert.equal((await request(owner, 'PUT', completion, 200, { completeOnly: true })).completion.completedAt, completedAt);
+  assert.equal((await request(owner, 'PUT', completion, 200, { completeOnly: true }, {
+    ...ownerBinding, 'X-Escapade-Slot-Revision': String(scheduled.revision),
+  })).completion.completedAt, completedAt);
   await request(other, 'PUT', completion, 404, { completeOnly: true });
   await request(other, 'GET', completion, 404);
   assert.equal((await request(owner, 'GET', completion, 200)).completion.reflection, 'Fixture-only private reflection');
@@ -1030,6 +1033,8 @@ try {
     ...edit, ...occupied, operationId: crypto.randomUUID(), expectedRevision: 1,
   })).code, 'slot_overlap');
   const observed = revision => ({ 'X-Escapade-Subject': users[0].id, 'X-Escapade-Slot-Revision': String(revision) });
+  assert.equal((await request(owner, 'PUT', editPath + '/completion', 409, { completeOnly: true }, observed(0))).code, 'slot_stale');
+  await request(owner, 'PUT', editPath + '/completion', 404, { completeOnly: true }, observed(1));
   assert.equal((await request(owner, 'DELETE', editPath, 409, undefined, observed(0))).code, 'slot_stale');
   await request(owner, 'DELETE', editPath, 400, undefined, observed(-1));
   await request(other, 'DELETE', editPath, 404, undefined, {

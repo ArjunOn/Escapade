@@ -53,14 +53,20 @@ test('queued cancellation preserves account binding and handles an incompatible 
   }
 });
 
-test('completion replay sends only status and account binding', async (t) => {
+test('completion replay sends status, account binding, and observed revision', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ completion: {} }));
-  assert.equal(await submitQueuedPlannerSlot({
+  const entry = {
     kind: 'complete', version: 1, operationId: 'complete:slot-a', slotId: 'slot-a', subject: 'subject-a',
-  }), 'saved');
+  };
+  assert.deepEqual(await submitQueuedPlannerSlot(entry), {
+    conflict: 'This completion has no saved revision. Review the schedule and confirm it again.', canRevise: false,
+  });
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await submitQueuedPlannerSlot({ ...entry, expectedRevision: 2 }), 'saved');
   const [[url, request]] = fetch.mock.calls.map(call => call.arguments);
   assert.equal(url, '/api/v1/planner/slots/slot-a/completion');
   assert.equal(request.method, 'PUT');
   assert.equal(request.headers['X-Escapade-Subject'], 'subject-a');
+  assert.equal(request.headers['X-Escapade-Slot-Revision'], '2');
   assert.deepEqual(JSON.parse(request.body), { completeOnly: true });
 });

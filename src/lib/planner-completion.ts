@@ -31,13 +31,18 @@ export async function completePlannerSlot(
 }
 
 export async function markPlannerSlotComplete(
-  db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string, now: Date,
+  db: Pick<PrismaClient, "$queryRaw" | "plannerSlot">, userId: string, id: string, now: Date, revision?: number,
 ) {
   const [row] = await db.$queryRaw<{ completedAt: Date }[]>`
     UPDATE "PlannerSlot"
     SET "completedAt" = COALESCE("completedAt", ${now}::timestamptz)
     WHERE id = ${id} AND "userId" = ${userId} AND "cancelledAt" IS NULL AND "startsAt" <= ${now}
+      AND (${revision ?? null}::int IS NULL OR revision = ${revision ?? null}::int)
     RETURNING "completedAt"
   `;
-  return row ?? null;
+  if (row) return row;
+  const current = revision === undefined ? null : await db.plannerSlot.findFirst({
+    where: { id, userId, cancelledAt: null }, select: { revision: true },
+  });
+  return current && current.revision !== revision ? "stale" : null;
 }
