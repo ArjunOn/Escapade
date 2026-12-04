@@ -25,6 +25,9 @@ export async function POST(request: Request) {
     const result = await createPlannerSlot(db, actor.id, input, credential);
     if (result.outcome === "device_required") return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     if (result.outcome === "activity_missing") return NextResponse.json({ code: "activity_not_found" }, { status: 404 });
+    if (result.outcome === "catalog_missing") return NextResponse.json({ code: "catalog_event_not_found" }, { status: 404 });
+    if (result.outcome === "catalog_changed") return NextResponse.json({ code: "catalog_event_changed" }, { status: 409 });
+    if (result.outcome === "travel_conflict") return NextResponse.json({ code: "slot_travel_conflict" }, { status: 409 });
     if (result.outcome === "overlap") return NextResponse.json({ code: "slot_overlaps" }, { status: 409 });
     if (result.outcome === "cancelled") return NextResponse.json({ code: "slot_cancelled" }, { status: 409 });
     if (result.outcome === "conflict") return NextResponse.json({ code: "slot_key_conflict" }, { status: 409 });

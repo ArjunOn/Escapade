@@ -5,6 +5,7 @@ import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { X, Calendar, Clock, DollarSign, MapPin, ExternalLink, Plus, Check } from "lucide-react";
 import { format, addDays } from "date-fns";
 import type { Category } from "@/lib/types";
@@ -32,6 +33,7 @@ function guessCategoryFromEvent(event: CatalogEvent): Category {
 export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
   const { addActivity } = useAppStore();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const eventDate = event.startDateTime
     ? format(new Date(event.startDateTime), "yyyy-MM-dd")
@@ -48,6 +50,39 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
   const [durationMinutes, setDurationMinutes] = useState(catalogMinutes > 0 ? catalogMinutes : DEFAULT_ACTIVITY_MINUTES);
   const [cost, setCost] = useState(String(event.cost ?? 0));
   const [added, setAdded] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  async function saveSyncedEvent() {
+    if (!user || !event.endDateTime || syncing || added) return;
+    setSyncing(true);
+    try {
+      const startsAt = new Date(event.startDateTime).toISOString();
+      const endsAt = new Date(event.endDateTime).toISOString();
+      const key = new TextEncoder().encode(JSON.stringify([event.id, startsAt, endsAt]));
+      const digest = await crypto.subtle.digest("SHA-256", key);
+      const operationId = "catalog_" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const response = await fetch("/api/v1/planner/slots", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedSubject: user.id, catalogEventId: event.id, operationId,
+          title: event.title, startsAt, endsAt, timeZone: "UTC" }),
+      });
+      if (!response.ok) {
+        const { code } = await response.json();
+        const message = code === "slot_travel_conflict" ? "There is too little estimated travel time between venues."
+          : code === "slot_overlaps" ? "This event overlaps a synced activity."
+          : code === "catalog_event_changed" || code === "catalog_event_not_found" ? "This listing changed. Refresh the page to review it."
+          : "Could not save this synced event.";
+        toast(message, "error");
+        return;
+      }
+      toast(`"${event.title}" saved to your synced planner.`);
+      onClose();
+    } catch {
+      toast("Could not verify the save. Try saving the same event again.", "error");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   const handleAdd = () => {
     const costVal = cost.trim() === "" ? 0 : Number(cost);
@@ -103,6 +138,12 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
 
         <div className="p-5 space-y-4">
           <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Add to My Week</h3>
+          {user && event.endDateTime && <div className="space-y-2">
+            <p className="text-sm text-[var(--color-text-secondary)]">Save the listed time and venue to your synced schedule.</p>
+            <button type="button" className="btn-secondary" disabled={syncing || added} onClick={() => void saveSyncedEvent()}>
+              {syncing ? "Saving synced event…" : "Save listed event to synced planner"}
+            </button>
+          </div>}
 
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
@@ -157,10 +198,10 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
               className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
               Cancel
             </button>
-            <button onClick={handleAdd} disabled={added}
+            <button onClick={handleAdd} disabled={added || syncing}
               className="flex-1 py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-all"
               style={{ background: added ? "var(--color-success)" : "var(--color-primary)", color: "white" }}>
-              {added ? <><Check className="w-4 h-4" /> Added!</> : <><Plus className="w-4 h-4" /> Add to Planner</>}
+              {added ? <><Check className="w-4 h-4" /> Added!</> : <><Plus className="w-4 h-4" /> Add to this browser</>}
             </button>
           </div>
         </div>

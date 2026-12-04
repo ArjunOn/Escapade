@@ -448,6 +448,15 @@ try {
   assert.equal(saved.count, 2);
   assert.deepEqual(saved.events.map(event => event.id), ['http-itinerary-unavailable', 'http-itinerary-saved-far-away']);
   assert.equal(saved.events[0].imageUrl, null);
+  const distantListing = saved.events.find(event => event.id === 'http-itinerary-saved-far-away');
+  const listingSlot = {
+    catalogEventId: distantListing.id, title: distantListing.title, startsAt: distantListing.startDateTime,
+    endsAt: distantListing.endDateTime, operationId: crypto.randomUUID(), timeZone: 'UTC',
+  };
+  await request(owner, 'POST', '/api/v1/planner/slots', 404, { ...listingSlot, catalogEventId: 'missing' });
+  assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, { ...listingSlot, title: 'Changed title' })).code,
+    'catalog_event_changed');
+  await request(owner, 'POST', '/api/v1/planner/slots', 400, { ...listingSlot, customActivityId: 'custom' });
   await request('', 'GET', '/api/events?id=', 400);
   await request('', 'GET', '/api/events?' + Array(101).fill('id=missing').join('&'), 400);
   for (const query of ['lat=91', 'lng=1west', 'radius=0', 'radius=501', 'days=91', 'limit=101',
@@ -503,6 +512,11 @@ try {
     } });
     const anchoredDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
     assert.deepEqual(anchoredDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-too-far']);
+    const travelListing = catalogEvent('travel first', hour, 10);
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, {
+      catalogEventId: travelListing.id, title: travelListing.title, startsAt: travelListing.startDateTime.toISOString(),
+      endsAt: travelListing.endDateTime.toISOString(), timeZone: 'UTC', operationId: crypto.randomUUID(),
+    }, ownerBinding)).code, 'slot_travel_conflict');
     assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
       budgetId: travelDraft.approvalBudgetId, operationId: travelDraft.approvalId, items: travelDraft.itinerary.items,
     }, ownerBinding)).code, 'itinerary_stale');
@@ -983,6 +997,7 @@ try {
         assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1450');
       },
       completionFixtureEnd: scheduled.startsAt,
+      savedListing: distantListing,
       withTravelSlots: async (day, check) => {
         const venues = [
           ['Browser travel origin', '02:00', '02:15', 'too-far'],

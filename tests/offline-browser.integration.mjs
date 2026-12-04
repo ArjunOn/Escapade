@@ -1386,6 +1386,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         && document.body.textContent.includes(${JSON.stringify(label)})`), label);
     }
     await openSaved('Synthetic art itinerary saved far away');
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await evaluate('document.querySelector(\'button[title="Add to My Week"]\').click()');
+      await clickButton('Save listed event to synced planner');
+      await until(() => evaluate('![...document.querySelectorAll("h3")].some(node => node.textContent === "Add to My Week")'),
+        'synced catalog modal closed');
+    }
+    const savedListing = fixture.savedListing;
+    const [catalogSlot, extraSlot] = await fixture.verify(savedListing.title, savedListing.startDateTime.slice(0, 10));
+    assert.equal(extraSlot, undefined);
+    assert.equal(catalogSlot.catalogEventId, savedListing.id);
+    assert.equal(catalogSlot.startsAt, savedListing.startDateTime);
+    assert.equal(catalogSlot.endsAt, savedListing.endDateTime);
+    assert.equal(catalogSlot.budget, null);
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     const removeSaved = 'document.querySelector(\'button[aria-label="Remove Synthetic art itinerary saved far away from saved events"]\')';
     await until(() => evaluate(`Boolean(${removeSaved})`), 'accessible remove action');
     if (initialTheme !== 'dark') await toggleTheme('dark');

@@ -1187,3 +1187,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Planner slots now have an optional catalog association. Approval writes it directly, and travel checks read the relation independently of budget commitments. The additive migration backfills unambiguous associations from same-account itinerary commitments and preserves slots when catalog records are removed.
 - All 72 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP checked that a newly approved slot returns the catalog ID. The migration ran from an empty database, so a populated pre-migration backfill still needs a targeted rehearsal. Discover and Saved Events still need a synced save path.
+
+## M1/M3 synced catalog save from discovery and saved events
+
+- Signed-in users can save a listing at its published time with its catalog venue. The server validates the current listing and checks schedule and estimated travel conflicts. The save creates no budget commitment. A stable operation ID deduplicates repeated saves of the same listing and interval. The editable browser-only action remains available.
+- All 72 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium saved the same listing twice and verified one slot with the exact dates and venue link. The first browser run inherited blocked planner networking from an earlier offline scenario. The passing rerun restores networking for this save. The synced action currently needs a connection.
