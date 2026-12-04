@@ -574,14 +574,25 @@ try {
   assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [memberShare], nextCursor: null });
   assert.deepEqual(await request(other, 'GET', shareList + '&after=' + allocated.allocationId, 200, undefined, inviteeSubject),
     { shares: [], nextCursor: null });
+  const allocationWithdrawal = { groupId: membership.groupId, allocationId: allocated.allocationId, confirmed: true };
+  await request(owner, 'DELETE', groupExpenses, 400, { ...allocationWithdrawal, confirmed: false }, ownerSubject);
+  await request(other, 'DELETE', groupExpenses, 404, allocationWithdrawal, inviteeSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
+  await request(owner, 'DELETE', groupExpenses, 204, allocationWithdrawal, ownerSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true } });
+  assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [], nextCursor: null });
+  assert.equal((await fixtureDb.budgetExpense.findUniqueOrThrow({ where: { id: paid.expense.id } })).amountMinor, 1199n);
+  const replacementAllocation = await request(owner, 'POST', groupExpenses, 201, split, ownerSubject);
+  assert.notEqual(replacementAllocation.allocationId, allocated.allocationId);
   await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
   await fixtureDb.user.update({ where: { id: invitee.id }, data: { privatePlanningGroupAllowed: false } });
   assert.deepEqual(await request(owner, "GET", shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);
   await request(other, 'GET', itineraryQuery, 404, undefined, inviteeSubject);
-  await request(other, 'GET', shareQuery, 404, undefined, inviteeSubject);
-  await request(owner, 'GET', shareQuery, 404, undefined, ownerSubject);
+  const replacementShareQuery = shareList + '&allocationId=' + replacementAllocation.allocationId;
+  await request(other, 'GET', replacementShareQuery, 404, undefined, inviteeSubject);
+  await request(owner, 'GET', replacementShareQuery, 404, undefined, ownerSubject);
   await request(other, 'GET', shareList, 404, undefined, inviteeSubject);
   assert.deepEqual(await request(owner, 'GET', shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });

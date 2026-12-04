@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
-import { listGroupExpenseShares, readGroupExpenseShare, saveGroupExpenseAllocation } from "@/lib/group-expense";
+import { listGroupExpenseShares, readGroupExpenseShare, saveGroupExpenseAllocation, withdrawOwnedGroupExpenseAllocation } from "@/lib/group-expense";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -41,6 +41,14 @@ async function handle(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => null);
+    if (request.method === "DELETE") {
+      if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
+          typeof body.allocationId !== "string" || !identifier.test(body.allocationId) ||
+          body.confirmed !== true) return invalid();
+      return await withdrawOwnedGroupExpenseAllocation(db, body.groupId, actor.id, body.allocationId)
+        ? new NextResponse(null, { status: 204, headers }) : unavailable();
+    }
+
     const subjects: unknown = body?.participantSubjects;
     if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
         typeof body.expenseId !== "string" || !identifier.test(body.expenseId) || body.confirmed !== true ||
@@ -62,4 +70,4 @@ async function handle(request: NextRequest) {
   }
 }
 
-export { handle as GET, handle as POST };
+export { handle as GET, handle as POST, handle as DELETE };

@@ -102,3 +102,17 @@ export async function listGroupExpenseShares(
     return { shares, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
   });
 }
+
+export async function withdrawOwnedGroupExpenseAllocation(
+  db: Pick<PrismaClient, "$transaction">, groupId: string, actorId: string, allocationId: string,
+) {
+  return db.$transaction(async tx => {
+    if (!(await lockPlanningGroup(tx, groupId)).length) return false;
+    const result = await tx.groupExpenseAllocation.deleteMany({
+      where: { id: allocationId, groupId, sourceExpense: {
+        period: { userId: actorId, user: { authUserId: { not: null } } },
+      } },
+    });
+    return result.count === 1;
+  });
+}
