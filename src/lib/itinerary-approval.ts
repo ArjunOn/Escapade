@@ -115,8 +115,8 @@ export async function applyItinerary(
         const start = new Date(item.startsAt);
         const end = new Date(item.endsAt);
         await tx.$executeRaw`
-          INSERT INTO "PlannerSlot" (id, "userId", "operationId", title, "startsAt", "endsAt", "timeZone")
-          VALUES (${id}, ${userId}, ${operationKeys[index]}, ${item.title}, ${start}, ${end}, 'UTC')
+          INSERT INTO "PlannerSlot" (id, "userId", "operationId", title, "startsAt", "endsAt", "timeZone", "catalogEventId")
+          VALUES (${id}, ${userId}, ${operationKeys[index]}, ${item.title}, ${start}, ${end}, 'UTC', ${item.eventId})
         `;
         await tx.budgetCommitment.create({ data: {
           id: "itinerary_" + id + "_" + item.eventId,

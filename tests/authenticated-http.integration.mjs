@@ -495,6 +495,7 @@ try {
     const account = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id } });
     await fixtureDb.plannerSlot.create({ data: {
       id: travelAnchorId, userId: account.id, title: 'Travel fixture anchor', operationId: crypto.randomUUID(),
+      catalogEventId: 'http-itinerary-travel-too-far',
       startsAt: new Date(hour - 30 * 60_000), endsAt: new Date(hour - 5 * 60_000), timeZone: 'UTC',
       commitments: { create: {
         id: 'itinerary_' + travelAnchorId + '_http-itinerary-travel-too-far', periodId: created.budget.id, amountMinor: 0,
@@ -507,6 +508,7 @@ try {
     }, ownerBinding)).code, 'itinerary_stale');
     await fixtureDb.plannerSlot.create({ data: {
       id: nextVenueId, userId: account.id, title: 'Later venue fixture', operationId: crypto.randomUUID(),
+      catalogEventId: 'http-itinerary-travel-first',
       startsAt: new Date(hour + 45 * 60_000), endsAt: new Date(hour + 55 * 60_000), timeZone: 'UTC',
       commitments: { create: {
         id: 'itinerary_' + nextVenueId + '_http-itinerary-travel-first', periodId: created.budget.id, amountMinor: 0,
@@ -595,6 +597,7 @@ try {
   const approvedPath = '/api/v1/planner/slots?' + approvedRange;
   const approvedSlots = (await request(await signIn(users[0]), 'GET', approvedPath, 200)).slots;
   assert.deepEqual(approvedSlots.map(slot => slot.title), ['Synthetic art itinerary available']);
+  assert.deepEqual(approvedSlots.map(slot => slot.catalogEventId), ['http-itinerary-available']);
   assert.equal((await request(other, 'GET', approvedPath, 200)).slots.length, 0);
   const calendarRange = new URLSearchParams({ from: budget.startsAt, to: budget.endsAt });
   const calendarPath = '/api/v1/planner/calendar?' + calendarRange;
@@ -1003,6 +1006,7 @@ try {
           for (const { event, ...slot } of venues) {
             await fixtureDb.plannerSlot.create({ data: {
               ...slot, userId: exportOwner.id, operationId: crypto.randomUUID(), timeZone: 'UTC',
+              catalogEventId: 'http-itinerary-browser-travel-' + event,
               commitments: { create: {
                 id: 'itinerary_' + slot.id + '_http-itinerary-browser-travel-' + event, periodId, amountMinor: 0,
               } },

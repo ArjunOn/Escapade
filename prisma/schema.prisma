@@ -316,6 +316,7 @@ model ExternalEvent {
   updatedAt    DateTime @updatedAt
 
   savedBy      SavedEvent[]
+  plannerSlots PlannerSlot[]
 
   @@unique([sourceId, sourceName])
   @@index([city])
@@ -494,6 +495,8 @@ model PlannerSlot {
   timeZone    String
   customActivityId String?
   customActivity Activity? @relation(fields: [customActivityId], references: [id], onDelete: SetNull)
+  catalogEventId String?
+  catalogEvent ExternalEvent? @relation(fields: [catalogEventId], references: [id], onDelete: SetNull)
   cancelledAt DateTime? @db.Timestamptz(3)
   completedAt DateTime? @db.Timestamptz(3)
   reflection String?
@@ -504,6 +507,7 @@ model PlannerSlot {
   @@unique([userId, operationId])
   @@index([userId, startsAt, id])
   @@index([userId, completedAt])
+  @@index([catalogEventId])
 }
 
 model PlannerPreference {
