@@ -49,6 +49,8 @@ GET /api/v1/planner/calendar exports owned, non-cancelled slots in the same rang
 
 Calendar import previews files locally and supports up to 100 preview events per file and 256 KiB. Selected events go through the account-bound planner queue and slot API. Stable operation IDs derived from the event UID and each additional occurrence deduplicate repeated imports for the same account. Explicit `RDATE` values add separately selectable dates and `EXDATE` values exclude them. Daily and weekly `RRULE` series support `INTERVAL` and require either `COUNT` or inclusive `UNTIL`, with at most 100 generated dates. Other rule fields and frequencies, individual occurrence overrides, period-valued repeat dates, and provider-specific timezone definitions require additional support.
 
+Weekly rules also accept a list of weekdays in `BYDAY` and a week start in `WKST`, which defaults to Monday. The start date must fall on a selected weekday.
+
 All-day events and timed events without a zone use the browser’s time zone, shown in the preview. All-day events end at an exclusive local midnight set by the end date or a whole-day or week duration. If both are absent, they end at the next local midnight. Timed event durations advance by calendar days or weeks before adding elapsed hours, minutes, or seconds. Skipped and ambiguous local boundaries are rejected.
 
 DELETE /api/v1/planner/slots/{id} cancels an owned slot and releases its time. Repeated cancellation returns 204. Missing and foreign slots return 404. A cancelled slot is retained for replay protection. POST with its original operationId returns 409.

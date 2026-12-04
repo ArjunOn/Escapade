@@ -114,11 +114,28 @@ function readEvent(properties: Map<string, Property>, browserTimeZone?: string):
     ...((start.floating || end?.floating) && { floatingTimeZone: browserTimeZone }) };
 }
 
+const weekDays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
+function weeklyOffset(wallDate: string, interval: number, byDay?: string, weekStart = "MO") {
+  const baseDay = new Date(wallDate).getUTCDay();
+  const startOfWeek = weekDays.indexOf(weekStart);
+  const weekdays = byDay ? byDay.split(",").map(day => weekDays.indexOf(day)) : [baseDay];
+  if (startOfWeek < 0 || weekdays.some(day => day < 0) || !weekdays.includes(baseDay)) return null;
+  const relative = (day: number) => (day - startOfWeek + 7) % 7;
+  const offsets = [...new Set(weekdays.map(relative))].sort((a, b) => a - b);
+  const baseOffset = relative(baseDay);
+  const firstPosition = offsets.indexOf(baseOffset);
+  return (index: number) => {
+    const position = firstPosition + index;
+    return Math.floor(position / offsets.length) * interval * 7 + offsets[position % offsets.length] - baseOffset;
+  };
+}
+
 function ruleDates(rule: Property, start: Property, resolve: (property: Property) => string | null | undefined): Property[] | null {
   if (rule.parameters) return null;
   const fields = new Map<string, string>();
   for (const field of rule.value.toUpperCase().split(";")) {
-    const match = /^(FREQ|INTERVAL|COUNT|UNTIL)=([A-Z0-9]+)$/.exec(field);
+    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST)=([A-Z0-9,]+)$/.exec(field);
     if (!match || fields.has(match[1])) return null;
     fields.set(match[1], match[2]);
   }
@@ -126,8 +143,11 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   const interval = fields.get("INTERVAL") ?? "1";
   const count = fields.get("COUNT");
   const until = fields.get("UNTIL");
+  const byDay = fields.get("BYDAY");
+  const weekStart = fields.get("WKST");
   if ((frequency !== "DAILY" && frequency !== "WEEKLY") || !/^[1-9]\d{0,5}$/.test(interval) ||
       (count ? Boolean(until) || !/^[1-9]\d{0,2}$/.test(count) || Number(count) > 100 : !until)) return null;
+  if (frequency !== "WEEKLY" && (byDay || weekStart)) return null;
 
   const first = resolve(start);
   const dateOnly = start.parameters.toUpperCase() === ";VALUE=DATE";
@@ -138,9 +158,11 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   if (!first || (until && (!last || last < first))) return null;
   const wallDate = start.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
   const dates: Property[] = [];
-  const step = Number(interval) * (frequency === "WEEKLY" ? 7 : 1);
+  const offset = frequency === "WEEKLY" ? weeklyOffset(wallDate, Number(interval), byDay, weekStart)
+    : (index: number) => index * Number(interval);
+  if (!offset) return null;
   for (let index = 1; index < (count ? Number(count) : 101); index++) {
-    const date = shiftCalendarDate(wallDate, index * step);
+    const date = shiftCalendarDate(wallDate, offset(index));
     if (!date) return null;
     const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
     const key = resolve(candidate);

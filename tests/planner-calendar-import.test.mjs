@@ -64,7 +64,7 @@ test('bounded daily and weekly rules preserve wall time and apply exclusions aft
     ['RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20261129']);
   const tooLarge = event('too-large', ':20261101T090000Z', ':20261101T093000Z', ['RRULE:FREQ=DAILY;COUNT=101']);
   const unsupported = event('unsupported', ':20261101T090000Z', ':20261101T093000Z',
-    ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3']);
+    ['RRULE:FREQ=WEEKLY;BYDAY=1MO;COUNT=3']);
   const inclusive = event('inclusive', zoned + '20261031T090000', zoned + '20261031T093000',
     ['RRULE:FREQ=DAILY;UNTIL=20261101T140000Z']);
   const result = parsePlannerCalendar(calendar(daily, weekly, tooLarge, unsupported, inclusive), 'America/New_York');
@@ -75,6 +75,15 @@ test('bounded daily and weekly rules preserve wall time and apply exclusions aft
     ['2026-11-01T04:00:00.000Z', '2026-11-15T05:00:00.000Z', '2026-11-29T05:00:00.000Z']);
   assert.deepEqual(result.events.filter(row => row.uid === 'inclusive').map(row => row.startsAt),
     ['2026-10-31T13:00:00.000Z', '2026-11-01T14:00:00.000Z']);
+});
+
+test('weekly weekday rules use the configured week start for interval and count', () => {
+  const weekly = (uid, weekStart = '') => event(uid, ':20261104T090000Z', ':20261104T093000Z',
+    ['RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3;BYDAY=WE,SU' + weekStart]);
+  const result = parsePlannerCalendar(calendar(weekly('monday'), weekly('sunday', ';WKST=SU')));
+  const days = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt.slice(0, 10));
+  assert.deepEqual(days('monday'), ['2026-11-04', '2026-11-08', '2026-11-18']);
+  assert.deepEqual(days('sunday'), ['2026-11-04', '2026-11-15', '2026-11-18']);
 });
 
 test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {

@@ -1100,3 +1100,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import expands daily and weekly rules with an interval and either a count or inclusive end date. It preserves local start times across daylight-saving changes, applies exclusions after generating dates, and caps expansion at 100 dates.
 - All 62 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium saved two daily occurrences separately. Other rule fields and frequencies and individual overrides remain unsupported.
+
+## M3 calendar recurrence on selected weekdays
+
+- Weekly imports accept multiple weekdays and an explicit week start. The count and interval follow the configured week start, and the initial event must match a selected weekday.
+- All 10 focused calendar import tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered alternative week starts with a two-week interval. Chromium persisted two independently selected weekday occurrences.
