@@ -189,10 +189,15 @@ export default function Dashboard() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [nearbyEvents, setNearbyEvents] = useState<CatalogEvent[]>([]);
+  const [nearbyResult, setNearbyResult] = useState<{ key: string; events: CatalogEvent[] } | null>(null);
+  const [nearbyRefresh, setNearbyRefresh] = useState(0);
+  const userLat = userProfile?.lat ?? DEFAULT_LAT;
+  const userLng = userProfile?.lng ?? DEFAULT_LNG;
+  const nearbyKey = user && userProfile ? JSON.stringify([user.id, userLat, userLng, nearbyRefresh]) : null;
+  const nearbyEvents = nearbyResult?.key === nearbyKey ? nearbyResult.events : [];
+  const eventsLoading = nearbyKey !== null && nearbyResult?.key !== nearbyKey;
   const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
   const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
-  const [eventsLoading, setEventsLoading] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => { if (currentSubject) syncStore(); }, [currentSubject, syncStore]);
@@ -204,19 +209,24 @@ export default function Dashboard() {
     }
   }, [userProfile, router, authLoading, user]);
 
-  const fetchNearby = useCallback(async () => {
-    setEventsLoading(true);
-    try {
-      const userLat = userProfile?.lat ?? DEFAULT_LAT;
-      const userLng = userProfile?.lng ?? DEFAULT_LNG;
-      const res = await fetch(`/api/events?lat=${userLat}&lng=${userLng}&days=14&limit=6`);
-      if (res.ok) {
-        const data = await res.json();
-        setNearbyEvents(data.events || []);
-        if (data.events?.length === 0) toast("No events in DB yet — go to Discover and click Sync Events", "info");
+  useEffect(() => {
+    if (nearbyKey === null) return;
+    const controller = new AbortController();
+    async function fetchNearby(key: string) {
+      try {
+        const params = new URLSearchParams({ lat: String(userLat), lng: String(userLng), days: "14", limit: "6" });
+        const res = await fetch("/api/events?" + params, { signal: controller.signal });
+        const events: CatalogEvent[] = res.ok ? (await res.json()).events ?? [] : [];
+        if (controller.signal.aborted) return;
+        setNearbyResult({ key, events });
+        if (res.ok && events.length === 0) toast("No events in DB yet — go to Discover and click Sync Events", "info");
+      } catch {
+        if (!controller.signal.aborted) setNearbyResult({ key, events: [] });
       }
-    } catch (_) {} finally { setEventsLoading(false); }
-  }, []);
+    }
+    void fetchNearby(nearbyKey);
+    return () => controller.abort();
+  }, [nearbyKey, toast, userLat, userLng]);
 
   // Fetch + score personalised recommendations
   const fetchRecommendations = useCallback(async (signal: AbortSignal) => {
@@ -236,7 +246,6 @@ export default function Dashboard() {
     } catch (_) {}
   }, [user?.id, userProfile, expenses, weeklySavingsGoal, availabilityWindows]);
 
-  useEffect(() => { if (user) fetchNearby(); }, [user, fetchNearby]);
   useEffect(() => {
     if (!user || !userProfile?.onboardingCompleted) return;
     const controller = new AbortController();
@@ -358,7 +367,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Events Near You</h2>
             <div className="flex items-center gap-2">
-              <button onClick={fetchNearby} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
+              <button type="button" aria-label="Refresh nearby events" onClick={() => setNearbyRefresh(value => value + 1)} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
                 <RefreshCw className={cn("w-4 h-4 text-[var(--color-text-muted)]", eventsLoading && "animate-spin")} />
               </button>
               <Link href="/discover" className="text-xs text-[var(--color-primary)] font-medium flex items-center gap-1">

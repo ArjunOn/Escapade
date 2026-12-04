@@ -254,6 +254,28 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         await clickButton("Let's go");
         await until(() => evaluate('location.pathname === "/"'), 'onboarding completion');
         assert.equal(await evaluate("window.onboardingGeocoderRequests"), 0);
+        if (index === 0) {
+          await evaluate(`(() => {
+            const send = window.fetch.bind(window);
+            window.nearbyRefreshes = [];
+            window.fetch = async (input, options) => {
+              const url = new URL(input, location.origin);
+              if (url.pathname === "/api/events" && url.searchParams.get("limit") === "6") {
+                window.nearbyRefreshes.push(url.searchParams.get("lat") + "," + url.searchParams.get("lng"));
+                return Response.json({ events: [] });
+              }
+              return send(input, options);
+            };
+          })()`);
+          await until(() => evaluate(`(() => {
+            const button = document.querySelector('button[aria-label="Refresh nearby events"]');
+            if (!button) return false;
+            button.click();
+            return true;
+          })()`), 'refresh nearby events control');
+          await until(() => evaluate('window.nearbyRefreshes.length > 0'), 'dashboard requests nearby events after refresh');
+          assert.match(await evaluate('window.nearbyRefreshes.at(-1)'), /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/);
+        }
         onboarded.add(index);
       }
       const query = '?fixture=' + ++navigation;

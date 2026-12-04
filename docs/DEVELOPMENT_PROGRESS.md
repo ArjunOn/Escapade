@@ -1328,3 +1328,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Verified application checkpoint 2e08ce5e23ef2be44d0196ec39531f8422732299 on the isolated branch. Repository-wide lint exited zero with 22 warnings and no errors. All 81 unit tests passed.
 - The disposable verifier exited zero with Chromium enabled. It covered the production build and its type check, two synthetic authenticated sessions, browser workflows, 39 migrations, schema parity, and backup and restore.
 - The original main worktree remained at 42ce172. Hosted CI, deployed identity, production operations, and cohort release are outside this local evidence.
+
+## M1 dashboard nearby discovery location
+
+- Dashboard nearby discovery follows the current profile coordinates. Requests are scoped to the current account, coordinates, and refresh action. Superseded requests are aborted, and the Refresh nearby events control has an accessible name.
+- Scoped lint finished with three existing warnings. TypeScript and the full disposable verifier passed, including production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium verified that the refresh control issues a coordinate-scoped request.
