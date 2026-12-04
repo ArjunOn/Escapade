@@ -211,6 +211,13 @@ function ruleDates(
   const monthDays = dayFields?.map(Number) ?? (monthlyWeekdays.length ? null : [new Date(wallDate).getUTCDate()]);
   const monthFilters = { monthDays, weekdays: monthlyWeekdays };
   const positions = positionFields?.map(Number);
+  const candidateAt = (date: string) => ({ ...start, value: date.replace(/-/g, "") + start.value.slice(8) });
+  const resolvedPositions = new Map<string, string>();
+  const positionKey = (date: string) => {
+    const key = resolve(candidateAt(date));
+    if (key) resolvedPositions.set(date, key);
+    return Boolean(key);
+  };
   const periodDates = (step: number) => {
     const offsets = frequency === "YEARLY" ? months.map(month => step * 12 + month - startMonth) : [step];
     if (!spendWork(offsets.length)) return null;
@@ -220,7 +227,7 @@ function ruleDates(
       if (!dates || !spendWork(dates.length)) return null;
       candidates.push(...dates);
     }
-    return selectPositions(candidates, positions);
+    return positions ? selectPositions(candidates.filter(positionKey), positions) : candidates;
   };
   const monthBased = frequency === "MONTHLY" || frequency === "YEARLY";
   if ((monthDayRule || monthlyWeekdays.length || positions) && !periodDates(0)?.includes(wallDate)) return null;
@@ -237,8 +244,8 @@ function ruleDates(
     for (const date of days) {
       if (!date) return last ? dates : null;
       if (date <= wallDate) continue;
-      const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
-      const key = resolve(candidate);
+      const candidate = candidateAt(date);
+      const key = positions ? resolvedPositions.get(date) : resolve(candidate);
       // An ambiguous or missing local start does not consume an occurrence.
       if (!key) continue;
       if (last && key > last) return dates;

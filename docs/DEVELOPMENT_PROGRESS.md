@@ -1317,3 +1317,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Yearly rules with selected months can use BYSETPOS across the year’s matching dates. The parser maintains the file-wide recurrence limit, counting matching dates before position filtering.
 - All 80 unit tests, scoped lint, and TypeScript passed. The fixture verifies selecting the last match, selecting first and last together, and rejecting a starting date that does not match. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 recurrence positions across clock changes
+
+- The importer removes unresolved local start times before choosing a monthly or yearly recurrence position. A nonexistent clock time no longer consumes a position and suppresses a valid occurrence.
+- All 81 unit tests, scoped lint, and TypeScript passed. The regression test checks the second valid Sunday at 02:30 over New York’s spring clock change. Chromium and PostgreSQL were not rerun for this parser correction.

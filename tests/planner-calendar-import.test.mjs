@@ -293,3 +293,11 @@ test('yearly position filtering applies to all selected months together', () => 
   assert.deepEqual(dates('20260907', '1,-1'), ['2026-09-07', '2026-10-26', '2027-09-06']);
   assert.deepEqual(dates('20260928', '-1'), []);
 });
+
+test('recurrence positions skip unresolved wall times before selecting a date', () => {
+  const zoned = ';TZID=America/New_York:';
+  const series = event('clock-gap', zoned + '20260208T023000', zoned + '20260208T033000',
+    ['RRULE:FREQ=MONTHLY;COUNT=3;BYDAY=SU;BYSETPOS=2']);
+  assert.deepEqual(parsePlannerCalendar(calendar(series)).events.map(row => row.startsAt),
+    ['2026-02-08T07:30:00.000Z', '2026-03-15T06:30:00.000Z', '2026-04-12T06:30:00.000Z']);
+});
