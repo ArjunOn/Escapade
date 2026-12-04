@@ -27,7 +27,9 @@ import type { Category } from "@/lib/types";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6am–11pm
 const weekStartKey = "escapade-planner-week-start";
-const weekStartChanged = "escapade-planner-week-start-changed";
+const temperatureUnitKey = "escapade-planner-temperature-unit";
+const plannerPresentationChanged = "escapade-planner-presentation-changed";
+type TemperatureUnit = "fahrenheit" | "celsius";
 type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const weekdays: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 
@@ -36,12 +38,16 @@ function readWeekStart(): Weekday {
   return value !== null && /^[0-6]$/.test(value) ? Number(value) as Weekday : 1;
 }
 
-function subscribeWeekStart(listener: () => void) {
+function readTemperatureUnit(): TemperatureUnit {
+  return localStorage.getItem(temperatureUnitKey) === "celsius" ? "celsius" : "fahrenheit";
+}
+
+function subscribePlannerPresentation(listener: () => void) {
   window.addEventListener("storage", listener);
-  window.addEventListener(weekStartChanged, listener);
+  window.addEventListener(plannerPresentationChanged, listener);
   return () => {
     window.removeEventListener("storage", listener);
-    window.removeEventListener(weekStartChanged, listener);
+    window.removeEventListener(plannerPresentationChanged, listener);
   };
 }
 const CATEGORY_COLORS: Record<string, string> = {
@@ -59,7 +65,7 @@ export default function PlannerPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const browserLocales = useBrowserLocales();
-  const [temperatureUnit, setTemperatureUnit] = useState<"fahrenheit" | "celsius">("fahrenheit");
+  const temperatureUnit = useSyncExternalStore<TemperatureUnit>(subscribePlannerPresentation, readTemperatureUnit, () => "fahrenheit");
   const presentation = useMemo(() => {
     const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
     return {
@@ -73,7 +79,7 @@ export default function PlannerPage() {
       }),
     };
   }, [browserLocales, temperatureUnit]);
-  const weekStartsOn = useSyncExternalStore<Weekday>(subscribeWeekStart, readWeekStart, () => 1);
+  const weekStartsOn = useSyncExternalStore<Weekday>(subscribePlannerPresentation, readWeekStart, () => 1);
   const [weekDate, setWeekDate] = useState(() => new Date());
   const weekStart = useMemo(() => startOfWeek(weekDate, { weekStartsOn }), [weekDate, weekStartsOn]);
   const [showForm, setShowForm] = useState(false);
@@ -155,7 +161,7 @@ export default function PlannerPage() {
           <label className="text-sm text-[var(--color-text-secondary)]">Week starts on{" "}
             <select value={weekStartsOn} aria-controls="planner-week" className="btn-secondary" onChange={event => {
               localStorage.setItem(weekStartKey, event.target.value);
-              window.dispatchEvent(new Event(weekStartChanged));
+              window.dispatchEvent(new Event(plannerPresentationChanged));
             }}>
               {weekdays.map(day => <option key={day} value={day}>
                 {presentation.fullWeekday.format(Date.UTC(2024, 0, 7 + day))}
@@ -217,7 +223,10 @@ export default function PlannerPage() {
           <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-2">7-Day Forecast · {location?.location || (location ? "Saved location" : "Detroit")}</p>
           <label className="text-sm text-[var(--color-text-secondary)]">Temperature unit{" "}
             <select className="btn-secondary" value={temperatureUnit}
-              onChange={event => setTemperatureUnit(event.target.value === "celsius" ? "celsius" : "fahrenheit")}>
+              onChange={event => {
+                localStorage.setItem(temperatureUnitKey, event.target.value);
+                window.dispatchEvent(new Event(plannerPresentationChanged));
+              }}>
               <option value="fahrenheit">Fahrenheit (°F)</option>
               <option value="celsius">Celsius (°C)</option>
             </select>

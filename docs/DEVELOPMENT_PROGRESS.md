@@ -1257,3 +1257,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import now caps recurrence work across the entire file. The limit also counts candidates removed by exclusions, so a small preview cannot conceal excessive expansion. The import error suggests a shorter export range.
 - All 76 unit tests, scoped lint, and TypeScript passed. The regression fixture verifies that one fully excluded series fits the limit and eight such series exceed it. Chromium and the database verifier were not rerun for this change.
+
+## M8 persistent forecast temperature preference
+
+- The planner remembers Fahrenheit or Celsius in this browser and defaults to Fahrenheit until changed. The preference stores only the unit. Loading weather after navigation still requires an explicit action.
+- Scoped lint and the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified Celsius after navigation, no automatic forecast load, and one synthetic request after consent.

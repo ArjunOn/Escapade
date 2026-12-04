@@ -287,6 +287,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('window.plannerWeatherRequests.length'), 1);
     await openPlannerAs(0);
     assert.equal(weatherNetworkRequests, 0);
+    assert.equal(await evaluate('Boolean(' + forecastSection + ')'), false);
+    await evaluate(installWeatherFixture);
+    await clickButton('Load Detroit forecast');
+    await until(() => evaluate(`${forecastSection}?.textContent.includes("10°C")`), 'stored Celsius forecast rendered');
+    assert.equal(await evaluate('window.plannerWeatherRequests.length'), 1);
+    await clickButton('Hide forecast');
+    await until(() => evaluate('!document.body.textContent.includes("7-Day Forecast")'), 'stored-unit forecast dismissed');
     const title = 'Browser offline fixture activity';
     async function authorizeBrowser() {
       const panel = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Planner sync devices")';
