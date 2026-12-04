@@ -28,6 +28,19 @@ test('a rejected slot reopens in its original timezone and elapsed duration', ()
   { date: '2026-11-01', time: '01:30', duration: '45' });
 });
 
+test('queued catalog conflicts retain the venue reference and cannot become manual edits', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ code: 'catalog_event_changed' }, { status: 409 }));
+  const entry = { subject: 'subject-a', operationId: 'catalog-operation', title: 'Listed event',
+    startsAt: '2026-12-01T09:00:00.000Z', endsAt: '2026-12-01T10:00:00.000Z', timeZone: 'UTC', catalogEventId: 'listing-id' };
+  assert.deepEqual(await submitQueuedPlannerSlot(entry), {
+    conflict: 'This listing changed. Review it before trying again.', canRevise: false,
+  });
+  const request = fetch.mock.calls[0].arguments[1];
+  assert.equal(JSON.parse(request.body).catalogEventId, entry.catalogEventId);
+  assert.equal(JSON.parse(request.body).expectedSubject, entry.subject);
+  assert.equal(request.headers['X-Escapade-Planner-Replay'], '1');
+});
+
 test('queued cancellation preserves account binding and handles an incompatible version', async (t) => {
   let status = 403;
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status }));

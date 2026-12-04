@@ -1197,3 +1197,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The local database verifier now applies the actual catalog-link migration to populated temporary tables representing the prior schema. It confirms the same-account link is recovered, foreign, ambiguous, absent, and manually generated references are ignored, and deleting a listing preserves its slot while clearing its link.
 - The disposable PostgreSQL verifier exited zero, including all 39 migrations, the populated rehearsal, schema parity, and restore. The rehearsal uses synthetic records and rolls back. HTTP and Chromium were not rerun for this database fixture change.
+
+## M3/M7 catalog saves through the offline planner queue
+
+- An unavailable catalog save is stored in the account-bound planner queue with the same operation ID, listing ID, and published interval. Opening the planner online replays the save through the existing device authorization. A rejected listing remains visible for review or dismissal without offering to turn it into a different activity.
+- All 73 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified no server slot while the endpoint was blocked, then replay and an online retry producing one venue-linked slot.

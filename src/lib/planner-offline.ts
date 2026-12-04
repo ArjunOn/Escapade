@@ -6,6 +6,7 @@ export type QueuedPlannerSlot = {
   endsAt: string;
   timeZone: string;
   customActivityId?: string;
+  catalogEventId?: string;
 };
 
 type QueuedSlotAction = {
@@ -68,7 +69,7 @@ export function storePlannerSlot(entry: PlannerQueueEntry) {
   return queueOperation("readwrite", store => store.put(entry));
 }
 
-export async function storeImportedPlannerSlots(entries: QueuedPlannerSlot[]) {
+export async function storePlannerSlotsIfAbsent(entries: QueuedPlannerSlot[]) {
   const db = await openQueue();
   try {
     return await new Promise<number>((resolve, reject) => {
@@ -137,16 +138,23 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: 
     }
     return "pending";
   }
-  const { subject, operationId, title, startsAt, endsAt, timeZone, customActivityId } = entry;
+  const { subject, operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId } = entry;
   const response = await fetch("/api/v1/planner/slots", {
     method: "POST", headers: { "Content-Type": "application/json", "X-Escapade-Planner-Replay": "1" }, signal,
-    body: JSON.stringify({ expectedSubject: subject, operationId, title, startsAt, endsAt, timeZone, customActivityId }),
+    body: JSON.stringify({ expectedSubject: subject, operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId }),
   });
   if (response.ok) return "saved";
   if (response.status === 403 && (await response.json().catch(() => null))?.code === "sync_device_required") return "device_required";
   if (response.status === 409 || response.status === 400 || response.status === 404) {
     const body: { code?: string } | null = await response.json().catch(() => null);
     const code = body?.code;
+    if (catalogEventId) {
+      const reason = code === "slot_travel_conflict" ? "There is too little estimated travel time between venues."
+        : code === "slot_overlaps" ? "This listing overlaps a synced activity."
+        : code === "catalog_event_changed" || code === "catalog_event_not_found" ? "This listing changed. Review it before trying again."
+        : "This listing could not be saved. Review the synced schedule.";
+      return { conflict: reason, canRevise: false };
+    }
     const details = {
       slot_overlaps: "This time overlaps a synced activity.",
       invalid_slot: "The server rejected the activity details.",

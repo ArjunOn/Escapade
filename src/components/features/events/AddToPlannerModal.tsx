@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { storePlannerSlotsIfAbsent } from "@/lib/planner-offline";
 import { X, Calendar, Clock, DollarSign, MapPin, ExternalLink, Plus, Check } from "lucide-react";
 import { format, addDays } from "date-fns";
 import type { Category } from "@/lib/types";
@@ -61,11 +62,18 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
       const key = new TextEncoder().encode(JSON.stringify([event.id, startsAt, endsAt]));
       const digest = await crypto.subtle.digest("SHA-256", key);
       const operationId = "catalog_" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-      const response = await fetch("/api/v1/planner/slots", {
+      const listing = { catalogEventId: event.id, operationId, title: event.title, startsAt, endsAt, timeZone: "UTC" };
+      const response = navigator.onLine ? await fetch("/api/v1/planner/slots", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedSubject: user.id, catalogEventId: event.id, operationId,
-          title: event.title, startsAt, endsAt, timeZone: "UTC" }),
-      });
+        body: JSON.stringify({ ...listing, expectedSubject: user.id }),
+      }).catch(() => null) : null;
+      if (!response || response.status >= 500) {
+        const queued = await storePlannerSlotsIfAbsent([{ ...listing, subject: user.id }]);
+        toast(queued ? "Listing queued. Open the planner to sync when connected."
+          : "A save for this listing is already in your planner queue.", "info");
+        onClose();
+        return;
+      }
       if (!response.ok) {
         const { code } = await response.json();
         const message = code === "slot_travel_conflict" ? "There is too little estimated travel time between venues."

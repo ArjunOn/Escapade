@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { calendarImportOperationId, calendarImportSelectionKey, maxCalendarBytes, parsePlannerCalendar } from "@/lib/planner-calendar-import";
-import { storeImportedPlannerSlots } from "@/lib/planner-offline";
+import { storePlannerSlotsIfAbsent } from "@/lib/planner-offline";
 
 function formatCalendarTime(instant: string, timeZone: string) {
   return new Date(instant).toLocaleString(undefined, {
@@ -42,7 +42,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
         subject, operationId: await calendarImportOperationId(event), title: event.title,
         startsAt: event.startsAt, endsAt: event.endsAt, timeZone: event.timeZone,
       })));
-      const added = await storeImportedPlannerSlots(entries);
+      const added = await storePlannerSlotsIfAbsent(entries);
       setSelected([]);
       setNotice(added ? `${added} calendar ${added === 1 ? "event" : "events"} queued for sync.` : "These events are already queued.");
       onQueued();
