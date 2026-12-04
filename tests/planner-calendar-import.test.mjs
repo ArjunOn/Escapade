@@ -106,6 +106,16 @@ test('monthly rules skip missing dates without consuming the occurrence count', 
   assert.deepEqual(days('until'), ['2026-01-31', '2026-03-31', '2026-05-31', '2026-07-31']);
 });
 
+test('monthly rules support several month days including dates counted from month end', () => {
+  const monthly = (uid, dayRule) => event(uid, ';VALUE=DATE:20260115', ';VALUE=DATE:20260116',
+    ['RRULE:FREQ=MONTHLY;COUNT=5;BYMONTHDAY=' + dayRule]);
+  const result = parsePlannerCalendar(calendar(monthly('valid', '-1,15,31'), monthly('invalid', '0,15'),
+    monthly('mismatched', '-1')), 'UTC');
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(result.events.map(row => row.startsAt.slice(0, 10)),
+    ['2026-01-15', '2026-01-31', '2026-02-15', '2026-02-28', '2026-03-15']);
+});
+
 test('yearly rules preserve the month and day through non-leap years and century boundaries', () => {
   const yearly = (uid, rule) => event(uid, ';VALUE=DATE:20960229', ';VALUE=DATE:20960301',
     ['RRULE:FREQ=YEARLY;' + rule]);

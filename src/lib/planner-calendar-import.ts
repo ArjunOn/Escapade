@@ -131,11 +131,24 @@ function weeklyOffset(wallDate: string, interval: number, byDay?: string, weekSt
   };
 }
 
+function monthDates(wallDate: string, offset: number, monthDays: number[]): string[] | null {
+  const month = new Date(wallDate.slice(0, 7) + "-01");
+  month.setUTCMonth(month.getUTCMonth() + offset);
+  if (!Number.isFinite(+month) || month.getUTCFullYear() > 9999) return null;
+  const end = new Date(month);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  const lastDay = end.getUTCDate();
+  const prefix = month.toISOString().slice(0, 7);
+  return [...new Set(monthDays.map(day => day > 0 ? day : lastDay + day + 1))]
+    .filter(day => day >= 1 && day <= lastDay).sort((a, b) => a - b)
+    .map(day => prefix + "-" + String(day).padStart(2, "0"));
+}
+
 function ruleDates(rule: Property, start: Property, resolve: (property: Property) => string | null | undefined): Property[] | null {
   if (rule.parameters) return null;
   const fields = new Map<string, string>();
   for (const field of rule.value.toUpperCase().split(";")) {
-    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST)=([A-Z0-9,]+)$/.exec(field);
+    const match = /^(FREQ|INTERVAL|COUNT|UNTIL|BYDAY|WKST|BYMONTHDAY)=([A-Z0-9,+-]+)$/.exec(field);
     if (!match || fields.has(match[1])) return null;
     fields.set(match[1], match[2]);
   }
@@ -157,31 +170,34 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   const last = until ? resolve({ parameters: untilParameters, value: until }) : undefined;
   if (!first || (until && (!last || last < first))) return null;
   const wallDate = start.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+  const monthDayRule = fields.get("BYMONTHDAY");
+  if (monthDayRule && frequency !== "MONTHLY") return null;
+  const dayFields = monthDayRule?.split(",");
+  if (dayFields?.some(day => !/^[+-]?(?:[1-9]|[12]\d|3[01])$/.test(day))) return null;
+  const monthDays = dayFields?.map(Number) ?? [new Date(wallDate).getUTCDate()];
+  if (monthDayRule && !monthDates(wallDate, 0, monthDays)?.includes(wallDate)) return null;
   const dates: Property[] = [];
   const offset = frequency === "WEEKLY" ? weeklyOffset(wallDate, Number(interval), byDay, weekStart)
     : (index: number) => index * Number(interval);
   if (!offset) return null;
   const limit = count ? Number(count) : 101;
-  for (let index = 1; dates.length + 1 < limit; index++) {
-    let date: string | null;
-    if (frequency === "MONTHLY" || frequency === "YEARLY") {
-      const shifted = new Date(wallDate);
-      const day = shifted.getUTCDate();
-      shifted.setUTCMonth(shifted.getUTCMonth() + offset(index) * (frequency === "YEARLY" ? 12 : 1));
-      if (!Number.isFinite(+shifted) || shifted.getUTCFullYear() > 9999) return last ? dates : null;
-      if (shifted.getUTCDate() !== day) continue;
-      date = shifted.toISOString().slice(0, 10);
-    } else {
-      date = shiftCalendarDate(wallDate, offset(index));
+  for (let index = 0; dates.length + 1 < limit; index++) {
+    const days = frequency === "MONTHLY" || frequency === "YEARLY"
+      ? monthDates(wallDate, offset(index) * (frequency === "YEARLY" ? 12 : 1), monthDays)
+      : [shiftCalendarDate(wallDate, offset(index))];
+    if (!days) return last ? dates : null;
+    for (const date of days) {
+      if (!date) return last ? dates : null;
+      if (date <= wallDate) continue;
+      const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
+      const key = resolve(candidate);
+      // An ambiguous or missing local start does not consume an occurrence.
+      if (!key) continue;
+      if (last && key > last) return dates;
+      if (dates.length === 99) return null;
+      dates.push(candidate);
+      if (dates.length + 1 === limit) return dates;
     }
-    if (!date) return null;
-    const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
-    const key = resolve(candidate);
-    // An ambiguous or missing local start does not consume an occurrence.
-    if (!key) continue;
-    if (last && key > last) break;
-    if (dates.length === 99) return null;
-    dates.push(candidate);
   }
   return dates;
 }

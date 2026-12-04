@@ -1120,3 +1120,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A generated occurrence with a missing or ambiguous local start is skipped. Other occurrences remain importable, and a skipped start does not consume the count.
 - All 66 unit tests, scoped lint, TypeScript checking, the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered both clock transitions, and Chromium reran the calendar import workflow.
+
+## M3 monthly calendar rules with selected dates
+
+- Monthly rules accept positive and negative day-of-month lists, including the last day of each month. Occurrences are chronological, duplicate dates count once, and the original event must match the list.
+- All 67 unit tests, scoped lint, and TypeScript checking passed. Parser tests covered February, repeated targets, zero, and a start date outside the list. Chromium and PostgreSQL were not rerun for this parser change.
