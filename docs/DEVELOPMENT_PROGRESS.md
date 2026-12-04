@@ -1045,3 +1045,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Drafting now filters catalog results by the account's availability before applying the candidate limit. Drafting and approval share the same local-window conversion, including conservative handling of skipped and repeated daylight-saving boundaries.
 - Unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified that 150 earlier events outside the availability window did not hide a valid event. Chromium was not rerun for this API change.
+
+## M1 occupied time before the itinerary candidate limit
+
+- Drafting now excludes conflicts with owned planner slots and supplied busy intervals before applying the catalog limit. Adjacent intervals remain valid.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified selection of an adjacent event after excluding 150 overlapping candidates. Chromium was not rerun for this API change.

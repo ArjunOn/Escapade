@@ -197,10 +197,16 @@ export async function POST(request: NextRequest) {
       if (budgetId && !constraints?.budget) {
         return NextResponse.json({ error: "Synced USD budget unavailable" }, { status: 404 });
       }
-      const occupied = Array.isArray(body.occupied)
-        ? body.occupied.filter((slot: unknown) => slot && typeof slot === "object" &&
-          "startsAt" in slot && typeof slot.startsAt === "string" && "endsAt" in slot && typeof slot.endsAt === "string")
-        : [];
+      const localOccupied = Array.isArray(body.occupied) ? body.occupied.flatMap((slot: unknown) => {
+        if (!slot || typeof slot !== "object" || !("startsAt" in slot) || !("endsAt" in slot) ||
+            typeof slot.startsAt !== "string" || typeof slot.endsAt !== "string") return [];
+        const start = Date.parse(slot.startsAt);
+        const end = Date.parse(slot.endsAt);
+        return Number.isFinite(start) && Number.isFinite(end) && start < end
+          ? [{ startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() }]
+          : [];
+      }) : [];
+      const occupied = [...localOccupied, ...(constraints?.occupied ?? [])];
       const budget = constraints?.budget;
       const from = new Date(Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime()));
       const to = new Date(Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime()));
@@ -208,6 +214,7 @@ export async function POST(request: NextRequest) {
         ? await findNearbyCatalog({
           lat, lng, radius: 30, from, to, limit: 150, sourceFreshAt: now,
           availableIntervals: availabilityIntervals(from, to, constraints?.availability ?? null),
+          occupiedIntervals: occupied,
         })
         : [];
       const eligible = candidates.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent");
@@ -215,7 +222,7 @@ export async function POST(request: NextRequest) {
       const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
       const itinerary = selectItinerary(ranked, budget?.remainingMinor ?? budgetRemaining,
-        [...occupied, ...(constraints?.occupied ?? [])], now);
+        occupied, now);
       const approvedItems = itinerary.items.flatMap(item => item.eventId ? [{ ...item, eventId: item.eventId }] : []);
       const approval = actor && budget && approvedItems.length && approvedItems.length === itinerary.items.length
         ? await issueItineraryDraft(prisma, actor.id, budget.id, approvedItems, now) : null;

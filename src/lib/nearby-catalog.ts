@@ -14,10 +14,11 @@ type NearbyCatalogQuery = {
   category?: string;
   sourceFreshAt?: Date;
   availableIntervals?: readonly { startsAt: string; endsAt: string }[] | null;
+  occupiedIntervals?: readonly { startsAt: string; endsAt: string }[];
 };
 
 export function findNearbyCatalog({
-  lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt, availableIntervals,
+  lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt, availableIntervals, occupiedIntervals,
 }: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
   const latDelta = angularRadius * 180 / Math.PI;
@@ -37,6 +38,12 @@ export function findNearbyCatalog({
       ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
       ${timeFilters ? Prisma.sql`AND (${Prisma.join(timeFilters, " OR ")})` : Prisma.empty}
+      ${occupiedIntervals?.length ? Prisma.sql`AND NOT EXISTS (
+        SELECT 1 FROM jsonb_to_recordset(${JSON.stringify(occupiedIntervals)}::jsonb)
+          AS occupied("startsAt" timestamptz, "endsAt" timestamptz)
+        WHERE "ExternalEvent"."startDateTime" < (occupied."endsAt" AT TIME ZONE 'UTC')
+          AND (occupied."startsAt" AT TIME ZONE 'UTC') < "ExternalEvent"."endDateTime"
+      )` : Prisma.empty}
       ${sourceFreshAt ? Prisma.sql`AND "sourceCheckedAt" BETWEEN
         ${new Date(sourceFreshAt.getTime() - EVENT_SOURCE_FRESHNESS_MS)}::timestamptz
         AND ${sourceFreshAt}::timestamptz

@@ -397,6 +397,11 @@ try {
         })),
         { ...catalogEvent('within budget window', hour), lat: 20, lng: 20 },
         { ...catalogEvent('within availability window', hour), lat: 30, lng: 30 },
+        { ...catalogEvent('after occupied time', hour + 30 * 60_000), lat: 40, lng: 40 },
+        ...Array.from({ length: 150 }, (_, index) => ({
+          ...catalogEvent('overlapping commitment ' + index, hour),
+          lat: 40, lng: 40,
+        })),
         ...Array.from({ length: 150 }, (_, index) => ({
           ...catalogEvent('before availability ' + index, hour - hourMs),
           lat: 30, lng: 30,
@@ -463,6 +468,11 @@ try {
   assert.deepEqual(boundedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-budget-window']);
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });
   assert.deepEqual(availableDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-availability-window']);
+  const conflictDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 40, lng: 40, occupied: [
+    { startsAt: new Date(hour).toISOString(), endsAt: new Date(hour + 30 * 60_000).toISOString() },
+    { startsAt: 'invalid', endsAt: 'invalid' },
+  ] });
+  assert.deepEqual(conflictDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-after-occupied-time']);
   const draft = await request(owner, 'POST', draftPath, 200, planning);
   assert.equal(draft.provider, 'deterministic');
   assert.equal(draft.approvalBudgetId, created.budget.id);
