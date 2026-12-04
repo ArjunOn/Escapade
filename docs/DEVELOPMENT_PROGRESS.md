@@ -1212,3 +1212,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The planner displays the week range, weekday labels, day numbers, and clock times using the browser’s preferred locales. The Gregorian schedule dates and Monday week boundary are preserved, and date form values remain machine-readable.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified the German week range alongside the existing exact currency display. Translation and regional week-start behavior remain open.
+
+## M8 configurable planner week start
+
+- The planner lets users select any weekday as the start of the week. The choice is stored in this browser, defaults to Monday, and drives both the displayed week and the synced schedule range. Weekday options use the browser’s language.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified the German Sunday label, the Sunday-aligned week, and persistence after reload.

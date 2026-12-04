@@ -1040,17 +1040,33 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${budgetMetric('Limit')} === "100,00\u00a0$" && ${budgetMetric('Spent')} === "0,00\u00a0$"`),
       'German currency display after hydration');
     await openPlannerAs(0);
-    await until(() => evaluate(`(() => {
+    const plannerWeekMatches = firstDay => `(() => {
       const first = new Date();
       first.setHours(0, 0, 0, 0);
-      first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+      first.setDate(first.getDate() - ((first.getDay() - ${firstDay} + 7) % 7));
       const last = new Date(first);
       last.setDate(last.getDate() + 6);
       const expected = new Intl.DateTimeFormat('de-DE', {
         calendar: 'gregory', month: 'short', day: 'numeric', year: 'numeric'
       }).formatRange(first, last);
       return document.querySelector("#planner-week")?.textContent === expected;
-    })()`), 'German planner week heading after hydration');
+    })()`;
+    await until(() => evaluate(plannerWeekMatches(1)), 'German planner week heading after hydration');
+    const weekStartSelect = 'document.querySelector(\'select[aria-controls="planner-week"]\')';
+    async function selectWeekStart(day) {
+      await evaluate(`(() => {
+        const field = ${weekStartSelect};
+        field.value = "${day}";
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await until(() => evaluate(plannerWeekMatches(day)), 'week display follows selected start day');
+    }
+    assert.equal(await evaluate(`${weekStartSelect}.options[0].textContent.trim()`), 'Sonntag');
+    await selectWeekStart(0);
+    await openPlannerAs(0);
+    await until(() => evaluate(`${weekStartSelect}.value === "0" && (${plannerWeekMatches(0)})`),
+      'Sunday start survives reload');
+    await selectWeekStart(1);
     await clickButton('Manage account deletion request');
     await clickButton('Request account deletion');
     const privacy = 'document.querySelector(\'section[aria-label="Account privacy"]\')';

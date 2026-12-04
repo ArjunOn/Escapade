@@ -1,7 +1,7 @@
 "use client";
 
 import { summarizePlannerBudget } from "@/lib/usd-budget";
-import { Suspense, useState, useMemo, useEffect, useRef } from "react";
+import { Suspense, useState, useMemo, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { SyncedPreferences } from "@/components/features/planner/SyncedPreferences";
 import { SyncedAvailability } from "@/components/features/planner/SyncedAvailability";
@@ -26,6 +26,24 @@ import { useBrowserLocales } from "@/lib/browser-locales";
 import type { Category } from "@/lib/types";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6am–11pm
+const weekStartKey = "escapade-planner-week-start";
+const weekStartChanged = "escapade-planner-week-start-changed";
+type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+const weekdays: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+
+function readWeekStart(): Weekday {
+  const value = localStorage.getItem(weekStartKey);
+  return value !== null && /^[0-6]$/.test(value) ? Number(value) as Weekday : 1;
+}
+
+function subscribeWeekStart(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener(weekStartChanged, listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(weekStartChanged, listener);
+  };
+}
 const CATEGORY_COLORS: Record<string, string> = {
   Relaxation: "#60a5fa", Social: "#34d399", Outdoor: "#86efac",
   Sports: "#f87171", Events: "#1a73e8", Other: "#a78bfa",
@@ -46,11 +64,14 @@ export default function PlannerPage() {
     return {
       week: new Intl.DateTimeFormat(locales, { calendar: "gregory", month: "short", day: "numeric", year: "numeric" }),
       weekday: new Intl.DateTimeFormat(locales, { weekday: "short" }),
+      fullWeekday: new Intl.DateTimeFormat(locales, { weekday: "long", timeZone: "UTC" }),
       day: new Intl.NumberFormat(locales, { useGrouping: false }),
       time: new Intl.DateTimeFormat(locales, { hour: "numeric", minute: "2-digit" }),
     };
   }, [browserLocales]);
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const weekStartsOn = useSyncExternalStore<Weekday>(subscribeWeekStart, readWeekStart, () => 1);
+  const [weekDate, setWeekDate] = useState(() => new Date());
+  const weekStart = useMemo(() => startOfWeek(weekDate, { weekStartsOn }), [weekDate, weekStartsOn]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
   const forecastRequest = useRef<AbortController | null>(null);
@@ -119,18 +140,28 @@ export default function PlannerPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="page-header">My Week</h1>
           <p id="planner-week" aria-live="polite" className="page-subtitle">
             {presentation.week.formatRange(weekStart, addDays(weekStart, 6))}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button aria-label="Previous week" aria-controls="planner-week" onClick={() => setWeekStart(w => subWeeks(w, 1))}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-sm text-[var(--color-text-secondary)]">Week starts on{" "}
+            <select value={weekStartsOn} aria-controls="planner-week" className="btn-secondary" onChange={event => {
+              localStorage.setItem(weekStartKey, event.target.value);
+              window.dispatchEvent(new Event(weekStartChanged));
+            }}>
+              {weekdays.map(day => <option key={day} value={day}>
+                {presentation.fullWeekday.format(Date.UTC(2024, 0, 7 + day))}
+              </option>)}
+            </select>
+          </label>
+          <button aria-label="Previous week" aria-controls="planner-week" onClick={() => setWeekDate(w => subWeeks(w, 1))}
             className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronLeft className="w-4 h-4" /></button>
-          <button onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]">Today</button>
-          <button aria-label="Next week" aria-controls="planner-week" onClick={() => setWeekStart(w => addWeeks(w, 1))}
+          <button onClick={() => setWeekDate(new Date())} className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]">Today</button>
+          <button aria-label="Next week" aria-controls="planner-week" onClick={() => setWeekDate(w => addWeeks(w, 1))}
             className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronRight className="w-4 h-4" /></button>
           <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2 ml-2">
             <Plus className="w-4 h-4" /> Add Activity
