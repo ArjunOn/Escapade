@@ -574,10 +574,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const allDayDate = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
     const floatingTitle = 'Synthetic calendar event without a time zone';
     const floatingDay = new Date(Date.now() + 10 * 86_400_000);
-    const floatingDate = floatingDay.toISOString().slice(0, 10).replace(/-/g, '');
-    const weekdays = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-    const firstWeekday = weekdays[floatingDay.getUTCDay()];
-    const nextWeekday = weekdays[(floatingDay.getUTCDay() + 1) % 7];
+    floatingDay.setUTCMonth(floatingDay.getUTCMonth() + 1, 1);
+    function firstWeekdayOfMonth(day) {
+      while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() + 1);
+      return day.toISOString().slice(0, 10);
+    }
+    const floatingDate = firstWeekdayOfMonth(floatingDay).replace(/-/g, '');
+    const nextMonth = new Date(floatingDay);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1, 1);
+    const expectedRepeat = firstWeekdayOfMonth(nextMonth);
     const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
@@ -585,7 +590,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'DURATION:P2D', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:floating@example.test', 'SUMMARY:' + floatingTitle,
       'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000',
-      'RRULE:FREQ=WEEKLY;COUNT=2;BYDAY=' + firstWeekday + ',' + nextWeekday + ';WKST=' + firstWeekday, 'END:VEVENT',
+      'RRULE:FREQ=MONTHLY;COUNT=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
@@ -647,9 +652,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(floatingSlot.endsAt, floatingEnd);
     await until(async () => !(await queue()).some(row => row.title === floatingTitle), 'floating event queue cleared');
     const repeatedStart = await evaluate(`${floatingLabels}[1].querySelector("time").dateTime`);
+    const repeatedLocalDate = await evaluate(`new Intl.DateTimeFormat("sv-SE", {
+      year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date(${JSON.stringify(repeatedStart)}))`);
+    assert.equal(repeatedLocalDate, expectedRepeat);
     await evaluate(`${floatingLabels}[1].querySelector("input").click()`);
     await clickButton('Import selected events');
-    const repeatedSlot = await until(async () => (await fixture.verify(floatingTitle, repeatedStart.slice(0, 10)))[0], 'weekly repeat saved separately');
+    const repeatedSlot = await until(async () => (await fixture.verify(floatingTitle, repeatedStart.slice(0, 10)))[0], 'monthly repeat saved separately');
     assert.equal(repeatedSlot.startsAt, repeatedStart);
     assert.notEqual(repeatedSlot.operationId, floatingSlot.operationId);
     await until(async () => !(await queue()).some(row => row.title === floatingTitle), 'repeated event queue cleared');

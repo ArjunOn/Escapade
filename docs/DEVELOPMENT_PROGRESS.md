@@ -1135,3 +1135,4 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Monthly rules accept positive and negative positions in the filtered result set, supporting schedules such as the first and last weekday. Positions require an explicit weekday or month-day filter.
 - All 69 unit tests, scoped lint, and TypeScript checking passed. The regression verifies first and last weekdays in chronological order and rejection of a position without a filter. Chromium and PostgreSQL were not rerun for this parser change.
+- Follow-up browser verification imported the first weekday of two consecutive months and saved each occurrence separately. Scoped lint and the full production build, two-account HTTP, Chromium, and disposable PostgreSQL verifier passed.
