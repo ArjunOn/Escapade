@@ -116,6 +116,20 @@ test('monthly rules support several month days including dates counted from mont
     ['2026-01-15', '2026-01-31', '2026-02-15', '2026-02-28', '2026-03-15']);
 });
 
+test('monthly weekday rules support ordinals from either end and intersect selected month dates', () => {
+  const monthly = (uid, start, rule) => event(uid, ':' + start + 'T090000Z', ':' + start + 'T093000Z',
+    ['RRULE:FREQ=MONTHLY;COUNT=3;' + rule]);
+  const result = parsePlannerCalendar(calendar(
+    monthly('second', '20260113', 'BYDAY=2TU'),
+    monthly('last', '20260130', 'BYDAY=-1FR'),
+    monthly('intersection', '20260102', 'BYDAY=FR;BYMONTHDAY=1,2,3,4,5,6,7'),
+  ));
+  const starts = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt.slice(0, 10));
+  assert.deepEqual(starts('second'), ['2026-01-13', '2026-02-10', '2026-03-10']);
+  assert.deepEqual(starts('last'), ['2026-01-30', '2026-02-27', '2026-03-27']);
+  assert.deepEqual(starts('intersection'), ['2026-01-02', '2026-02-06', '2026-03-06']);
+});
+
 test('yearly rules preserve the month and day through non-leap years and century boundaries', () => {
   const yearly = (uid, rule) => event(uid, ';VALUE=DATE:20960229', ';VALUE=DATE:20960301',
     ['RRULE:FREQ=YEARLY;' + rule]);

@@ -1125,3 +1125,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Monthly rules accept positive and negative day-of-month lists, including the last day of each month. Occurrences are chronological, duplicate dates count once, and the original event must match the list.
 - All 67 unit tests, scoped lint, and TypeScript checking passed. Parser tests covered February, repeated targets, zero, and a start date outside the list. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 monthly calendar rules on weekdays
+
+- Monthly rules accept ordinary and ordinal weekdays, including the second Tuesday and last Friday. When day-of-month and weekday filters are both present, an occurrence must satisfy both.
+- All 68 unit tests, scoped lint, and TypeScript checking passed. Tests covered positive and negative weekday ordinals and the intersection with dates. Chromium and PostgreSQL were not rerun for this parser change.
