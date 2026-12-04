@@ -3,6 +3,7 @@ import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
 import { issueItineraryDraft } from "@/lib/itinerary-approval";
 import { eventSourceStatus } from "@/lib/event-source";
+import { findNearbyCatalog } from "@/lib/nearby-catalog";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
@@ -158,18 +159,6 @@ const INTENT_INSTRUCTIONS: Record<Intent, string> = {
     "Answer conversationally in under 150 words. Weave in 1-2 relevant events naturally. Friendly tone.",
 };
 
-function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R    = 3958.8;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-    Math.cos((lat2 * Math.PI) / 180) *
-    Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -182,6 +171,9 @@ export async function POST(request: NextRequest) {
     const budgetRemaining     = body.budgetRemaining ?? Math.max(weeklyBudget - totalSpent, 0);
     const lat                 = body.lat ?? body.userLat ?? 42.3314;
     const lng                 = body.lng ?? body.userLng ?? -83.0458;
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
+      return NextResponse.json({ error: "Invalid coordinates" }, { status: 400 });
+    }
     const conversationHistory: { role: "user" | "assistant"; content: string }[] =
       (body.conversationHistory || []).slice(-6);
 
@@ -194,24 +186,7 @@ export async function POST(request: NextRequest) {
     let allEvents: PlannerEvent[] = [];
     let catalogVerified = false;
     try {
-      const radius   = 30;
-      const latDelta = radius / 69;
-      const lngDelta = radius / (69 * Math.cos((lat * Math.PI) / 180));
-
-      const dbEvents = await prisma.externalEvent.findMany({
-        where: {
-          status: "active",
-          startDateTime: { gte: now, lte: twoWeeksOut },
-          lat: { gte: lat - latDelta, lte: lat + latDelta },
-          lng: { gte: lng - lngDelta, lte: lng + lngDelta },
-        },
-        orderBy: { startDateTime: "asc" },
-        take: 150,
-      });
-
-      allEvents = dbEvents.filter((e) =>
-        e.lat && e.lng ? haversineMiles(lat, lng, e.lat, e.lng) <= radius : !!e.isVirtual
-      );
+      allEvents = await findNearbyCatalog({ lat, lng, radius: 30, from: now, to: twoWeeksOut, limit: 150 });
       catalogVerified = true;
     } catch {
       allEvents = body.nearbyEvents || [];

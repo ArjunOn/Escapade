@@ -387,7 +387,7 @@ try {
         { ...catalogEvent('outside circle two', hour - 60_000), lat: -0.4, lng: -0.4 },
         { ...catalogEvent('date line', hour), lat: 10, lng: -179.9, isFree: true },
         { ...catalogEvent('virtual no coordinates', hour + 60_000), lat: null, lng: null,
-          isVirtual: true, category: 'Remote' },
+          isVirtual: true, category: 'Remote', sourceCheckedAt: null },
       ],
     });
   } finally {
@@ -431,6 +431,13 @@ try {
   assert.match(listingHtml, /Confirm with source/);
   assert.doesNotMatch(listingHtml, /href="http:\/\/example.test\/unavailable"/);
   const draftPath = '/api/ai/plan-weekend';
+  await request(owner, 'POST', draftPath, 400, { message: 'Plan an itinerary', lat: 91 });
+  for (const [lat, lng, eventId] of [[0, 0, 'zero-coordinates'], [10, 179.9, 'date-line']]) {
+    const geographicDraft = await request(owner, 'POST', draftPath, 200, {
+      message: 'Plan an art itinerary', lat, lng, budgetRemaining: 100,
+    });
+    assert.deepEqual(geographicDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-' + eventId]);
+  }
   await request(other, 'POST', draftPath, 404, planning);
   const draft = await request(owner, 'POST', draftPath, 200, planning);
   assert.equal(draft.provider, 'deterministic');

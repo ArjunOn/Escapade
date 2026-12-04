@@ -1025,3 +1025,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Nearby discovery applies the spherical distance filter in PostgreSQL before limiting the chronological results. The query matches across the international date line, includes virtual listings without coordinates, and treats category filters as literal case-insensitive substrings.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP covered earlier candidates outside the circle, a listing across the date line, price and category filters, and a virtual event without coordinates. Chromium was not rerun for this API change.
+
+## M1/M3 geographic consistency for itinerary drafting
+
+- The itinerary API and nearby discovery now share the same catalog radius query. Itinerary drafting rejects invalid coordinates and still applies source freshness, availability, overlap, and budget checks to candidates.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified drafts at zero coordinates and across the date line, along with rejection of invalid coordinates. Chromium was not rerun for this API change.

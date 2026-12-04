@@ -1,4 +1,5 @@
-import { Prisma, type ExternalEvent } from "@prisma/client";
+import type { ExternalEvent } from "@prisma/client";
+import { findNearbyCatalog } from "@/lib/nearby-catalog";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-utils";
 import { eventSourceStatus, safeEventUrl } from "@/lib/event-source";
@@ -51,31 +52,9 @@ export async function GET(request: NextRequest) {
     }
     const endDate = new Date(startDate);
     endDate.setUTCDate(endDate.getUTCDate() + daysAhead);
-    const angularRadius = radius / 3958.8;
-    const latDelta = angularRadius * 180 / Math.PI;
-    const maxHaversine = Math.sin(angularRadius / 2) ** 2;
-    // Compare haversines directly. The periodic longitude term handles the date line.
-    const events = await prisma.$queryRaw<ExternalEvent[]>(Prisma.sql`
-      SELECT * FROM "ExternalEvent"
-      WHERE status = 'active'
-        AND "startDateTime" BETWEEN (${startDate.toISOString()}::timestamptz AT TIME ZONE 'UTC')
-                                AND (${endDate.toISOString()}::timestamptz AT TIME ZONE 'UTC')
-        ${free === "true" ? Prisma.sql`AND "isFree"` : Prisma.empty}
-        ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
-        ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
-        AND (
-          ("isVirtual" AND (lat IS NULL OR lng IS NULL))
-          OR (
-            lat BETWEEN ${lat - latDelta} AND ${lat + latDelta}
-            AND lng BETWEEN -180 AND 180
-            AND power(sin(radians(lat - ${lat}) / 2), 2)
-              + cos(radians(${lat})) * cos(radians(lat)) * power(sin(radians(lng - ${lng}) / 2), 2)
-              <= ${maxHaversine}
-          )
-        )
-      ORDER BY "startDateTime", id
-      LIMIT ${limit}
-    `);
+    const events = await findNearbyCatalog({
+      lat, lng, radius, from: startDate, to: endDate, limit, free: free === "true", maxCost, category,
+    });
     return NextResponse.json({ events: events.map(serialize), count: events.length }, { headers: privateHeaders });
   } catch (error) {
     console.error("[API/events] Error:", error);
