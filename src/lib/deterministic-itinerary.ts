@@ -9,7 +9,26 @@ type Event = {
   costMax?: number | null;
   currency?: string | null;
   isFree?: boolean;
+  isVirtual?: boolean;
+  lat?: number | null;
+  lng?: number | null;
 };
+
+function eventLocation(event: Event) {
+  const { lat, lng } = event;
+  return !event.isVirtual && typeof lat === "number" && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+    typeof lng === "number" && Number.isFinite(lng) && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+function estimatedTravelMs(first: NonNullable<ReturnType<typeof eventLocation>>, second: typeof first) {
+  const radians = Math.PI / 180;
+  const haversine = Math.sin((first.lat - second.lat) * radians / 2) ** 2 +
+    Math.cos(first.lat * radians) * Math.cos(second.lat * radians) *
+      Math.sin((first.lng - second.lng) * radians / 2) ** 2;
+  const miles = 2 * 3958.8 * Math.asin(Math.sqrt(Math.min(1, haversine)));
+  if (miles <= 0.1) return 0;
+  return (10 + Math.ceil(miles / 25 * 60)) * 60_000;
+}
 
 function interval(start: Date | string, end: Date | string) {
   const from = new Date(start).getTime();
@@ -30,6 +49,7 @@ export function selectItinerary(
   now: Date,
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
+  const located: { location: NonNullable<ReturnType<typeof eventLocation>>; from: number; to: number }[] = [];
   const items: { eventId?: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
   const limit = BigInt(itineraryBudgetMinor(budget));
   let total = BigInt(0);
@@ -38,6 +58,9 @@ export function selectItinerary(
     if (!event.endDateTime || !event.title?.trim()) continue;
     const slot = interval(event.startDateTime, event.endDateTime);
     if (!slot || slot.from < now.getTime() || blocked.some(other => slot.from < other.to && other.from < slot.to)) continue;
+    const location = eventLocation(event);
+    if (location && located.some(other => Math.max(slot.from - other.to, other.from - slot.to) <
+        estimatedTravelMs(location, other.location))) continue;
 
     if (typeof event.cost !== "number" || !Number.isFinite(event.cost) || event.cost < 0) continue;
     const cost = Math.max(event.cost, event.costMax ?? event.cost);
@@ -49,6 +72,7 @@ export function selectItinerary(
 
     total += amount;
     blocked.push(slot);
+    if (location) located.push({ ...slot, location });
     items.push({ eventId: event.id, title: event.title, startsAt: new Date(slot.from).toISOString(),
       endsAt: new Date(slot.to).toISOString(), amountMinor });
   }
@@ -65,5 +89,6 @@ export function renderItinerary(itinerary: ReturnType<typeof selectItinerary>) {
     return "- **" + title + "** · " + from + " to " + to + " UTC · " + formatLedgerAmount(item.amountMinor, "USD");
   });
   return "## Suggested itinerary\n\n" + rows.join("\n") +
-    "\n\n**Estimated total: " + formatLedgerAmount(itinerary.totalMinor, "USD") + "**";
+    "\n\n**Estimated total: " + formatLedgerAmount(itinerary.totalMinor, "USD") + "**" +
+    (itinerary.items.length > 1 ? "\n\nTravel gaps between known venues use straight-line estimates. Check your route before leaving." : "");
 }

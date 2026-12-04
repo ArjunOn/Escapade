@@ -1166,3 +1166,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Updated project status with evidence and open requirements for each milestone. The review identified a distinct FR-04 gap in travel-time feasibility. Current itinerary checks validate availability, overlap, price, and freshness, with no travel-time calculation.
 - Verified all 11 milestone rows and 14 relative documentation links, including their section anchors. This was a documentation update.
+
+## M1/M3 local catalog travel feasibility
+
+- Drafting and approval use the same deterministic estimate between selected physical events with known coordinates. Venues within 0.1 miles need no additional gap. Longer distances use straight-line mileage at 25 miles per hour, rounded up to the minute, plus ten minutes. Drafts disclose the estimate. Route-aware travel and travel involving existing slots remain open.
+- All 72 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified exclusion of an infeasible event and rejection at approval when changed venue coordinates invalidated a previously feasible draft.

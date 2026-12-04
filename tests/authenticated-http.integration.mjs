@@ -401,6 +401,9 @@ try {
         { ...catalogEvent('within budget window', hour), lat: 20, lng: 20 },
         { ...catalogEvent('within availability window', hour), lat: 30, lng: 30 },
         { ...catalogEvent('within price limit', hour + 60_000), lat: 35, lng: 35, cost: 10 },
+        { ...catalogEvent('travel first', hour, 10), lat: 50, lng: 10 },
+        { ...catalogEvent('travel too far', hour + 10 * 60_000, 5), lat: 50, lng: 10.3 },
+        { ...catalogEvent('travel second', hour + 25 * 60_000, 10), lat: 50, lng: 10.01 },
         ...Array.from({ length: 150 }, (_, index) => ({
           ...catalogEvent('ineligible price ' + index, hour),
           lat: 35, lng: 35,
@@ -475,6 +478,16 @@ try {
   await request(other, 'POST', draftPath, 404, planning);
   const boundedDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 20, lng: 20 });
   assert.deepEqual(boundedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-budget-window']);
+  const travelDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
+  assert.deepEqual(travelDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-first', 'http-itinerary-travel-second']);
+  try {
+    await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.3 } });
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
+      budgetId: travelDraft.approvalBudgetId, operationId: travelDraft.approvalId, items: travelDraft.itinerary.items,
+    }, ownerBinding)).code, 'itinerary_stale');
+  } finally {
+    await fixtureDb.$disconnect();
+  }
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });
   assert.deepEqual(availableDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-availability-window']);
   const pricedDraft = await request(owner, 'POST', draftPath, 200, {

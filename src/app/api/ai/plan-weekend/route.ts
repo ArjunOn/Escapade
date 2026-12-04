@@ -58,6 +58,9 @@ interface PlannerEvent {
   sourceName?: string | null;
   description?: string | null;
   isFree?: boolean;
+  isVirtual?: boolean;
+  lat?: number | null;
+  lng?: number | null;
   cost?: number | null;
   locationName?: string | null;
   location?: string | null;
