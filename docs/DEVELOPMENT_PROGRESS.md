@@ -964,3 +964,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Verified source expense owners can explicitly withdraw their group allocation, including after losing group eligibility. Withdrawal removes shared amounts without changing the original expense. Other participants cannot withdraw the allocation.
 - Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP covered confirmation, participant denial, owner withdrawal after eligibility loss, preservation of the source amount, and a newly created allocation after withdrawal. Browser controls and distinguishing delayed create retries from intentional reallocation remain open.
+
+## M4/M5 browser group split withdrawal
+
+- The expense shares panel now lets eligible source expense owners confirm withdrawal. The listing reports the caller's permission without exposing the source expense owner or any other participant.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified canceling withdrawal, confirming it, and the share disappearing for the other participant. Delayed creation retries remain an open gap.

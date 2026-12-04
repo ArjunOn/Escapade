@@ -570,8 +570,8 @@ try {
   assert.equal(ownShare.currency, 'USD');
   assert.equal(BigInt(ownShare.amountMinor) + BigInt(memberShare.amountMinor), 1199n);
   const shareList = groupExpenses + '?' + new URLSearchParams({ groupId: membership.groupId });
-  assert.deepEqual(await request(owner, 'GET', shareList, 200, undefined, ownerSubject), { shares: [ownShare], nextCursor: null });
-  assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [memberShare], nextCursor: null });
+  assert.deepEqual(await request(owner, 'GET', shareList, 200, undefined, ownerSubject), { shares: [{ ...ownShare, canWithdraw: true }], nextCursor: null });
+  assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [{ ...memberShare, canWithdraw: false }], nextCursor: null });
   assert.deepEqual(await request(other, 'GET', shareList + '&after=' + allocated.allocationId, 200, undefined, inviteeSubject),
     { shares: [], nextCursor: null });
   const allocationWithdrawal = { groupId: membership.groupId, allocationId: allocated.allocationId, confirmed: true };

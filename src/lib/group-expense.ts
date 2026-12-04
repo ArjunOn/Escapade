@@ -90,13 +90,14 @@ export async function listGroupExpenseShares(
         id: true, participantCount: true,
         _count: { select: { shares: true } },
         shares: { where: { userId: actorId }, select: { amountMinor: true } },
-        sourceExpense: { select: { period: { select: { currency: true } } } },
+        sourceExpense: { select: { period: { select: { currency: true, userId: true } } } },
       },
     });
     const shares = rows.slice(0, limit).flatMap(row => {
       const share = row.shares[0];
       return !share || row._count.shares !== row.participantCount ? [] : [{
         id: row.id, currency: row.sourceExpense.period.currency, amountMinor: share.amountMinor.toString(),
+        canWithdraw: row.sourceExpense.period.userId === actorId,
       }];
     });
     return { shares, nextCursor: rows.length > limit ? rows[limit - 1].id : null };

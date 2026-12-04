@@ -1020,12 +1020,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
           const rows = document.querySelectorAll('section[aria-label="Your group expense shares"] li');
           const expected = new Intl.NumberFormat(navigator.languages, { style: "currency", currency: "USD" })
             .format(${Number(share.amountMinor) / 100});
-          return rows.length === 1 && rows[0].textContent.trim() === expected;
+          return rows.length === 1 && rows[0].querySelector("span").textContent.trim() === expected;
         })()`), 'only the signed-in participant expense share is shown');
       }
       await verifyExpenseShare(viewerExpenseShare);
       await openPlannerAs(0);
       await verifyExpenseShare(ownerExpenseShare);
+      assert.equal(viewerExpenseShare.canWithdraw, false);
+      await clickButton('Withdraw split');
+      await clickButton('Keep split');
+      await clickButton('Withdraw split');
+      await clickButton('Confirm withdraw split');
+      await until(() => evaluate('document.body.textContent.includes("Expense split withdrawn.")'), 'owner withdrew expense split');
+      await openPlannerAs(1);
+      await clickButton('View expense shares for Browser private group');
+      await until(() => evaluate('document.body.textContent.includes("No expense shares on this page.")'), 'viewer no longer sees withdrawn split');
       await openPlannerAs(1);
       await clickButton('View itinerary for Browser private group');
       await until(() => evaluate(`[...${groupPanel}.querySelectorAll("p")]
