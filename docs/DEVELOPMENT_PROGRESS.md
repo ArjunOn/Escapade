@@ -1105,3 +1105,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Weekly imports accept multiple weekdays and an explicit week start. The count and interval follow the configured week start, and the initial event must match a selected weekday.
 - All 10 focused calendar import tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered alternative week starts with a two-week interval. Chromium persisted two independently selected weekday occurrences.
+
+## M3 calendar recurrence by day of month
+
+- Monthly rules repeat on the start date’s day of the month. Months missing that day do not consume the occurrence count. The existing interval, inclusive end date, and preview limits apply.
+- All 64 unit tests, scoped lint, and TypeScript checking passed. The regression checks a January 31 series with count and inclusive end-date limits. Chromium and PostgreSQL were not rerun for this parser change.

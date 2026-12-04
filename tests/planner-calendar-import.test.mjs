@@ -86,6 +86,15 @@ test('weekly weekday rules use the configured week start for interval and count'
   assert.deepEqual(days('sunday'), ['2026-11-04', '2026-11-15', '2026-11-18']);
 });
 
+test('monthly rules skip missing dates without consuming the occurrence count', () => {
+  const monthly = (uid, rule) => event(uid, ':20260131T090000Z', ':20260131T093000Z',
+    ['RRULE:FREQ=MONTHLY;' + rule]);
+  const result = parsePlannerCalendar(calendar(monthly('count', 'COUNT=4'), monthly('until', 'INTERVAL=2;UNTIL=20260731T090000Z')));
+  const days = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt.slice(0, 10));
+  assert.deepEqual(days('count'), ['2026-01-31', '2026-03-31', '2026-05-31', '2026-07-31']);
+  assert.deepEqual(days('until'), ['2026-01-31', '2026-03-31', '2026-05-31', '2026-07-31']);
+});
+
 test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {
   const floating = event('floating', ':20261101T030015', ':20261101T040000');
   const ambiguous = event('ambiguous', ':20261101T013000', ':20261101T030000');

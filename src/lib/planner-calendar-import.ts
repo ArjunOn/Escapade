@@ -145,7 +145,7 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   const until = fields.get("UNTIL");
   const byDay = fields.get("BYDAY");
   const weekStart = fields.get("WKST");
-  if ((frequency !== "DAILY" && frequency !== "WEEKLY") || !/^[1-9]\d{0,5}$/.test(interval) ||
+  if ((frequency !== "DAILY" && frequency !== "WEEKLY" && frequency !== "MONTHLY") || !/^[1-9]\d{0,5}$/.test(interval) ||
       (count ? Boolean(until) || !/^[1-9]\d{0,2}$/.test(count) || Number(count) > 100 : !until)) return null;
   if (frequency !== "WEEKLY" && (byDay || weekStart)) return null;
 
@@ -161,14 +161,25 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   const offset = frequency === "WEEKLY" ? weeklyOffset(wallDate, Number(interval), byDay, weekStart)
     : (index: number) => index * Number(interval);
   if (!offset) return null;
-  for (let index = 1; index < (count ? Number(count) : 101); index++) {
-    const date = shiftCalendarDate(wallDate, offset(index));
+  const limit = count ? Number(count) : 101;
+  for (let index = 1; dates.length + 1 < limit; index++) {
+    let date: string | null;
+    if (frequency === "MONTHLY") {
+      const shifted = new Date(wallDate);
+      const day = shifted.getUTCDate();
+      shifted.setUTCMonth(shifted.getUTCMonth() + offset(index));
+      if (!Number.isFinite(+shifted) || shifted.getUTCFullYear() > 9999) return last ? dates : null;
+      if (shifted.getUTCDate() !== day) continue;
+      date = shifted.toISOString().slice(0, 10);
+    } else {
+      date = shiftCalendarDate(wallDate, offset(index));
+    }
     if (!date) return null;
     const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
     const key = resolve(candidate);
     if (!key) return null;
     if (last && key > last) break;
-    if (index === 100) return null;
+    if (dates.length === 99) return null;
     dates.push(candidate);
   }
   return dates;
