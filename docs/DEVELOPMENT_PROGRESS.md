@@ -1322,3 +1322,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The importer removes unresolved local start times before choosing a monthly or yearly recurrence position. A nonexistent clock time no longer consumes a position and suppresses a valid occurrence.
 - All 81 unit tests, scoped lint, and TypeScript passed. The regression test checks the second valid Sunday at 02:30 over New York’s spring clock change. Chromium and PostgreSQL were not rerun for this parser correction.
+
+## M10 integrated local verification at 2e08ce5
+
+- Verified application checkpoint 2e08ce5e23ef2be44d0196ec39531f8422732299 on the isolated branch. Repository-wide lint exited zero with 22 warnings and no errors. All 81 unit tests passed.
+- The disposable verifier exited zero with Chromium enabled. It covered the production build and its type check, two synthetic authenticated sessions, browser workflows, 39 migrations, schema parity, and backup and restore.
+- The original main worktree remained at 42ce172. Hosted CI, deployed identity, production operations, and cohort release are outside this local evidence.
