@@ -236,6 +236,7 @@ function calendarOccurrences(
   if (!generated) return null;
   const baseKey = key(startProperty)!;
   const exclusions = new Set<string>();
+  const excludedOccurrences = new Set<string>();
   const occurrences = new Map<string, CalendarEvent>([[baseKey, base]]);
   for (const property of excludedDates) {
     const excluded = key(property);
@@ -246,7 +247,11 @@ function calendarOccurrences(
   for (const property of [...generated, ...extraDates]) {
     const occurrence = key(property);
     if (!occurrence) return null;
-    if ((!overrides.length && exclusions.has(occurrence)) || occurrences.has(occurrence)) continue;
+    if (exclusions.has(occurrence)) {
+      excludedOccurrences.add(occurrence);
+      continue;
+    }
+    if (occurrences.has(occurrence)) continue;
     const instance = new Map(properties).set("DTSTART", property);
     if (base.allDay && explicitEnd) {
       const days = (Date.parse(calendarDate(explicitEnd)!) - Date.parse(baseKey)) / 86_400_000;
@@ -267,8 +272,10 @@ function calendarOccurrences(
   for (const { properties: replacement, unsupported } of overrides) {
     const recurrenceId = replacement.get("RECURRENCE-ID")!;
     const occurrence = key(recurrenceId);
-    const original = occurrence && occurrences.get(occurrence);
-    if (unsupported || !occurrence || !original || replaced.has(occurrence)) return null;
+    if (!occurrence) return null;
+    if (excludedOccurrences.has(occurrence) || (occurrence === baseKey && exclusions.has(occurrence))) continue;
+    const original = occurrences.get(occurrence);
+    if (unsupported || !original || replaced.has(occurrence)) return null;
     replaced.add(occurrence);
     if (replacement.get("STATUS")?.value.toUpperCase() === "CANCELLED") {
       occurrences.delete(occurrence);

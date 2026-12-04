@@ -64,6 +64,23 @@ test('individual recurring moves and cancellations preserve the original import 
   assert.deepEqual(parsePlannerCalendar(calendar(moved)).events, []);
 });
 
+test('zoned overrides retain occurrence identities across a clock change and respect explicit exclusions', async () => {
+  const zone = ';TZID=America/New_York:';
+  const base = event('zoned', zone + '20261031T090000', zone + '20261031T100000', ['RRULE:FREQ=DAILY;COUNT=3']);
+  const moved = event('zoned', zone + '20261101T110000', zone + '20261101T120000',
+    ['RECURRENCE-ID' + zone + '20261101T090000']);
+  const original = parsePlannerCalendar(calendar(base)).events;
+  const changed = parsePlannerCalendar(calendar(base, moved)).events;
+  assert.deepEqual(changed.map(row => row.startsAt), [
+    '2026-10-31T13:00:00.000Z', '2026-11-01T16:00:00.000Z', '2026-11-02T14:00:00.000Z',
+  ]);
+  assert.equal(await calendarImportOperationId(changed[1]), await calendarImportOperationId(original[1]));
+
+  const excluded = base.toSpliced(-1, 0, 'EXDATE' + zone + '20261101T090000');
+  const invalidMove = moved.map(line => line.startsWith('DTEND') ? 'DTEND:invalid' : line);
+  assert.deepEqual(parsePlannerCalendar(calendar(excluded, invalidMove)).events, [original[0], original[2]]);
+});
+
 test('explicit all-day dates preserve the number of local days over a clock change', () => {
   const file = calendar(event('all-day-repeat', ';VALUE=DATE:20261030', ';VALUE=DATE:20261101',
     ['RDATE;VALUE=DATE:20261101']));

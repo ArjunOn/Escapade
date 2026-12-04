@@ -1247,3 +1247,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Local calendar previews support moves and cancellations keyed by RECURRENCE-ID, including exceptions listed before their series. A move retains the original occurrence import ID and inherits the series title when omitted. EXDATE takes precedence. Unsupported ranges and duplicate or orphan exceptions are skipped without importing an obsolete series.
 - All 74 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified the moved start in the preview. Imports remain create-only. Range overrides and calendar-client interoperability remain open.
+
+## M3 calendar exclusion precedence across clock changes
+
+- An excluded recurrence stays excluded even if a matching override has an invalid replacement time. Other dates in the series still preview.
+- All 75 unit tests, scoped lint, and TypeScript passed. The regression test covers a named-zone move across the autumn clock change, stable import identity, and exclusion precedence. Chromium and the database verifier were not rerun for this parser correction.
