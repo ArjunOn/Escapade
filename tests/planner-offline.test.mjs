@@ -31,8 +31,12 @@ test('a rejected slot reopens in its original timezone and elapsed duration', ()
 test('queued cancellation preserves account binding and handles an incompatible version', async (t) => {
   let status = 403;
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status }));
-  const operation = { kind: 'cancel', version: 1, subject: 'subject-a', slotId: 'slot-a', operationId: 'cancel:slot-a' };
+  const operation = { kind: 'cancel', version: 1, subject: 'subject-a', slotId: 'slot-a', operationId: 'cancel:slot-a',
+    expectedRevision: 3 };
   assert.equal(await submitQueuedPlannerSlot({ ...operation, version: 2 }), 'pending');
+  assert.deepEqual(await submitQueuedPlannerSlot({ ...operation, expectedRevision: undefined }), {
+    conflict: 'This cancellation has no saved revision. Review the schedule and confirm it again.', canRevise: false,
+  });
   assert.equal(fetch.mock.callCount(), 0);
   assert.equal(await submitQueuedPlannerSlot(operation), 'pending');
   status = 409;
@@ -45,6 +49,7 @@ test('queued cancellation preserves account binding and handles an incompatible 
     assert.equal(call.arguments[0], '/api/v1/planner/slots/slot-a');
     assert.equal(call.arguments[1].method, 'DELETE');
     assert.equal(call.arguments[1].headers['X-Escapade-Subject'], operation.subject);
+    assert.equal(call.arguments[1].headers['X-Escapade-Slot-Revision'], '3');
   }
 });
 

@@ -49,11 +49,18 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     }
     const { id } = await params;
-    const mutation = actor ? await runPlannerMutation(db, actor.id, credential, tx => cancelPlannerSlot(tx, actor.id, id))
+    const revision = request.headers.get("X-Escapade-Slot-Revision");
+    if ((revision === null && request.headers.get("X-Escapade-Planner-Replay") === "1") ||
+        (revision !== null && (!/^\d+$/.test(revision) || Number(revision) > 2147483647))) {
+      return NextResponse.json({ code: "invalid_slot_revision" }, { status: 400 });
+    }
+    const mutation = actor ? await runPlannerMutation(db, actor.id, credential,
+      tx => cancelPlannerSlot(tx, actor.id, id, revision === null ? undefined : Number(revision)))
       : { authorized: true, value: "missing" } as const;
     if (!mutation.authorized) return NextResponse.json({ code: "sync_device_required" }, { status: 403 });
     const result = mutation.value;
     if (result === "completed") return NextResponse.json({ code: "slot_completed" }, { status: 409 });
+    if (result === "stale") return NextResponse.json({ code: "slot_stale" }, { status: 409 });
     return result === "cancelled" ? new NextResponse(null, { status: 204 })
       : NextResponse.json({ code: "slot_not_found" }, { status: 404 });
   } catch {

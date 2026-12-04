@@ -167,11 +167,13 @@ export async function listPlannerSlots(
   return { slots, nextCursor: rows.length > limit ? slots[limit - 1].id : null };
 }
 
-export async function cancelPlannerSlot(db: Pick<PrismaClient, "plannerSlot">, userId: string, id: string) {
+export async function cancelPlannerSlot(db: Pick<PrismaClient, "plannerSlot">, userId: string, id: string, expectedRevision?: number) {
   const cancelled = await db.plannerSlot.updateMany({
-    where: { id, userId, cancelledAt: null, completedAt: null }, data: { cancelledAt: new Date() },
+    where: { id, userId, cancelledAt: null, completedAt: null, revision: expectedRevision }, data: { cancelledAt: new Date() },
   });
   if (cancelled.count) return "cancelled";
-  const slot = await db.plannerSlot.findFirst({ where: { id, userId }, select: { completedAt: true } });
-  return slot ? slot.completedAt ? "completed" : "cancelled" : "missing";
+  const slot = await db.plannerSlot.findFirst({ where: { id, userId }, select: { completedAt: true, cancelledAt: true } });
+  if (!slot) return "missing";
+  if (slot.completedAt) return "completed";
+  return slot.cancelledAt ? "cancelled" : "stale";
 }

@@ -1029,6 +1029,14 @@ try {
   assert.equal((await request(owner, 'PATCH', editPath, 409, {
     ...edit, ...occupied, operationId: crypto.randomUUID(), expectedRevision: 1,
   })).code, 'slot_overlap');
+  const observed = revision => ({ 'X-Escapade-Subject': users[0].id, 'X-Escapade-Slot-Revision': String(revision) });
+  assert.equal((await request(owner, 'DELETE', editPath, 409, undefined, observed(0))).code, 'slot_stale');
+  await request(owner, 'DELETE', editPath, 400, undefined, observed(-1));
+  await request(other, 'DELETE', editPath, 404, undefined, {
+    'X-Escapade-Subject': users[1].id, 'X-Escapade-Slot-Revision': '1',
+  });
+  await request(owner, 'DELETE', editPath, 204, undefined, observed(1));
+  await request(owner, 'DELETE', editPath, 204, undefined, observed(1));
 } finally {
   await stopApp();
   auth.closeAllConnections();

@@ -1060,3 +1060,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Ran the full local verifier with `-WithBrowser` against code checkpoint `179b12d`. The production build, two-account HTTP suite, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed.
 - Chromium generated an editable draft, rejected an expired approval, regenerated the draft, excluded one event, and retried approval after a blocked request. The fixture verified that the selected event and its exact commitment were saved. The run also verified account isolation and offline replay.
+
+## M7 revision-aware queued cancellation
+
+- Planner cancellation replay now requires the observed slot revision. A newer active revision survives the stale cancellation. Older queued cancellations without a revision are held for review, and existing direct non-replay calls can still omit the revision.
+- All 56 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests checked header binding and legacy queue handling. HTTP verified stale, invalid, and foreign cancellation denial and idempotent cancellation at the current revision. Chromium verified the existing offline cancellation flow.

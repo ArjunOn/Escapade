@@ -85,7 +85,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           }
         } else {
           await markPlannerConflict(entry, result);
-          if (entry.kind === "edit" && !controller.signal.aborted) setVersion(value => value + 1);
+          if ((entry.kind === "edit" || entry.kind === "cancel") && !controller.signal.aborted) setVersion(value => value + 1);
         }
       }
       if (!controller.signal.aborted) setQueue(await pendingPlannerSlots(subject));
@@ -296,11 +296,11 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     finally { setBusy(false); }
   }
 
-  async function queueSlotAction(id: string, kind: "cancel" | "complete") {
+  async function queueSlotAction(id: string, kind: "cancel" | "complete", expectedRevision?: number) {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await storePlannerSlot({ kind, version: 1, subject, slotId: id, operationId: kind + ":" + id });
+      await storePlannerSlot({ kind, version: 1, subject, slotId: id, operationId: kind + ":" + id, expectedRevision });
       setQueue(await pendingPlannerSlots(subject));
       setCancelId("");
       setNotice(kind === "cancel" ? "Cancellation queued for sync." : "Completion queued for sync.");
@@ -404,7 +404,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
               onClick={() => queueSlotAction(slot.id, "complete")}>Queue completion</button>}
           {!slot.completedAt && !queue.some(entry => "slotId" in entry && entry.slotId === slot.id) &&
             (cancelId === slot.id ? <>
-              <button type="button" className="btn-secondary" disabled={busy} onClick={() => queueSlotAction(slot.id, "cancel")}>Confirm cancellation</button>
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => queueSlotAction(slot.id, "cancel", slot.revision)}>Confirm cancellation</button>
               <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
             </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>
               {connectionLost ? "Queue cancellation" : "Cancel activity"}
