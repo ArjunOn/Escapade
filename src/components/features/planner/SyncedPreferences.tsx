@@ -56,7 +56,7 @@ export function SyncedPreferences() {
     <h2 className="text-sm font-semibold">Synced interests</h2>
     <p className="text-sm text-[var(--color-text-secondary)]">These preferences rank recommendations and itinerary drafts. Enter one label per line.</p>
     {!ready && !error && <p role="status">Loading preferences…</p>}
-    {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+    {error && <p role="alert" className="text-sm text-[var(--color-text-error)]">{error}</p>}
     {message && <p role="status">{message}</p>}
     {ready && <form onSubmit={save}>
       <fieldset disabled={saving} className="space-y-3">

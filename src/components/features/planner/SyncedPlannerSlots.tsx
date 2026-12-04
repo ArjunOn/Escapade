@@ -374,7 +374,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         : `Showing the schedule last synced at ${new Date(lastSyncedAt).toLocaleTimeString()}. It may be out of date.`}</p>}
       {!connectionLost && !loading && !error && slots.length === 0 && <p className="text-sm">No synced activities this week.</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
-      {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--color-text-error)]">{error}</p>}
       <ul className="divide-y divide-[var(--color-border)]">
         {slots.map(slot => <li key={slot.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
           <div className="mr-auto">
@@ -463,8 +463,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           <button type="button" className="btn-secondary self-end" onClick={() => {
             setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone); setOccurrence("");
           }}>Use device timezone</button>
-          {date && time && matches === null && <p className="text-sm text-[var(--color-error)]">Enter a recognized timezone.</p>}
-          {date && time && matches?.length === 0 && <p className="text-sm text-[var(--color-error)]">This local time does not exist in the selected timezone.</p>}
+          {date && time && matches === null && <p className="text-sm text-[var(--color-text-error)]">Enter a recognized timezone.</p>}
+          {date && time && matches?.length === 0 && <p className="text-sm text-[var(--color-text-error)]">This local time does not exist in the selected timezone.</p>}
           {matches && matches.length > 1 && <label className="text-sm">This local time repeats. Choose an occurrence.
             <select className={field} required value={occurrence} onChange={e => setOccurrence(e.target.value)}>
               <option value="">Choose an occurrence</option>

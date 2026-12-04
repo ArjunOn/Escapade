@@ -1146,3 +1146,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Primary buttons use a dark foreground on the brighter dark-theme button backgrounds. Chromium checks the rendered synced schedule heading, secondary text, and primary action against a 4.5:1 threshold in both themes.
 - Contrast unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. The initial browser run sampled a theme transition mid-animation. The corrected test waits for the rendered colors to settle. Other components and manual accessibility acceptance remain open.
+
+## M1/M10 planner status text contrast
+
+- Planner budget status, form validation, and synced error text use theme-specific foreground colors. The contrast unit tests cover both status colors over four neutral surfaces, and Chromium measures the rendered timezone validation error at 4.5:1 or better in both themes.
+- Contrast unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Application-wide status and manual accessibility acceptance remain open.

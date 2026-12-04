@@ -373,6 +373,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const schedule = 'document.querySelector("#synced-schedule")';
     const hasSavedSlot = `${schedule}?.querySelector("ul")?.textContent.includes(${JSON.stringify(title)})`;
     await until(() => evaluate(hasSavedSlot), 'synced slot rendered');
+    for (const [label, value] of [['Date', day], ['Timezone (e.g. America/New_York)', 'Unknown/Timezone']]) {
+      await evaluate(`(() => {
+        const input = ${field(label)};
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    }
+    await until(() => evaluate(`${schedule}.textContent.includes("Enter a recognized timezone.")`), 'timezone error rendered');
     const renderedContrast = `(() => {
       const root = ${schedule};
       const luminance = color => {
@@ -386,8 +395,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       };
       const button = root.querySelector('form button[type="submit"]');
+      const error = [...root.querySelectorAll('form p')].find(text => text.textContent === 'Enter a recognized timezone.');
       return [contrast(root.querySelector('h2'), root), contrast(root.querySelector('li p:nth-child(2)'), root),
-        contrast(button, button)];
+        contrast(button, button), contrast(error, root)];
     })()`;
     const initialTheme = await until(() => evaluate('document.documentElement.dataset.theme'), 'planner theme applied');
     const toggleTheme = async theme => {
@@ -396,11 +406,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     };
     const alternateTheme = initialTheme === 'dark' ? 'light' : 'dark';
     const verifyContrast = theme => until(async () => (await evaluate(renderedContrast)).every(ratio => ratio >= 4.5),
-      theme + ' planner text and primary action meet 4.5:1 after theme transitions');
+      theme + ' planner text, primary action and validation error meet 4.5:1 after theme transitions');
     await verifyContrast(initialTheme);
     await toggleTheme(alternateTheme);
     await verifyContrast(alternateTheme);
     await toggleTheme(initialTheme);
+    await openPlannerAs(0);
+    await until(() => evaluate(hasSavedSlot), 'synced schedule restored after contrast checks');
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
     await until(() => evaluate(`${schedule}.textContent.includes("It may be out of date.")`), 'offline freshness notice');

@@ -60,7 +60,7 @@ export function SyncedAvailability() {
     <h2 className="text-sm font-semibold">Synced availability</h2>
     <p className="text-sm text-[var(--color-text-secondary)]">Itinerary drafts use these weekly hours. Leave the list empty if any time works.</p>
     {!ready && !error && <p role="status" className="text-sm">Loading availability…</p>}
-    {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+    {error && <p role="alert" className="text-sm text-[var(--color-text-error)]">{error}</p>}
     {message && <p role="status" className="text-sm">{message}</p>}
     {ready && <form onSubmit={save}>
       <fieldset disabled={saving} className="space-y-3">

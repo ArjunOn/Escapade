@@ -150,7 +150,7 @@ export default function PlannerPage() {
           <p className="text-xs text-[var(--color-text-secondary)]">unpaid planned spend</p>
         </div>
         <div className="card p-3 text-center">
-          <p className={cn("text-lg font-medium", overBudget ? "text-[var(--color-error)]" : "text-[var(--color-success)]")}>
+          <p className={cn("text-lg font-medium", overBudget ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
             ${remaining.toFixed(2)}
           </p>
           <p className="text-xs text-[var(--color-text-secondary)]">budget left after plans</p>
@@ -299,7 +299,7 @@ export default function PlannerPage() {
               <div key={act.id} className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] group">
                 <button aria-label={`${act.completed ? "Undo check-in for" : "Check in for"} ${act.title}`} onClick={() => toggleActivity(act.id)}>
                   {act.completed
-                    ? <CheckCircle2 className="w-5 h-5 text-[var(--color-success)]" />
+                    ? <CheckCircle2 className="w-5 h-5 text-[var(--color-text-success)]" />
                     : <Circle className="w-5 h-5 text-[var(--color-text-muted)]" />}
                 </button>
                 <div className="flex-1 min-w-0">
@@ -312,7 +312,7 @@ export default function PlannerPage() {
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full text-white" style={{ background: getCatColor(act.category) }}>{act.category}</span>
                 <button aria-label={`Remove ${act.title}`} onClick={() => removeActivity(act.id)}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--color-error)] hover:bg-red-50">
+                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-red-50">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>

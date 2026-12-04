@@ -47,6 +47,8 @@
   --color-success:  #34a853;
   --color-warning:  #fbbc04;
   --color-error:    #ea4335;
+  --color-text-error:   #a7241a;
+  --color-text-success: #1c6c32;
   --color-free:     #34a853;
 
   /* ── Spacing tokens ───────────────────────────────────────────────────────── */
@@ -102,6 +104,8 @@
   --color-text-primary:   #f0f0f5;
   --color-text-secondary: #9898b0;
   --color-text-muted:     #9696af;
+  --color-text-error:     #ff9b92;
+  --color-text-success:   #8adb9d;
   --color-primary-light:  #1a2a5e;
   --color-primary:        #4d8ef8;
   --color-primary-button-text: #12121e;

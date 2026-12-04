@@ -80,7 +80,7 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
     <form onSubmit={submit} className="w-full space-y-2 rounded-lg border border-[var(--color-border)] p-3">
       {loading && <p role="status">Loading matching budgets…</p>}
       {!loading && !error && !periods.length && <p>No synced budget covers this activity.</p>}
-      {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
+      {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
       {periods.length > 0 && <fieldset disabled={saving} className="grid gap-2 sm:grid-cols-2">
         <label>Budget period
           <select name="period" required value={periodId} onChange={event => setPeriodId(event.target.value)} className="block w-full rounded border px-2 py-1">

@@ -56,7 +56,7 @@ export function SlotReflection({ id, subject, offline, completed, onSaved, onClo
 
   return <form onSubmit={save} className="w-full space-y-2 rounded-lg border border-[var(--color-border)] p-3">
     {!ready && !error && <p role="status">Loading reflection…</p>}
-    {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
+    {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
     {ready && <label className="block">Private reflection (optional)
       <textarea value={text} maxLength={3000} rows={3} disabled={saving} onChange={event => setText(event.target.value)}
         className="block w-full rounded border border-[var(--color-border)] p-2" />

@@ -22,8 +22,8 @@ const light = hexColors(':root');
 const dark = new Map([...light, ...hexColors('[data-theme="dark"]')]);
 
 for (const [theme, colors] of [['light', light], ['dark', dark]]) {
-  test(theme + ' neutral text meets 4.5:1 contrast across shared surfaces', () => {
-    for (const text of ['text-primary', 'text-secondary', 'text-muted']) {
+  test(theme + ' neutral and status text meets 4.5:1 contrast across shared surfaces', () => {
+    for (const text of ['text-primary', 'text-secondary', 'text-muted', 'text-error', 'text-success']) {
       for (const background of ['surface', 'bg', 'bg-alt', 'bg-hover']) {
         const foregroundLight = luminance(colors.get(text));
         const backgroundLight = luminance(colors.get(background));
