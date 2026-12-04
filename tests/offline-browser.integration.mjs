@@ -1203,6 +1203,28 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const browserState = 'JSON.parse(localStorage.getItem("escapade-v2-auth-storage")).state';
     const accountIds = fixture.users.map(user => user.id);
     const emails = fixture.users.map(user => user.email);
+    const distantEvent = 'http-itinerary-saved-far-away';
+    await evaluate(`(() => {
+      const name = "escapade-v2-auth-storage";
+      const envelope = JSON.parse(localStorage.getItem(name));
+      envelope.state.accounts[${JSON.stringify(accountIds[0])}].savedEventIds = [${JSON.stringify(distantEvent)}];
+      localStorage.setItem(name, JSON.stringify(envelope));
+    })()`);
+    async function openSaved(label) {
+      const query = '?fixture=' + ++navigation;
+      await send('Page.navigate', { url: origin + '/saved' + query });
+      await until(() => evaluate(`location.pathname === "/saved" && location.search === ${JSON.stringify(query)}
+        && document.body.textContent.includes(${JSON.stringify(label)})`), label);
+    }
+    await openSaved('Synthetic art itinerary saved far away');
+    const removeSaved = 'document.querySelector(\'button[aria-label="Remove Synthetic art itinerary saved far away from saved events"]\')';
+    await until(() => evaluate(`Boolean(${removeSaved})`), 'accessible remove action');
+    await evaluate(`${removeSaved}.click()`);
+    await until(() => evaluate('document.body.textContent.includes("No saved events yet")'), 'last saved event removed');
+    assert.deepEqual((await evaluate(browserState)).accounts[accountIds[0]].savedEventIds, []);
+    await openSaved('No saved events yet');
+    await openPlannerAs(0);
+    console.log('Verified Chromium saved-event lookup beyond discovery limits and persisted removal.');
     await evaluate(`(() => {
       const name = "escapade-v2-auth-storage";
       const envelope = JSON.parse(localStorage.getItem(name));
