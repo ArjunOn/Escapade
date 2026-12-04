@@ -478,12 +478,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, mobile: false, deviceScaleFactor: 1 });
     const mobileToggle = 'document.querySelector(\'button[aria-controls="main-navigation-sidebar"]\')';
     const mainNavigation = 'document.querySelector(\'#main-navigation-sidebar nav\')';
+    async function accessibleNode(role, name) {
+      const { nodes } = await send('Accessibility.getFullAXTree');
+      return nodes.find(node => !node.ignored && node.role?.value === role && node.name?.value === name);
+    }
     await until(() => evaluate(`${mobileToggle}.checkVisibility() && !${mainNavigation}.checkVisibility()`),
       'closed mobile navigation is hidden');
+    assert.equal(await accessibleNode('navigation', 'Main'), undefined);
+    assert.ok(await accessibleNode('button', 'Main navigation'));
     await evaluate(`${mobileToggle}.focus()`);
     await press('Enter', 'Enter', 13);
     await until(() => evaluate(`${mobileToggle}.getAttribute('aria-expanded') === 'true' &&
       ${mainNavigation}.checkVisibility()`), 'keyboard opens mobile navigation');
+    assert.ok(await accessibleNode('navigation', 'Main'));
+    assert.equal((await accessibleNode('button', 'Main navigation')).properties.find(property =>
+      property.name === 'expanded')?.value.value, true);
     const currentNavigationLink = `${mainNavigation}.querySelector('[aria-current="page"]')`;
     assert.equal(await evaluate(`${currentNavigationLink}.getAttribute('href')`), '/planner');
     assert.equal(await evaluate(`document.activeElement === ${currentNavigationLink}`), true);
@@ -491,6 +500,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`document.activeElement === ${mobileToggle} &&
       ${mobileToggle}.getAttribute('aria-expanded') === 'false' && !${mainNavigation}.checkVisibility()`),
       'Escape closes mobile navigation and restores focus');
+    assert.equal(await accessibleNode('navigation', 'Main'), undefined);
     await send('Emulation.clearDeviceMetricsOverride');
     console.log('Verified Chromium mobile navigation visibility, current page and keyboard dismissal.');
 
@@ -893,11 +903,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const accountMenu = 'document.querySelector(\'button[aria-label="Account menu"]\')';
     await until(() => evaluate(`${profileDialog}?.contains(document.activeElement) &&
       document.activeElement.getAttribute('aria-label') === 'Close settings'`), 'profile dialog receives initial focus');
+    assert.ok(await accessibleNode('dialog', 'Settings'));
+    assert.ok(await accessibleNode('button', 'Close settings'));
+    assert.equal(await accessibleNode('button', 'Account menu'), undefined);
     await evaluate(`${accountMenu}.focus()`);
     assert.equal(await evaluate(`${profileDialog}.contains(document.activeElement)`), true);
     await press('Escape', 'Escape', 27);
     await until(() => evaluate(`!${profileDialog} && document.activeElement === ${accountMenu}`),
       'Escape dismisses settings and restores account menu focus');
+    assert.equal(await accessibleNode('dialog', 'Settings'), undefined);
+    assert.ok(await accessibleNode('button', 'Account menu'));
     await press('Enter', 'Enter', 13);
     await clickButton('Settings & Profile');
     await clickButton('Sign out');
