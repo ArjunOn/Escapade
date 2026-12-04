@@ -682,12 +682,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const expectedRepeat = firstWeekdayOfMonth(nextMonth);
     const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
+    const overrideTitle = 'Synthetic moved calendar occurrence';
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
       ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
       'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'DURATION:P2D', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:floating@example.test', 'SUMMARY:' + floatingTitle,
       'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000',
       'RRULE:FREQ=MONTHLY;COUNT=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:moved@example.test', 'SUMMARY:' + overrideTitle,
+      'DTSTART:' + basicDay + 'T130000Z', 'DURATION:PT30M', 'RRULE:FREQ=DAILY;COUNT=1', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:moved@example.test', 'RECURRENCE-ID:' + basicDay + 'T130000Z',
+      'DTSTART:' + basicDay + 'T150000Z', 'DURATION:PT30M', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
@@ -705,6 +710,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const [start, end] = (${selection}).closest('label').querySelectorAll('time[datetime]');
       return Date.parse(end.dateTime) - Date.parse(start.dateTime);
     })()`), 30 * 60_000);
+    const movedLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(overrideTitle)}))`;
+    assert.equal(await evaluate(`${movedLabel}?.querySelector("time")?.dateTime`), importDay + 'T15:00:00.000Z');
     assert.deepEqual(await fixture.verify(importItem, importDay), []);
     const allDayLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(allDayTitle)}))`;
     assert.equal(await evaluate(`${allDayLabel}?.textContent.includes("All day (" + new Intl.DateTimeFormat().resolvedOptions().timeZone + ")")`), true);

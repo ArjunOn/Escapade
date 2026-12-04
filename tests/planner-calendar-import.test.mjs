@@ -42,9 +42,26 @@ test('explicit recurring dates exclude, deduplicate, and identify occurrences in
   const operationIds = rows => Promise.all(rows.map(calendarImportOperationId));
   assert.equal(new Set(await operationIds(result.events)).size, 2);
   assert.deepEqual(await operationIds(result.events), await operationIds(parsePlannerCalendar(source).events));
-  const override = event('series', start, end, ['RECURRENCE-ID:20261102T063000Z']);
-  assert.deepEqual(parsePlannerCalendar(calendar(event('series', start, end, dates), override)).events, []);
   assert.equal(parsePlannerCalendar(calendar(event('series', start, end, ['RDATE:' + Array(101).fill('20261102T063000Z').join(',')]))), null);
+});
+
+test('individual recurring moves and cancellations preserve the original import identity', async () => {
+  const base = event('series', ':20261101T063000Z', ':20261101T073000Z', ['RRULE:FREQ=DAILY;COUNT=3']);
+  const moved = event('series', ':20261102T090000Z', ':20261102T100000Z', ['RECURRENCE-ID:20261102T063000Z']);
+  const cancelled = ['BEGIN:VEVENT', 'UID:series', 'RECURRENCE-ID:20261103T063000Z', 'STATUS:CANCELLED', 'END:VEVENT'];
+  const original = parsePlannerCalendar(calendar(base)).events;
+  const result = parsePlannerCalendar(calendar(moved, cancelled, base));
+  assert.equal(result.skipped, 0);
+  assert.deepEqual(result.events.map(row => row.startsAt), ['2026-11-01T06:30:00.000Z', '2026-11-02T09:00:00.000Z']);
+  assert.equal(await calendarImportOperationId(result.events[1]), await calendarImportOperationId(original[1]));
+  const movedBase = event('series', ':20261101T090000Z', ':20261101T100000Z', ['RECURRENCE-ID:20261101T063000Z']);
+  const first = parsePlannerCalendar(calendar(base, movedBase)).events[0];
+  assert.equal(await calendarImportOperationId(first), await calendarImportOperationId(original[0]));
+
+  const range = moved.map(line => line.replace('RECURRENCE-ID:', 'RECURRENCE-ID;RANGE=THISANDFUTURE:'));
+  assert.deepEqual(parsePlannerCalendar(calendar(base, range)).events, []);
+  assert.deepEqual(parsePlannerCalendar(calendar(base, moved, moved)).events, []);
+  assert.deepEqual(parsePlannerCalendar(calendar(moved)).events, []);
 });
 
 test('explicit all-day dates preserve the number of local days over a clock change', () => {

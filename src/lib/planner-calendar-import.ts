@@ -7,6 +7,7 @@ type CalendarEvent = {
   occurrence?: string;
 };
 type Property = { value: string; parameters: string };
+type RecurrenceOverride = { properties: Map<string, Property>; unsupported: boolean };
 
 function instant(property?: Property, browserTimeZone?: string) {
   if (!property) return null;
@@ -90,8 +91,7 @@ function allDayInterval(start: string, end: Property | undefined, duration: Prop
 }
 
 function readEvent(properties: Map<string, Property>, browserTimeZone?: string): CalendarEvent | null {
-  if (properties.has("RECURRENCE-ID") ||
-    properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
+  if (properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
   const startProperty = properties.get("DTSTART");
   const endProperty = properties.get("DTEND");
   const start = instant(startProperty, browserTimeZone);
@@ -222,11 +222,14 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
   return dates;
 }
 
-function calendarOccurrences(properties: Map<string, Property>, extraDates: Property[], excludedDates: Property[], browserTimeZone?: string) {
+function calendarOccurrences(
+  properties: Map<string, Property>, extraDates: Property[], excludedDates: Property[],
+  overrides: RecurrenceOverride[], browserTimeZone?: string,
+) {
   const base = readEvent(properties, browserTimeZone);
   if (!base) return null;
   const rule = properties.get("RRULE");
-  if (!rule && !extraDates.length && !excludedDates.length) return [base];
+  if (!rule && !extraDates.length && !excludedDates.length) return overrides.length ? null : [base];
   const startProperty = properties.get("DTSTART")!;
   const key = (property: Property) => base.allDay ? calendarDate(property) : instant(property, browserTimeZone)?.iso;
   const generated = rule ? ruleDates(rule, startProperty, key) : [];
@@ -243,7 +246,7 @@ function calendarOccurrences(properties: Map<string, Property>, extraDates: Prop
   for (const property of [...generated, ...extraDates]) {
     const occurrence = key(property);
     if (!occurrence) return null;
-    if (exclusions.has(occurrence) || occurrences.has(occurrence)) continue;
+    if ((!overrides.length && exclusions.has(occurrence)) || occurrences.has(occurrence)) continue;
     const instance = new Map(properties).set("DTSTART", property);
     if (base.allDay && explicitEnd) {
       const days = (Date.parse(calendarDate(explicitEnd)!) - Date.parse(baseKey)) / 86_400_000;
@@ -260,6 +263,22 @@ function calendarOccurrences(properties: Map<string, Property>, extraDates: Prop
     const floatingStart = !base.allDay && instant(property, browserTimeZone)?.floating;
     occurrences.set(occurrence, { ...event, occurrence: floatingStart ? property.value : occurrence });
   }
+  const replaced = new Set<string>();
+  for (const { properties: replacement, unsupported } of overrides) {
+    const recurrenceId = replacement.get("RECURRENCE-ID")!;
+    const occurrence = key(recurrenceId);
+    const original = occurrence && occurrences.get(occurrence);
+    if (unsupported || !occurrence || !original || replaced.has(occurrence)) return null;
+    replaced.add(occurrence);
+    if (replacement.get("STATUS")?.value.toUpperCase() === "CANCELLED") {
+      occurrences.delete(occurrence);
+      continue;
+    }
+    if (!replacement.has("SUMMARY")) replacement.set("SUMMARY", properties.get("SUMMARY")!);
+    const event = readEvent(replacement, browserTimeZone);
+    if (!event || event.allDay !== base.allDay) return null;
+    occurrences.set(occurrence, { ...event, occurrence: original.occurrence });
+  }
   return [...occurrences].filter(([occurrence]) => !exclusions.has(occurrence)).map(([, event]) => event);
 }
 
@@ -275,7 +294,8 @@ export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
   let properties = new Map<string, Property>();
   let extraDates: Property[] = [];
   let excludedDates: Property[] = [];
-  const overridden = new Set<string>();
+  const components: (RecurrenceOverride & { extraDates: Property[]; excludedDates: Property[] })[] = [];
+  const overrides = new Map<string, RecurrenceOverride[]>();
   let skipped = 0;
   let duplicate = false;
   let closed = false;
@@ -298,17 +318,8 @@ export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
       if (parameters || stack.pop() !== value.toUpperCase()) return null;
       if (!stack.length) closed = true;
       if (stack.length === 1 && value.toUpperCase() === "VEVENT") {
-        if (events.length + skipped >= 100) return null;
-        const uid = properties.get("UID")?.value.trim();
-        if (uid && properties.has("RECURRENCE-ID")) overridden.add(uid);
-        const parsed = duplicate || !uid || seen.has(uid) ? null
-          : calendarOccurrences(properties, extraDates, excludedDates, browserTimeZone);
-        if (!uid || !parsed?.length) skipped++;
-        else {
-          if (events.length + skipped + parsed.length > 100) return null;
-          seen.add(uid);
-          events.push(...parsed);
-        }
+        if (components.length >= 100) return null;
+        components.push({ properties, extraDates, excludedDates, unsupported: duplicate });
       }
     } else if (stack.length === 2 && stack[1] === "VEVENT" && tracked.has(name)) {
       if (name === "RDATE" || name === "EXDATE") {
@@ -325,8 +336,28 @@ export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
       cancelled = true;
     }
   }
-  const supported = events.filter(event => !overridden.has(event.uid));
-  return closed && !cancelled ? { events: supported, skipped: skipped + events.length - supported.length } : null;
+  if (!closed || cancelled) return null;
+  for (const component of components) {
+    if (!component.properties.has("RECURRENCE-ID")) continue;
+    const uid = component.properties.get("UID")?.value.trim() ?? "";
+    const entries = overrides.get(uid) ?? [];
+    entries.push({ properties: component.properties, unsupported: component.unsupported ||
+      component.properties.has("RRULE") || Boolean(component.extraDates.length || component.excludedDates.length) });
+    overrides.set(uid, entries);
+  }
+  for (const component of components) {
+    if (component.properties.has("RECURRENCE-ID")) continue;
+    const uid = component.properties.get("UID")?.value.trim();
+    const parsed = component.unsupported || !uid || seen.has(uid) ? null
+      : calendarOccurrences(component.properties, component.extraDates, component.excludedDates,
+        overrides.get(uid) ?? [], browserTimeZone);
+    if (uid && parsed) seen.add(uid);
+    if (parsed?.length) events.push(...parsed);
+    else skipped++;
+    if (events.length + skipped > 100) return null;
+  }
+  for (const [uid, entries] of overrides) if (!seen.has(uid)) skipped += entries.length;
+  return events.length + skipped <= 100 ? { events, skipped } : null;
 }
 
 export function calendarImportSelectionKey(event: CalendarEvent) {

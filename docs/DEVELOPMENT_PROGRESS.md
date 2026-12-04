@@ -1242,3 +1242,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Account archives include retained drafts for owned budgets, their expiry, and validated catalog items with exact amounts. The export excludes approval identifiers and checks ownership of both the draft and budget.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified the draft contents and both accounts' isolation. The first build caught a query result order mismatch, corrected before verification passed. Chromium was not rerun for this API change.
+
+## M3 single-occurrence calendar overrides
+
+- Local calendar previews support moves and cancellations keyed by RECURRENCE-ID, including exceptions listed before their series. A move retains the original occurrence import ID and inherits the series title when omitted. EXDATE takes precedence. Unsupported ranges and duplicate or orphan exceptions are skipped without importing an obsolete series.
+- All 74 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified the moved start in the preview. Imports remain create-only. Range overrides and calendar-client interoperability remain open.
