@@ -1,4 +1,4 @@
-import { fitsOwnedAvailability } from "@/lib/owned-availability";
+import { availabilityIntervals } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
 import { issueItineraryDraft } from "@/lib/itinerary-approval";
@@ -205,10 +205,12 @@ export async function POST(request: NextRequest) {
       const from = new Date(Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime()));
       const to = new Date(Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime()));
       const candidates = from < to
-        ? await findNearbyCatalog({ lat, lng, radius: 30, from, to, limit: 150, sourceFreshAt: now })
+        ? await findNearbyCatalog({
+          lat, lng, radius: 30, from, to, limit: 150, sourceFreshAt: now,
+          availableIntervals: availabilityIntervals(from, to, constraints?.availability ?? null),
+        })
         : [];
-      const eligible = candidates.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent" &&
-        event.endDateTime && fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null));
+      const eligible = candidates.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent");
       const interests = [...new Set([...(constraints?.preferences?.interests ?? userPrefs), ...(constraints?.memoryInterests ?? [])])];
       const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);

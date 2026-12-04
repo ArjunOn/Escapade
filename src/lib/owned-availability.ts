@@ -52,24 +52,16 @@ export async function replaceAvailability(db: Pick<PrismaClient, "$transaction">
   });
 }
 
-export function fitsOwnedAvailability(
-  start: string | Date,
-  end: string | Date | null | undefined,
-  availability: Availability | null,
-) {
-  if (!availability?.windows.length) return true;
-  if (!end) return false;
-  const from = new Date(start);
-  const to = new Date(end);
-  if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from >= to) return false;
-
-  const { timeZone, windows } = availability;
+function availabilityDay(instant: Date, timeZone: string) {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone, calendar: "iso8601", numberingSystem: "latn", year: "numeric", month: "2-digit", day: "2-digit",
   });
-  const parts = Object.fromEntries(formatter.formatToParts(from).map(part => [part.type, part.value]));
-  const day = parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day;
-  const calendar = new Date(day);
+  const parts = Object.fromEntries(formatter.formatToParts(instant).map(part => [part.type, part.value]));
+  return new Date(parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day);
+}
+
+function availabilityOnDay(calendar: Date, { timeZone, windows }: Availability) {
+  const day = calendar.toISOString().slice(0, 10);
   const nextDay = new Date(calendar.getTime() + 86_400_000).toISOString().slice(0, 10);
   const hour = (value: number) => String(value).padStart(2, "0") + ":00";
   // Adjacent windows form a single continuous window.
@@ -80,12 +72,40 @@ export function fitsOwnedAvailability(
     if (previous && previous.endHour === window.startHour) previous.endHour = window.endHour;
     else merged.push({ ...window });
   }
-  return merged.some(window => {
+
+  return merged.flatMap(window => {
     const opens = localSlotInstants(day, hour(window.startHour), timeZone);
     const closes = window.endHour === 24 ? localSlotInstants(nextDay, "00:00", timeZone)
       : localSlotInstants(day, hour(window.endHour), timeZone);
-    // A skipped boundary cannot define a reliable window. Repeated hours use the conservative interior.
-    return opens.length && closes.length && from.getTime() >= Date.parse(opens[opens.length - 1]) &&
-      to.getTime() <= Date.parse(closes[0]);
+    // Skipped boundaries are unavailable. Repeated hours use the conservative interior.
+    const startsAt = opens.at(-1);
+    const endsAt = closes[0];
+    return startsAt && endsAt && startsAt < endsAt ? [{ startsAt, endsAt }] : [];
   });
+}
+
+export function availabilityIntervals(from: Date, to: Date, availability: Availability | null) {
+  if (!availability?.windows.length) return null;
+  const first = availabilityDay(from, availability.timeZone);
+  const last = availabilityDay(to, availability.timeZone);
+  const intervals: ReturnType<typeof availabilityOnDay> = [];
+  for (let day = +first; day <= +last; day += 86_400_000) {
+    intervals.push(...availabilityOnDay(new Date(day), availability));
+  }
+  return intervals;
+}
+
+export function fitsOwnedAvailability(
+  start: string | Date,
+  end: string | Date | null | undefined,
+  availability: Availability | null,
+) {
+  if (!availability?.windows.length) return true;
+  if (!end) return false;
+  const from = new Date(start);
+  const to = new Date(end);
+  if (!Number.isFinite(+from) || !Number.isFinite(+to) || from >= to) return false;
+
+  return availabilityOnDay(availabilityDay(from, availability.timeZone), availability).some(window =>
+    +from >= Date.parse(window.startsAt) && +to <= Date.parse(window.endsAt));
 }

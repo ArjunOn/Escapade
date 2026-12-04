@@ -13,12 +13,20 @@ type NearbyCatalogQuery = {
   maxCost?: number;
   category?: string;
   sourceFreshAt?: Date;
+  availableIntervals?: readonly { startsAt: string; endsAt: string }[] | null;
 };
 
-export function findNearbyCatalog({ lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt }: NearbyCatalogQuery) {
+export function findNearbyCatalog({
+  lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt, availableIntervals,
+}: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
   const latDelta = angularRadius * 180 / Math.PI;
   const maxHaversine = Math.sin(angularRadius / 2) ** 2;
+  const timeFilters = availableIntervals?.map(({ startsAt, endsAt }) => Prisma.sql`
+    ("startDateTime" >= (${startsAt}::timestamptz AT TIME ZONE 'UTC')
+      AND "endDateTime" <= (${endsAt}::timestamptz AT TIME ZONE 'UTC'))
+  `);
+  if (timeFilters?.length === 0) return Promise.resolve([]);
   // Compare haversines directly. The periodic longitude term handles the date line.
   return prisma.$queryRaw<ExternalEvent[]>(Prisma.sql`
     SELECT * FROM "ExternalEvent"
@@ -28,6 +36,7 @@ export function findNearbyCatalog({ lat, lng, radius, from, to, limit, free, max
       ${free ? Prisma.sql`AND "isFree"` : Prisma.empty}
       ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
+      ${timeFilters ? Prisma.sql`AND (${Prisma.join(timeFilters, " OR ")})` : Prisma.empty}
       ${sourceFreshAt ? Prisma.sql`AND "sourceCheckedAt" BETWEEN
         ${new Date(sourceFreshAt.getTime() - EVENT_SOURCE_FRESHNESS_MS)}::timestamptz
         AND ${sourceFreshAt}::timestamptz
