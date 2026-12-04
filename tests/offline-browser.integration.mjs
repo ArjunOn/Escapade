@@ -1386,8 +1386,20 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         && document.body.textContent.includes(${JSON.stringify(label)})`), label);
     }
     await openSaved('Synthetic art itinerary saved far away');
+    const addListing = 'document.querySelector(\'button[title="Add to My Week"]\')';
+    await evaluate(`${addListing}.focus()`);
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate('document.activeElement.getAttribute("aria-label") === "Close listing"'), 'listing dialog initial focus');
+    assert.ok(await accessibleNode('dialog', 'Add to My Week'));
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('dialog[open] select, dialog[open] input')]
+      .map(field => field.labels[0]?.textContent.trim())`), ['Date', 'Start time', 'Cost ($)', 'Duration (minutes)']);
+    await evaluate(`${addListing}.focus()`);
+    assert.equal(await evaluate('document.querySelector("dialog[open]").contains(document.activeElement)'), true);
+    await press('Escape', 'Escape', 27);
+    await until(() => evaluate(`!document.querySelector("dialog[open]") && document.activeElement === ${addListing}`),
+      'Escape closes listing dialog and restores listing focus');
     async function saveCatalogListing() {
-      await evaluate('document.querySelector(\'button[title="Add to My Week"]\').click()');
+      await evaluate(`${addListing}.click()`);
       await clickButton('Save listed event to synced planner');
       await until(() => evaluate('![...document.querySelectorAll("h3")].some(node => node.textContent === "Add to My Week")'),
         'synced catalog modal closed');

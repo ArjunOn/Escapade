@@ -1202,3 +1202,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - An unavailable catalog save is stored in the account-bound planner queue with the same operation ID, listing ID, and published interval. Opening the planner online replays the save through the existing device authorization. A rejected listing remains visible for review or dismissal without offering to turn it into a different activity.
 - All 73 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified no server slot while the endpoint was blocked, then replay and an online retry producing one venue-linked slot.
+
+## M1/M3 accessible catalog save dialog
+
+- The shared catalog save dialog uses native modality and names its controls. Focus starts on Close listing, background controls stay inert, and Escape restores focus to the listing trigger.
+- Scoped lint and the full local verifier passed. Chromium checked the dialog name, form labels, keyboard opening and dismissal, plus the existing offline and online save flow. Manual screen-reader verification remains open.
