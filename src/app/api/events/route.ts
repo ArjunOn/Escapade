@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma, type ExternalEvent } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-utils";
 import { eventSourceStatus, safeEventUrl } from "@/lib/event-source";
@@ -13,18 +13,6 @@ function readNumber(params: URLSearchParams, key: string, fallback: number): num
   return value === null ? fallback : value.trim() === "" ? NaN : Number(value);
 }
 
-function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 3958.8;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const ids = searchParams.getAll("id");
@@ -34,7 +22,7 @@ export async function GET(request: NextRequest) {
   const startDate = new Date();
 
   try {
-    const serialize = (event: Awaited<ReturnType<typeof prisma.externalEvent.findMany>>[number]) => ({
+    const serialize = (event: ExternalEvent) => ({
       ...event, url: safeEventUrl(event.url) ?? "", imageUrl: safeEventUrl(event.imageUrl),
       sourceStatus: eventSourceStatus(event.sourceCheckedAt, startDate),
     });
@@ -63,35 +51,32 @@ export async function GET(request: NextRequest) {
     }
     const endDate = new Date(startDate);
     endDate.setUTCDate(endDate.getUTCDate() + daysAhead);
-    const where: Prisma.ExternalEventWhereInput = {
-      status: "active",
-      startDateTime: { gte: startDate, lte: endDate },
-    };
-
-    if (free === "true") where.isFree = true;
-    if (maxCost !== undefined) where.cost = { lte: maxCost };
-    if (category) where.category = { contains: category, mode: "insensitive" };
-
-    const latDelta = radius / 69;
-    const lngDelta = radius / (69 * Math.cos((lat * Math.PI) / 180));
-    where.lat = { gte: lat - latDelta, lte: lat + latDelta };
-    where.lng = { gte: lng - lngDelta, lte: lng + lngDelta };
-
-    const events = await prisma.externalEvent.findMany({
-      where,
-      orderBy: { startDateTime: "asc" },
-      take: limit * 2,
-    });
-
-    const filtered = events
-      .filter(e => {
-        if (e.lat === null || e.lng === null) return e.isVirtual;
-        return haversineMiles(lat, lng, e.lat, e.lng) <= radius;
-      })
-      .slice(0, limit)
-      .map(serialize);
-
-    return NextResponse.json({ events: filtered, count: filtered.length }, { headers: privateHeaders });
+    const angularRadius = radius / 3958.8;
+    const latDelta = angularRadius * 180 / Math.PI;
+    const maxHaversine = Math.sin(angularRadius / 2) ** 2;
+    // Compare haversines directly. The periodic longitude term handles the date line.
+    const events = await prisma.$queryRaw<ExternalEvent[]>(Prisma.sql`
+      SELECT * FROM "ExternalEvent"
+      WHERE status = 'active'
+        AND "startDateTime" BETWEEN (${startDate.toISOString()}::timestamptz AT TIME ZONE 'UTC')
+                                AND (${endDate.toISOString()}::timestamptz AT TIME ZONE 'UTC')
+        ${free === "true" ? Prisma.sql`AND "isFree"` : Prisma.empty}
+        ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
+        ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
+        AND (
+          ("isVirtual" AND (lat IS NULL OR lng IS NULL))
+          OR (
+            lat BETWEEN ${lat - latDelta} AND ${lat + latDelta}
+            AND lng BETWEEN -180 AND 180
+            AND power(sin(radians(lat - ${lat}) / 2), 2)
+              + cos(radians(${lat})) * cos(radians(lat)) * power(sin(radians(lng - ${lng}) / 2), 2)
+              <= ${maxHaversine}
+          )
+        )
+      ORDER BY "startDateTime", id
+      LIMIT ${limit}
+    `);
+    return NextResponse.json({ events: events.map(serialize), count: events.length }, { headers: privateHeaders });
   } catch (error) {
     console.error("[API/events] Error:", error);
     return NextResponse.json({ error: "Failed to load events" }, { status: 500 });

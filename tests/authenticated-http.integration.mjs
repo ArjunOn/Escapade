@@ -383,6 +383,11 @@ try {
         { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118 },
         { ...catalogEvent('saved inactive', hour), status: 'inactive' },
         { ...catalogEvent('zero coordinates', hour), lat: 0, lng: 0 },
+        { ...catalogEvent('outside circle one', hour - 120_000), lat: 0.4, lng: 0.4 },
+        { ...catalogEvent('outside circle two', hour - 60_000), lat: -0.4, lng: -0.4 },
+        { ...catalogEvent('date line', hour), lat: 10, lng: -179.9, isFree: true },
+        { ...catalogEvent('virtual no coordinates', hour + 60_000), lat: null, lng: null,
+          isVirtual: true, category: 'Remote' },
       ],
     });
   } finally {
@@ -416,6 +421,10 @@ try {
   }
   const equator = await request('', 'GET', '/api/events?lat=0&lng=0&limit=1', 200);
   assert.deepEqual(equator.events.map(event => event.id), ['http-itinerary-zero-coordinates']);
+  const dateLine = await request('', 'GET', '/api/events?lat=10&lng=179.9&free=true&maxCost=8&category=arts', 200);
+  assert.deepEqual(dateLine.events.map(event => event.id), ['http-itinerary-date-line']);
+  const remote = await request('', 'GET', '/api/events?lat=90&lng=180&category=remote', 200);
+  assert.deepEqual(remote.events.map(event => event.id), ['http-itinerary-virtual-no-coordinates']);
   const listingPage = await fetch(origin + '/events/http-itinerary-unavailable', { signal: AbortSignal.timeout(15000) });
   assert.equal(listingPage.status, 200);
   const listingHtml = await listingPage.text();

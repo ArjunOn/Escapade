@@ -1020,3 +1020,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Nearby discovery rejects invalid filter values with HTTP 400 and bounds the result count, date horizon, and radius. Zero latitude and longitude are valid event coordinates. Successful responses carry private, uncached headers.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP covered invalid filters and a valid result at zero latitude and longitude. Chromium was not rerun for this API change.
+
+## M3 exact nearby radius
+
+- Nearby discovery applies the spherical distance filter in PostgreSQL before limiting the chronological results. The query matches across the international date line, includes virtual listings without coordinates, and treats category filters as literal case-insensitive substrings.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP covered earlier candidates outside the circle, a listing across the date line, price and category filters, and a virtual event without coordinates. Chromium was not rerun for this API change.
