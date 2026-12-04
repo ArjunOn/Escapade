@@ -22,6 +22,7 @@ import {
   format, startOfWeek, addDays, isSameDay, parseISO, addWeeks, subWeeks
 } from "date-fns";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
+import { useBrowserLocales } from "@/lib/browser-locales";
 import type { Category } from "@/lib/types";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6am–11pm
@@ -39,6 +40,16 @@ export default function PlannerPage() {
   const { activities, addActivity, removeActivity, toggleActivity, weeklySavingsGoal, expenses, completeMission, userProfile } = useAppStore();
   const { toast } = useToast();
   const { user } = useAuth();
+  const browserLocales = useBrowserLocales();
+  const presentation = useMemo(() => {
+    const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
+    return {
+      week: new Intl.DateTimeFormat(locales, { calendar: "gregory", month: "short", day: "numeric", year: "numeric" }),
+      weekday: new Intl.DateTimeFormat(locales, { weekday: "short" }),
+      day: new Intl.NumberFormat(locales, { useGrouping: false }),
+      time: new Intl.DateTimeFormat(locales, { hour: "numeric", minute: "2-digit" }),
+    };
+  }, [browserLocales]);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
@@ -112,7 +123,7 @@ export default function PlannerPage() {
         <div>
           <h1 className="page-header">My Week</h1>
           <p id="planner-week" aria-live="polite" className="page-subtitle">
-            {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
+            {presentation.week.formatRange(weekStart, addDays(weekStart, 6))}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -182,7 +193,7 @@ export default function PlannerPage() {
                   rainy && hasOutdoor ? "bg-amber-50 border border-amber-200" : "bg-[var(--color-bg-alt)]"
                 )}>
                   <span className="text-[10px] font-medium text-[var(--color-text-secondary)]">
-                    {i === 0 ? "Today" : format(date, "EEE")}
+                    {i === 0 ? "Today" : presentation.weekday.format(date)}
                   </span>
                   <span className="text-base">{day.icon}</span>
                   <span className="text-[10px] text-[var(--color-text-primary)] font-medium">
@@ -229,11 +240,11 @@ export default function PlannerPage() {
               "p-3 text-center border-l border-[var(--color-border-light)]",
               isSameDay(day, new Date()) && "bg-[var(--color-primary-light)]"
             )}>
-              <p className="text-xs text-[var(--color-text-secondary)] font-medium">{format(day, "EEE")}</p>
+              <p className="text-xs text-[var(--color-text-secondary)] font-medium">{presentation.weekday.format(day)}</p>
               <p className={cn("text-lg font-medium mt-0.5",
                 isSameDay(day, new Date()) ? "text-[var(--color-primary)]" : "text-[var(--color-text-primary)]"
               )}>
-                {format(day, "d")}
+                {presentation.day.format(day.getDate())}
               </p>
             </div>
           ))}
@@ -244,7 +255,7 @@ export default function PlannerPage() {
           {HOURS.map(hour => (
             <div key={hour} className="grid grid-cols-8 border-b border-[var(--color-border-light)] min-h-[52px]">
               <div className="p-2 text-[11px] text-[var(--color-text-muted)] font-medium text-right pr-3 pt-2">
-                {format(new Date().setHours(hour, 0), "h a")}
+                {presentation.time.format(new Date().setHours(hour, 0, 0, 0))}
               </div>
               {weekDays.map(day => {
                 const slots = activitiesOnDay(day).filter(a => {
@@ -277,7 +288,7 @@ export default function PlannerPage() {
                         </div>
                         {act.completed && act.checkedInAt && (
                           <div className="text-[8px] opacity-70 mt-0.5">
-                            ✓ {format(new Date(act.checkedInAt), "h:mm a")}
+                            ✓ {presentation.time.format(new Date(act.checkedInAt))}
                           </div>
                         )}
                       </div>

@@ -1040,6 +1040,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${budgetMetric('Limit')} === "100,00\u00a0$" && ${budgetMetric('Spent')} === "0,00\u00a0$"`),
       'German currency display after hydration');
     await openPlannerAs(0);
+    await until(() => evaluate(`(() => {
+      const first = new Date();
+      first.setHours(0, 0, 0, 0);
+      first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+      const last = new Date(first);
+      last.setDate(last.getDate() + 6);
+      const expected = new Intl.DateTimeFormat('de-DE', {
+        calendar: 'gregory', month: 'short', day: 'numeric', year: 'numeric'
+      }).formatRange(first, last);
+      return document.querySelector("#planner-week")?.textContent === expected;
+    })()`), 'German planner week heading after hydration');
     await clickButton('Manage account deletion request');
     await clickButton('Request account deletion');
     const privacy = 'document.querySelector(\'section[aria-label="Account privacy"]\')';

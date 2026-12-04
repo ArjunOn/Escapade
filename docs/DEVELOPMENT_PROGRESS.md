@@ -1207,3 +1207,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The shared catalog save dialog uses native modality and names its controls. Focus starts on Close listing, background controls stay inert, and Escape restores focus to the listing trigger.
 - Scoped lint and the full local verifier passed. Chromium checked the dialog name, form labels, keyboard opening and dismissal, plus the existing offline and online save flow. Manual screen-reader verification remains open.
+
+## M8 locale-aware planner dates and times
+
+- The planner displays the week range, weekday labels, day numbers, and clock times using the browser’s preferred locales. The Gregorian schedule dates and Monday week boundary are preserved, and date form values remain machine-readable.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified the German week range alongside the existing exact currency display. Translation and regional week-start behavior remain open.
