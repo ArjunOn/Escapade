@@ -3,6 +3,7 @@
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { GroupExpenseAllocationForm, loadExpenseGroups, type ExpenseGroupsPage } from "./GroupExpenseAllocationForm";
 import { ExpenseSplitPreview } from "./ExpenseSplitPreview";
 
 type Expense = { id: string; commitmentId: string | null; description: string | null; category: string | null;
@@ -22,6 +23,8 @@ export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryCh
   periodId: string; subject: string; currency: string; onCategoryChange: () => void;
 }) {
   const [page, setPage] = useState<Page | null>(null);
+  const [groups, setGroups] = useState<ExpenseGroupsPage | null>(null);
+  const [splitExpenseId, setSplitExpenseId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -29,6 +32,9 @@ export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryCh
   const [stale, setStale] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    void loadExpenseGroups(subject, undefined, controller.signal).then(result => {
+      if (!controller.signal.aborted) setGroups(result);
+    }).catch(() => undefined);
     loadExpenses(periodId, subject, null, controller.signal)
       .then(data => { if (!controller.signal.aborted) setPage(data); })
       .catch(() => { if (!controller.signal.aborted) setError("Could not load expense history."); });
@@ -85,6 +91,14 @@ export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryCh
           {" · "}<LedgerAmount amountMinor={expense.amountMinor} currency={currency} /></span>
         <ExpenseSplitPreview title={expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}
           amountMinor={expense.amountMinor} currency={currency} />
+        {groups && (groups.groups.length > 0 || groups.nextCursor) && <div className="w-full">
+          <button type="button" className="btn-secondary" aria-expanded={splitExpenseId === expense.id}
+            onClick={() => setSplitExpenseId(previous => previous === expense.id ? null : expense.id)}>
+            {splitExpenseId === expense.id ? "Close group split" : "Split with a private group"}
+          </button>
+          {splitExpenseId === expense.id && <GroupExpenseAllocationForm initial={groups} expenseId={expense.id}
+            amountMinor={expense.amountMinor} currency={currency} subject={subject} />}
+        </div>}
         {editingId === expense.id ? <form aria-label="Edit expense category" onSubmit={event => void saveCategory(event, expense)}>
           <label>Category <input name="category" defaultValue={expense.category ?? ""} maxLength={60}
             className="rounded border px-2 py-1" disabled={savingCategory || stale} /></label>

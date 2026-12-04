@@ -985,7 +985,34 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Accept invitation');
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer") &&
         !${groupPanel}.textContent.includes("viewer invitation")`), 'private invitation accepted');
-      const [{ share: ownerExpenseShare }, { share: viewerExpenseShare }] = await fixture.allocatePrivateGroupExpense(groupName);
+      await openPlannerAs(0);
+      await send('Page.navigate', { url: origin + '/budget' });
+      await until(() => evaluate(`[...document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? []]
+        .some(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)})`), 'USD budget is available');
+      await evaluate(`(() => {
+        const select = document.querySelector(${JSON.stringify(selectPeriod)});
+        select.value = ${JSON.stringify(fixture.itineraryBudgetId)};
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      const expenseRow = `[...${history}.querySelectorAll("li")].find(row => row.textContent.includes("Admission"))`;
+      await until(() => evaluate(`Boolean(${history} && (${expenseRow})?.textContent.includes("Split with a private group"))`),
+        'eligible group split action shown on the source expense');
+      await evaluate(`[...(${expenseRow}).querySelectorAll("button")]
+        .find(button => button.textContent === "Split with a private group").click()`);
+      const splitForm = 'document.querySelector(\'form[aria-label="Save group expense split"]\')';
+      await evaluate(`(() => {
+        const select = ${splitForm}.querySelector("select");
+        select.value = [...select.options].find(option => option.textContent === ${JSON.stringify(groupName)}).value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        ${splitForm}.querySelector("textarea").focus();
+      })()`);
+      await send('Input.insertText', { text: fixture.users[1].id });
+      await until(() => evaluate(`${splitForm}.querySelector('[role="status"]')?.textContent.includes("and 1 share at")`),
+        'odd expense split preview shows both share amounts');
+      await clickButton('Confirm and save split');
+      await until(() => evaluate(`${splitForm}.textContent.includes("Group expense split saved.")`), 'group expense split saved in browser');
+      const [ownerExpenseShare, viewerExpenseShare] = await fixture.readPrivateGroupExpenseShares(groupName);
+      await openPlannerAs(1);
       assert.notEqual(ownerExpenseShare.amountMinor, viewerExpenseShare.amountMinor);
       async function verifyExpenseShare(share) {
         await clickButton('View expense shares for Browser private group');

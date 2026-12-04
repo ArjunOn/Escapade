@@ -752,16 +752,17 @@ try {
       },
       revokeDevice: async id => request(owner, 'DELETE', '/api/v1/planner/devices', 204, { id },
         { 'X-Escapade-Subject': users[0].id }),
-      allocatePrivateGroupExpense: async groupName => {
+      readPrivateGroupExpenseShares: async groupName => {
         const group = await fixtureDb.planningGroup.findFirstOrThrow({ where: { ownerId: exportOwner.id, name: groupName } });
-        const allocation = await request(owner, 'POST', groupExpenses, 201, {
-          groupId: group.id, expenseId: paid.expense.id, participantSubjects: users.map(user => user.id), confirmed: true,
-        }, ownerSubject);
-        const query = groupExpenses + '?' + new URLSearchParams({ groupId: group.id, allocationId: allocation.allocationId });
-        return Promise.all([
+        const query = groupExpenses + '?' + new URLSearchParams({ groupId: group.id });
+        const pages = await Promise.all([
           request(owner, 'GET', query, 200, undefined, ownerSubject),
           request(other, 'GET', query, 200, undefined, inviteeSubject),
         ]);
+        return pages.map(page => {
+          assert.equal(page.shares.length, 1);
+          return page.shares[0];
+        });
       },
       withPrivateGroupEligibility: async check => {
         const authUserIds = users.map(user => user.id);

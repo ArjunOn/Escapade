@@ -954,3 +954,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Private group participants can view their own paginated shares in the planner. Amounts use the existing locale-aware exact ledger formatter.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium verified that an odd split showed a different exact amount for each synthetic account and only one share in each session. The fixture created the split through the API. Creating an allocation from the browser remains open.
+
+## M4/M5 browser group expense allocation
+
+- Synced expense history lets eligible owners and editors choose a private group, enter participant invitation codes, preview exact equal shares, and confirm the allocation. Confirming records the shares without moving money or changing the original expense.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium created an allocation through the browser and verified the two accounts each saw only their own exact share in the planner.
