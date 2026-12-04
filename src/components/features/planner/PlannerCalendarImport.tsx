@@ -3,15 +3,18 @@
 import { useRef, useState } from "react";
 import { calendarImportOperationId, calendarImportSelectionKey, maxCalendarBytes, parsePlannerCalendar } from "@/lib/planner-calendar-import";
 import { storePlannerSlotsIfAbsent } from "@/lib/planner-offline";
+import { useBrowserLocales } from "@/lib/browser-locales";
 
-function formatCalendarTime(instant: string, timeZone: string) {
-  return new Date(instant).toLocaleString(undefined, {
-    timeZone, year: "numeric", month: "short", day: "numeric",
+function formatCalendarTime(instant: string, timeZone: string, locales: string[]) {
+  return new Date(instant).toLocaleString(locales, {
+    timeZone, calendar: "gregory", year: "numeric", month: "short", day: "numeric",
     hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
   });
 }
 
 export function PlannerCalendarImport({ subject, onQueued }: { subject: string; onQueued: () => void }) {
+  const browserLocales = useBrowserLocales();
+  const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
   const [preview, setPreview] = useState<ReturnType<typeof parsePlannerCalendar>>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -76,9 +79,9 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
                 {event.title}{event.allDay ? " · All day (" + event.timeZone + ")" : ""}
                 {event.floatingTimeZone ? " · Browser time zone (" + event.floatingTimeZone + ")" : ""}
                 <span className="block text-[var(--color-text-secondary)]">
-                  <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone)}</time>
+                  <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone, locales)}</time>
                   {" to "}
-                  <time dateTime={event.endsAt}>{formatCalendarTime(event.endsAt, event.timeZone)}</time>
+                  <time dateTime={event.endsAt}>{formatCalendarTime(event.endsAt, event.timeZone, locales)}</time>
                 </span>
               </span>
             </label>;

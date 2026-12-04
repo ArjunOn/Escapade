@@ -1282,3 +1282,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Synthetic HTTP coverage now verifies the 50-record history page boundary, continuation without duplicates, and isolation between owners. Expired holds remain in history and release stock for a new hold. A subsequent hold is refused when the new hold consumes the available capacity.
 - The first run used the wrong page size in the fixture. The corrected run passed the production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore. Scoped lint and script syntax checks passed. Chromium was not rerun for this server fixture.
+
+## M3/M8 live calendar preview locale formatting
+
+- An open calendar preview updates its dates and times when browser language preferences change. Gregorian dates and event time zones are preserved. The queued values remain the original instants.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium switched an open preview to German and verified that the selected event still imported with its original duration.

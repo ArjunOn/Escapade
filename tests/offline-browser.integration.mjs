@@ -718,6 +718,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`);
     const selection = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(importItem)}))?.querySelector('input')`;
     await until(() => evaluate(`Boolean(${selection})`), 'calendar preview available');
+    await evaluate(`(() => {
+      Object.defineProperty(navigator, "languages", { configurable: true, value: ["de-DE"] });
+      window.dispatchEvent(new Event("languagechange"));
+    })()`);
+    await until(() => evaluate(`(() => {
+      const start = (${selection}).closest("label").querySelector("time");
+      const expected = new Date(start.dateTime).toLocaleString("de-DE", {
+        timeZone: "UTC", calendar: "gregory", year: "numeric", month: "short", day: "numeric",
+        hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
+      });
+      return start.textContent === expected;
+    })()`), 'open calendar preview updates to German formatting');
+    await evaluate(`(() => {
+      delete navigator.languages;
+      window.dispatchEvent(new Event("languagechange"));
+    })()`);
+
     assert.equal(await evaluate(`(() => {
       const [start, end] = (${selection}).closest('label').querySelectorAll('time[datetime]');
       return Date.parse(end.dateTime) - Date.parse(start.dateTime);
