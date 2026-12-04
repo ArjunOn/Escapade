@@ -1192,3 +1192,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Signed-in users can save a listing at its published time with its catalog venue. The server validates the current listing and checks schedule and estimated travel conflicts. The save creates no budget commitment. A stable operation ID deduplicates repeated saves of the same listing and interval. The editable browser-only action remains available.
 - All 72 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium saved the same listing twice and verified one slot with the exact dates and venue link. The first browser run inherited blocked planner networking from an earlier offline scenario. The passing rerun restores networking for this save. The synced action currently needs a connection.
+
+## M0/M3 populated catalog-link migration rehearsal
+
+- The local database verifier now applies the actual catalog-link migration to populated temporary tables representing the prior schema. It confirms the same-account link is recovered, foreign, ambiguous, absent, and manually generated references are ignored, and deleting a listing preserves its slot while clearing its link.
+- The disposable PostgreSQL verifier exited zero, including all 39 migrations, the populated rehearsal, schema parity, and restore. The rehearsal uses synthetic records and rolls back. HTTP and Chromium were not rerun for this database fixture change.

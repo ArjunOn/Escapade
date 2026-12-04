@@ -51,6 +51,8 @@ try {
     Invoke-Checked node @($prisma, 'migrate', 'deploy')
     Invoke-Checked node @($prisma, 'migrate', 'deploy')
     Invoke-Checked node @($prisma, 'migrate', 'diff', '--from-url', $databaseUrl, '--to-schema-datamodel', 'prisma/schema.prisma', '--exit-code')
+    Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1',
+      '--file', 'tests/database-planner-catalog-migration.integration.sql')
 
     $fixture = @'
 INSERT INTO "User" ("id", "authUserId", "email", "name", "updatedAt")
