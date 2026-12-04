@@ -999,3 +999,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eligible accounts can request a hold by exact internal inventory code and quantity. The request retains the same operation ID when retried with the same inputs. The quote is displayed before a separate confirmation, and no public inventory or payment is available.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium requested both holds through the planner, confirmed and cancelled the first reservation, and released the second hold using synthetic inventory.
+
+## M6 reservation retry after response loss
+
+- Chromium now simulates losing the response after the server creates a hold. The planner preserves both inputs, retries with the same operation ID, and recovers exactly one hold. The recovered hold can still be confirmed and cancelled.
+- Scoped lint and the local production build, two-account HTTP, Chromium, and disposable PostgreSQL replay, schema parity, and restore passed.

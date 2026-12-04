@@ -934,16 +934,47 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     });
     await fixture.withReservationEligibility(async inventoryCode => {
       const reservations = 'document.querySelector(\'section[aria-label="Internal reservations"]\')';
-      async function createHoldInPlanner() {
+      async function createHoldInPlanner(loseResponse = false) {
         const field = 'document.querySelector("input[name=inventoryCode]")';
+        if (loseResponse) {
+          await evaluate(`(() => {
+            const fetchOriginal = window.fetch.bind(window);
+            window.holdAttempts = [];
+            window.fetch = async (url, options) => {
+              const response = await fetchOriginal(url, options);
+              if (url === '/api/v1/reservations' && options?.method === 'POST') {
+                window.holdAttempts.push({
+                  status: response.status,
+                  operationId: JSON.parse(options.body).operationId
+                });
+                if (window.holdAttempts.length === 1 && response.status === 201) {
+                  throw new TypeError('Simulated response loss after hold creation');
+                }
+              }
+              return response;
+            };
+          })()`);
+        }
         await until(() => evaluate(`Boolean(${field})`), 'eligible hold controls visible');
         await evaluate(`${field}.focus()`);
         await send('Input.insertText', { text: inventoryCode });
         await clickButton('Request hold');
+        if (loseResponse) {
+          await until(() => evaluate(`${reservations}?.textContent.includes("Retry with the same inventory code and quantity.")`),
+            'planner reports response loss');
+          assert.equal(await evaluate(`${field}.value`), inventoryCode);
+          assert.equal(await evaluate(`${reservations}.querySelector('input[type="number"]').value`), '1');
+          await clickButton('Request hold');
+        }
         await until(() => evaluate(`${reservations}?.textContent.includes("Places held.")`), 'hold requested in planner');
+        if (loseResponse) {
+          assert.deepEqual(await evaluate('window.holdAttempts.map(attempt => attempt.status)'), [201, 200]);
+          assert.equal(await evaluate('Boolean(window.holdAttempts[0].operationId) && window.holdAttempts[0].operationId === window.holdAttempts[1].operationId'), true);
+          assert.equal(await evaluate(`[...${reservations}.querySelectorAll("button")].filter(button => button.textContent === "Release hold").length`), 1);
+        }
       }
       await openPlannerAs(0);
-      await createHoldInPlanner();
+      await createHoldInPlanner(true);
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
       await clickButton('Confirm reservation');
       await clickButton('Keep current status');
