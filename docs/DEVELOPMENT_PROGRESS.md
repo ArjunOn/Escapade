@@ -1277,3 +1277,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Forecast cards show the actual forecast date and localized rain percentage. The response parser rejects impossible dates, and weather icons expose the condition as an accessible name.
 - Scoped lint and the full local verifier passed. Chromium checked the localized date, omission of an impossible date, and the rain icon name. The first run timed out reopening the saved-event dialog after Escape. The fixture now waits for the dialog to unmount before reopening, and the rerun passed.
+
+## M6 reservation history page boundary and expired capacity
+
+- Synthetic HTTP coverage now verifies the 50-record history page boundary, continuation without duplicates, and isolation between owners. Expired holds remain in history and release stock for a new hold. A subsequent hold is refused when the new hold consumes the available capacity.
+- The first run used the wrong page size in the fixture. The corrected run passed the production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore. Scoped lint and script syntax checks passed. Chromium was not rerun for this server fixture.

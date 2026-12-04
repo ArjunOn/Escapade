@@ -755,6 +755,48 @@ try {
   assert.deepEqual((await request(other, 'GET', accountExport, 200, undefined, {
     'X-Escapade-Subject': users[1].id,
   })).reservations, []);
+  const pagingInventory = await fixtureDb.marketplaceInventory.create({
+    data: { active: true, capacity: 1, currency: 'USD', unitPriceMinor: 100n },
+  });
+  try {
+    const pagingOwner = await fixtureDb.user.update({
+      where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true }, select: { id: true },
+    });
+    const foreignOwner = await fixtureDb.user.findUniqueOrThrow({
+      where: { authUserId: users[1].id }, select: { id: true },
+    });
+    const expiredHolds = Array.from({ length: 50 }, (_, index) => ({
+      id: 'http-expired-hold-' + String(index).padStart(2, '0'),
+      inventoryId: pagingInventory.id, userId: pagingOwner.id, operationId: crypto.randomUUID(),
+      quantity: 1, expiresAt: new Date(0), quoteCurrency: 'USD', quoteTotalMinor: 100n,
+    }));
+    await fixtureDb.inventoryHold.createMany({ data: [...expiredHolds, {
+      ...expiredHolds[0], id: 'http-expired-hold-foreign', userId: foreignOwner.id,
+      operationId: crypto.randomUUID(),
+    }] });
+    const firstPage = await readReservations(owner, ownerSubject);
+    assert.equal(firstPage.reservations.length, 50);
+    assert.equal(firstPage.nextCursor, firstPage.reservations.at(-1).id);
+    const lastPage = await readReservations(owner, ownerSubject, '?after=' + firstPage.nextCursor);
+    assert.equal(lastPage.nextCursor, null);
+    const rows = [...firstPage.reservations, ...lastPage.reservations];
+    assert.deepEqual(rows.map(row => row.id), [hold.id, ...expiredHolds.map(row => row.id)].sort());
+    assert.ok(rows.filter(row => row.inventoryId === pagingInventory.id).every(row => row.status === 'expired'));
+    const foreignHistory = await readReservations(other, { 'X-Escapade-Subject': users[1].id });
+    assert.deepEqual(foreignHistory.reservations.map(row => row.id), ['http-expired-hold-foreign']);
+
+    const fresh = { inventoryId: pagingInventory.id, operationId: crypto.randomUUID(), quantity: 1 };
+    const { hold: renewed } = await request(owner, 'POST', reservationPath, 201, fresh, ownerSubject);
+    assert.equal((await request(owner, 'POST', reservationPath, 409, {
+      ...fresh, operationId: crypto.randomUUID(),
+    }, ownerSubject)).code, 'hold_capacity');
+    await request(owner, 'DELETE', reservationPath, 204, {
+      inventoryId: pagingInventory.id, holdId: renewed.id, action: 'release', confirmed: true,
+    }, ownerSubject);
+  } finally {
+    await fixtureDb.marketplaceInventory.delete({ where: { id: pagingInventory.id } });
+    await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
+  }
   const groupPath = '/api/v1/planning-groups';
   const groupDraft = { operationId: 'http-private-group', name: 'Synthetic private group' };
   await request('', 'GET', groupPath, 401);
