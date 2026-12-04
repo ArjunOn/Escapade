@@ -578,7 +578,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
       ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
-      'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'DURATION:P2D', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:floating@example.test', 'SUMMARY:' + floatingTitle,
       'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');

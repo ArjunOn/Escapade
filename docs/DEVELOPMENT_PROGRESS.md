@@ -1085,3 +1085,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import uses the browser's time zone for timed values that have no UTC marker or zone identifier. The preview labels the interpreted zone before saving and skips ambiguous or nonexistent local times.
 - All 58 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified the zone label and exact saved interval. Unit tests covered fall-back ambiguity, a spring-forward gap, and an unrecognized zone identifier.
+
+## M3 calendar day and week durations
+
+- Calendar import accepts whole days and weeks for all-day events and applies calendar days before elapsed time for timed events. It skips invalid durations, ambiguous boundaries, and events specifying both an end and a duration.
+- All 59 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests verified daylight-saving boundaries and invalid duration forms. Chromium imported a two-day all-day event and verified its stored interval matched the preview.

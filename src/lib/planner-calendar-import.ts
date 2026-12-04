@@ -35,14 +35,36 @@ function instant(property?: Property, browserTimeZone?: string) {
   }
 }
 
-function elapsedEnd(start: string, duration: Property): string | null {
+function parseDuration(duration: Property) {
   if (duration.parameters) return null;
-  const parts = /^\+?PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(duration.value);
+  const parts = /^\+?P(?:(\d+)W|(?:(\d+)D)?(T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/i.exec(duration.value);
   if (!parts) return null;
-  const [, hours = "0", minutes = "0", seconds = "0"] = parts;
+  const [, weeks = "0", days = "0", time, hours = "0", minutes = "0", seconds = "0"] = parts;
+  const calendarDays = Number(weeks) * 7 + Number(days);
   const milliseconds = (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
-  if (!Number.isSafeInteger(milliseconds) || milliseconds <= 0) return null;
-  const end = new Date(Date.parse(start) + milliseconds);
+  if (time?.length === 1 || !Number.isSafeInteger(calendarDays) || !Number.isSafeInteger(milliseconds) ||
+      (calendarDays === 0 && milliseconds === 0)) return null;
+  return { calendarDays, milliseconds, hasTime: Boolean(time) };
+}
+
+function shiftCalendarDate(date: string, days: number): string | null {
+  const shifted = new Date(Date.parse(date) + days * 86_400_000);
+  return Number.isFinite(+shifted) && shifted.getUTCFullYear() <= 9999 ? shifted.toISOString().slice(0, 10) : null;
+}
+
+function timedDurationEnd(start: NonNullable<ReturnType<typeof instant>>, property: Property, duration: Property) {
+  const amount = parseDuration(duration);
+  if (!amount) return null;
+  let base = start.iso;
+  if (amount.calendarDays) {
+    const wallDate = property.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+    const date = shiftCalendarDate(wallDate, amount.calendarDays);
+    if (!date) return null;
+    const shifted = instant({ ...property, value: date.replace(/-/g, "") + property.value.slice(8) }, start.timeZone);
+    if (!shifted) return null;
+    base = shifted.iso;
+  }
+  const end = new Date(Date.parse(base) + amount.milliseconds);
   return Number.isFinite(+end) && end.getUTCFullYear() <= 9999 ? end.toISOString() : null;
 }
 
@@ -55,8 +77,10 @@ function calendarDate(property?: Property): string | null {
   return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === date ? date : null;
 }
 
-function allDayInterval(start: string, end: Property | undefined, timeZone: string) {
-  const nextDay = end ? calendarDate(end) : new Date(Date.parse(start) + 86_400_000).toISOString().slice(0, 10);
+function allDayInterval(start: string, end: Property | undefined, duration: Property | undefined, timeZone: string) {
+  const amount = duration ? parseDuration(duration) : null;
+  if (duration && (!amount || amount.hasTime)) return null;
+  const nextDay = end ? calendarDate(end) : shiftCalendarDate(start, amount?.calendarDays ?? 1);
   if (!nextDay || nextDay <= start) return null;
   const starts = localSlotInstants(start, "00:00", timeZone);
   const ends = localSlotInstants(nextDay, "00:00", timeZone);
@@ -78,12 +102,12 @@ function readEvent(properties: Map<string, Property>, browserTimeZone?: string):
   if (!uid || uid.length > 512 || !title || title.length > 160 ||
     /[\u0000-\u001f\u007f]/.test(title + uid)) return null;
   const date = calendarDate(startProperty);
-  if (date && browserTimeZone && !duration) {
-    const interval = allDayInterval(date, endProperty, browserTimeZone);
+  if (date && browserTimeZone) {
+    const interval = allDayInterval(date, endProperty, duration, browserTimeZone);
     return interval ? { uid, title, ...interval } : null;
   }
   const end = instant(endProperty, browserTimeZone);
-  const endsAt = duration && start ? elapsedEnd(start.iso, duration) : end?.iso;
+  const endsAt = duration && start && startProperty ? timedDurationEnd(start, startProperty, duration) : end?.iso;
   if (!start || !endsAt || start.iso >= endsAt) return null;
   return { uid, title, startsAt: start.iso, endsAt, timeZone: start.timeZone,
     ...((start.floating || end?.floating) && { floatingTimeZone: browserTimeZone }) };
