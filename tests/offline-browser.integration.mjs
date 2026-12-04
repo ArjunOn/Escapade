@@ -985,7 +985,38 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Continue with cancel');
       await until(() => evaluate(`${reservations}?.textContent.includes("Reservation cancelled.")`), 'reservation cancelled');
       await openPlannerAs(0);
-      await createHoldInPlanner();
+      await evaluate(`(() => {
+        const fetchOriginal = window.fetch.bind(window);
+        window.holdAttempts = [];
+        window.fetch = async (url, options) => {
+          const response = await fetchOriginal(url, options);
+          if (url !== '/api/v1/reservations' || options?.method !== 'POST') return response;
+          const { inventoryId, operationId } = JSON.parse(options.body);
+          window.holdAttempts.push({ status: response.status, operationId });
+          if (window.holdAttempts.length !== 1 || response.status !== 201) return response;
+          const { hold } = await response.json();
+          const release = await fetchOriginal(url, {
+            method: 'DELETE', headers: options.headers,
+            body: JSON.stringify({ inventoryId, holdId: hold.id, confirmed: true, action: 'release' })
+          });
+          if (!release.ok) throw new Error('Could not release synthetic hold');
+          return new Response(null, { status: 500 });
+        };
+      })()`);
+      const inventoryField = 'document.querySelector("input[name=inventoryCode]")';
+      await until(() => evaluate(`Boolean(${inventoryField})`), 'eligible hold controls visible');
+      await evaluate(`${inventoryField}.focus()`);
+      await send('Input.insertText', { text: inventoryCode });
+      await clickButton('Request hold');
+      await until(() => evaluate(`${reservations}?.textContent.includes("Could not verify the hold.")`), 'server failure reports uncertainty');
+      await clickButton('Request hold');
+      await until(() => evaluate(`${reservations}?.textContent.includes("The previous hold is closed.")`), 'closed hold allows a new request');
+      await until(() => evaluate(`${reservations}?.textContent.includes("released · 1 place")`), 'closed hold history refreshed');
+      await clickButton('Request hold');
+      await until(() => evaluate(`${reservations}?.textContent.includes("Places held.")`), 'fresh hold requested');
+      assert.deepEqual(await evaluate('window.holdAttempts.map(attempt => attempt.status)'), [201, 409, 201]);
+      assert.equal(await evaluate(`window.holdAttempts[0].operationId === window.holdAttempts[1].operationId &&
+        window.holdAttempts[1].operationId !== window.holdAttempts[2].operationId`), true);
       await clickButton('Release hold');
       await clickButton('Continue with release');
       await until(() => evaluate(`${reservations}?.textContent.includes("Hold released.")`), 'hold released');

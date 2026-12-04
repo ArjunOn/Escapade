@@ -73,6 +73,18 @@ export function PlannerReservations({ subject }: { subject: string }) {
         body: JSON.stringify({ inventoryId, quantity: places, operationId: draft.current.operationId }),
       });
       if (!response.ok) {
+        if (response.status >= 500) throw new Error();
+        if (response.status === 409) {
+          const { code } = await response.json();
+          if (code === "hold_closed") {
+            const refreshed = await readReservations(subject);
+            if (!refreshed) throw new Error();
+            setPage(refreshed);
+            draft.current = null;
+            setError("The previous hold is closed. Request a new hold to check current availability.");
+            return;
+          }
+        }
         setError("Could not hold those places. Check the code and availability.");
         return;
       }

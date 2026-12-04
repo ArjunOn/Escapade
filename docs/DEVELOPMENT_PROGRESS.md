@@ -1004,3 +1004,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium now simulates losing the response after the server creates a hold. The planner preserves both inputs, retries with the same operation ID, and recovers exactly one hold. The recovered hold can still be confirmed and cancelled.
 - Scoped lint and the local production build, two-account HTTP, Chromium, and disposable PostgreSQL replay, schema parity, and restore passed.
+
+## M6 recovery from a closed hold
+
+- The planner preserves the operation ID after a server error. If replay reports that the hold is closed, it refreshes history and waits for an explicit new request before generating a new operation ID.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified the initial commit, replay of the same operation after a simulated server error, the closed response, and a fresh hold with a different operation ID.
