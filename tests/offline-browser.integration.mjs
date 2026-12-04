@@ -373,6 +373,34 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const schedule = 'document.querySelector("#synced-schedule")';
     const hasSavedSlot = `${schedule}?.querySelector("ul")?.textContent.includes(${JSON.stringify(title)})`;
     await until(() => evaluate(hasSavedSlot), 'synced slot rendered');
+    const renderedContrast = `(() => {
+      const root = ${schedule};
+      const luminance = color => {
+        const channels = color.match(/[\\d.]+/g).slice(0, 3).map(channel => Number(channel) / 255);
+        const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+        return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+      };
+      const contrast = (element, surface) => {
+        const a = luminance(getComputedStyle(element).color);
+        const b = luminance(getComputedStyle(surface).backgroundColor);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      };
+      const button = root.querySelector('form button[type="submit"]');
+      return [contrast(root.querySelector('h2'), root), contrast(root.querySelector('li p:nth-child(2)'), root),
+        contrast(button, button)];
+    })()`;
+    const initialTheme = await until(() => evaluate('document.documentElement.dataset.theme'), 'planner theme applied');
+    const toggleTheme = async theme => {
+      await evaluate(`document.querySelector('button[aria-label="Switch to ${theme} mode"]').click()`);
+      await until(() => evaluate(`document.documentElement.dataset.theme === "${theme}"`), theme + ' theme applied');
+    };
+    const alternateTheme = initialTheme === 'dark' ? 'light' : 'dark';
+    const verifyContrast = theme => until(async () => (await evaluate(renderedContrast)).every(ratio => ratio >= 4.5),
+      theme + ' planner text and primary action meet 4.5:1 after theme transitions');
+    await verifyContrast(initialTheme);
+    await toggleTheme(alternateTheme);
+    await verifyContrast(alternateTheme);
+    await toggleTheme(initialTheme);
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
     await until(() => evaluate(`${schedule}.textContent.includes("It may be out of date.")`), 'offline freshness notice');

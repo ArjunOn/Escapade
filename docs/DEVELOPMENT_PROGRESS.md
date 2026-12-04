@@ -1141,3 +1141,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium’s accessibility tree exposes the mobile navigation control and its expanded state. It exposes the named navigation only while open. The settings dialog and close control are named, and the background account control is absent from the tree until dismissal.
 - Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore. Manual screen-reader verification remains open.
+
+## M1/M10 rendered planner contrast
+
+- Primary buttons use a dark foreground on the brighter dark-theme button backgrounds. Chromium checks the rendered synced schedule heading, secondary text, and primary action against a 4.5:1 threshold in both themes.
+- Contrast unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. The initial browser run sampled a theme transition mid-animation. The corrected test waits for the rendered colors to settle. Other components and manual accessibility acceptance remain open.
