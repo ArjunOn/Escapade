@@ -1222,3 +1222,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The planner forecast can switch between Fahrenheit and Celsius using the same loaded response. It uses the browser’s number formatting and labels the unit. Fahrenheit remains the initial display on each planner visit.
 - Scoped lint and the full local verifier passed. Chromium checked 50°F and 10°C for the same synthetic response and verified the switch did not send another weather request.
+
+## M9 paginated owner availability access history
+
+- Owners can load older access records in pages of 25, including for revoked grants. Continuation cursors are scoped to the account and grant. Timestamps with the same value are ordered using the record ID so they are neither skipped nor repeated.
+- All 73 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified tied timestamps and foreign-account denial. Chromium loaded both pages through Availability sharing.

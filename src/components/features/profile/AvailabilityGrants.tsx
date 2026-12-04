@@ -12,7 +12,7 @@ const displayTime = (value: string) => new Date(value).toLocaleString();
 
 export function AvailabilityGrants({ subject }: { subject: string }) {
   const [page, setPage] = useState<GrantPage | null>(null);
-  const [access, setAccess] = useState<{ id: string; timestamps: string[] } | null>(null);
+  const [access, setAccess] = useState<{ id: string; timestamps: string[]; next?: string } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,10 +50,15 @@ export function AvailabilityGrants({ subject }: { subject: string }) {
     });
   }
 
-  function history(id: string) {
-    void run(new URLSearchParams({ id }), async response => {
-      const result: { access: { accessedAt: string[] } } = await response.json();
-      setAccess({ id, timestamps: result.access.accessedAt });
+  function history(id: string, after?: string) {
+    const query = new URLSearchParams({ id });
+    if (after) query.set("accessAfter", after);
+    void run(query, async response => {
+      const result: { access: { accessedAt: string[]; next?: string } } = await response.json();
+      setAccess(previous => ({
+        id, timestamps: [...(after && previous?.id === id ? previous.timestamps : []), ...result.access.accessedAt],
+        next: result.access.next,
+      }));
     });
   }
 
@@ -144,6 +149,8 @@ export function AvailabilityGrants({ subject }: { subject: string }) {
           ? <ul aria-label="Recent access times">{access.timestamps.map((value, index) =>
             <li key={value + index}>{displayTime(value)}</li>)}</ul>
           : <p role="status">No recorded access.</p>)}
+        {access?.id === grant.id && access.next && <button type="button" className="btn-secondary" disabled={busy}
+          onClick={() => history(grant.id, access.next)}>Load older access times</button>}
         {!grant.revokedAt && !expired && (confirmId === grant.id ? <>
           <p>Revoke future access to your availability for this grant?</p>
           <button type="button" className="btn-secondary" disabled={busy}

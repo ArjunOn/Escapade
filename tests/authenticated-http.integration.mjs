@@ -812,6 +812,19 @@ try {
     const revoked = await request(owner, 'GET', grantsPath, 200, undefined, ownerSubject);
     assert.ok(revoked.grants[0].revokedAt);
     assert.equal((await request(owner, 'GET', grantPath, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
+    const older = new Date(+accessTime - 1000);
+    await fixtureDb.psAiaAvailabilityAccess.createMany({
+      data: Array.from({ length: 25 }, () => ({ grantId: seededGrant.id, accessedAt: older })),
+    });
+    const firstPage = (await request(owner, 'GET', grantPath, 200, undefined, ownerSubject)).access;
+    assert.ok(firstPage.next);
+    assert.deepEqual(firstPage.accessedAt, [accessTime.toISOString(), ...Array(24).fill(older.toISOString())]);
+    const nextPage = grantPath + '&accessAfter=' + firstPage.next;
+    assert.deepEqual((await request(owner, 'GET', nextPage, 200, undefined, ownerSubject)).access,
+      { consumerId: 'fixture-consumer', accessedAt: [older.toISOString()] });
+    await request(other, 'GET', nextPage, 404, undefined, grantOtherSubject);
+    await request(owner, 'GET', grantPath + '&accessAfter=missing-cursor', 404, undefined, ownerSubject);
+    await request(owner, 'GET', grantsPath + '?accessAfter=' + firstPage.next, 400, undefined, ownerSubject);
   } finally {
     await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: seededGrant.id } });
   }
@@ -942,7 +955,7 @@ try {
         const grant = await fixtureDb.psAiaAvailabilityGrant.create({
           data: { userId: exportOwner.id, consumerId: 'browser-fixture-consumer', startsAt: now,
             endsAt: new Date(+now + 3600_000), expiresAt: new Date(+now + 3600_000),
-            accesses: { create: { accessedAt: now } } },
+            accesses: { create: Array.from({ length: 26 }, (_, index) => ({ accessedAt: new Date(+now - index * 1000) })) } },
         });
         try {
           await check(grant.id);

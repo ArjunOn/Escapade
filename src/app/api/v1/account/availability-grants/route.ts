@@ -34,7 +34,10 @@ async function handle(request: Request) {
     if (request.method === "GET" && query.size === 1 && query.get("options") === "1") return respond({ consumers });
     const id = query.get("id");
     const after = query.get("after");
+    const accessAfter = query.get("accessAfter");
     if ((id !== null && !availabilityGrantId.test(id)) || (after !== null && !availabilityGrantId.test(after)) ||
+        (accessAfter !== null && (!id || request.method !== "GET" || !availabilityGrantId.test(accessAfter))) ||
+        query.getAll("accessAfter").length > 1 ||
         (id !== null && after !== null) || query.getAll("id").length > 1 || query.getAll("after").length > 1) {
       return respond({ code: "invalid_grant_query" }, 400);
     }
@@ -44,7 +47,7 @@ async function handle(request: Request) {
         ? new Response(null, { status: 204, headers }) : respond({ code: "grant_unavailable" }, 404);
     }
     if (id) {
-      const access = await listPsAiaAvailabilityAccess(db, owner.id, id);
+      const access = await listPsAiaAvailabilityAccess(db, owner.id, id, accessAfter ?? undefined);
       return access ? respond({ access }) : respond({ code: "grant_unavailable" }, 404);
     }
     return respond(await listPsAiaAvailabilityGrants(db, owner.id, after));

@@ -128,15 +128,27 @@ export async function readGrantedPsAiaAvailability(
 }
 
 export async function listPsAiaAvailabilityAccess(
-  db: Pick<PrismaClient, "psAiaAvailabilityGrant">, ownerId: string, grantId: string,
+  db: Pick<PrismaClient, "psAiaAvailabilityGrant" | "psAiaAvailabilityAccess">,
+  ownerId: string, grantId: string, after?: string,
 ) {
+  const ownerScope = { id: grantId, userId: ownerId, user: { authUserId: { not: null } } };
+  const anchor = after ? await db.psAiaAvailabilityAccess.findFirst({
+    where: { id: after, grant: ownerScope }, select: { accessedAt: true },
+  }) : null;
+  if (after && !anchor) return null;
+  const limit = 25;
   const grant = await db.psAiaAvailabilityGrant.findFirst({
-    where: { id: grantId, userId: ownerId, user: { authUserId: { not: null } } },
+    where: ownerScope,
     select: { consumerId: true, accesses: {
-      orderBy: [{ accessedAt: "desc" }, { id: "desc" }], take: 25, select: { accessedAt: true },
+      where: anchor && after ? { OR: [
+        { accessedAt: { lt: anchor.accessedAt } }, { accessedAt: anchor.accessedAt, id: { lt: after } },
+      ] } : undefined,
+      orderBy: [{ accessedAt: "desc" }, { id: "desc" }], take: limit + 1, select: { id: true, accessedAt: true },
     } },
   });
-  return grant ? { consumerId: grant.consumerId, accessedAt: grant.accesses.map(access => access.accessedAt.toISOString()) } : null;
+  if (!grant) return null;
+  return { consumerId: grant.consumerId, accessedAt: grant.accesses.slice(0, limit).map(access => access.accessedAt.toISOString()),
+    ...(grant.accesses.length > limit && { next: grant.accesses[limit - 1].id }) };
 }
 
 export async function readConsumerPsAiaAvailability(

@@ -1103,7 +1103,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`${sharing}.textContent.includes("browser-fixture-consumer")`), 'owner grant displayed');
       assert.equal(await evaluate(`${sharing}.querySelector("input[readonly]").value`), grantId);
       await clickButton('View access history');
-      await until(() => evaluate(`${sharing}.querySelectorAll('[aria-label="Recent access times"] li').length === 1`), 'access history displayed');
+      const accessRows = `${sharing}.querySelectorAll('[aria-label="Recent access times"] li').length`;
+      await until(() => evaluate(`${accessRows} === 25`), 'first access history page displayed');
+      await clickButton('Load older access times');
+      await until(() => evaluate(`${accessRows} === 26 && !${sharing}.textContent.includes("Load older access times")`),
+        'older access appended and final page reached');
       await clickButton('Revoke availability access');
       await clickButton('Keep access');
       await clickButton('Revoke availability access');
