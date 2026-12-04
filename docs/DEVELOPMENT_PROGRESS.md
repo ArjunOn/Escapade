@@ -1009,3 +1009,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The planner preserves the operation ID after a server error. If replay reports that the hold is closed, it refreshes history and waits for an explicit new request before generating a new operation ID.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified the initial commit, replay of the same operation after a simulated server error, the closed response, and a fresh hold with a different operation ID.
+
+## M3 saved event retrieval
+
+- Saved Events resolves exact catalog IDs in bounded batches without the discovery radius or date window. The endpoint returns only upcoming active listings, preserves source warnings and URL sanitization, and marks ID lookup responses private and uncached.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP covered a listing outside the old radius and horizon, exclusion of inactive and missing IDs, duplicate IDs, and rejection of invalid or oversized requests. The Saved Events UI was not exercised in Chromium for this slice.

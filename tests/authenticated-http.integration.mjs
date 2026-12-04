@@ -380,6 +380,8 @@ try {
         catalogEvent('printmaking', hour + 60_000),
         { ...catalogEvent('rare archive stale', hour + 120_000), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
         { ...catalogEvent('rare archive unknown', hour + 180_000), sourceCheckedAt: null },
+        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118 },
+        { ...catalogEvent('saved inactive', hour), status: 'inactive' },
       ],
     });
   } finally {
@@ -394,6 +396,19 @@ try {
   assert.equal(byId.get('http-itinerary-unavailable').url, '');
   assert.equal(byId.get('http-itinerary-unavailable').imageUrl, null);
   assert.equal(byId.get('http-itinerary-rare-archive-unknown').sourceStatus.freshness, 'unknown');
+  const savedQuery = new URLSearchParams([
+    ['id', 'http-itinerary-saved-far-away'], ['id', 'http-itinerary-saved-inactive'],
+    ['id', 'http-itinerary-unavailable'], ['id', 'http-itinerary-unavailable'], ['id', 'missing'],
+  ]);
+  const savedResponse = await fetch(origin + '/api/events?' + savedQuery, { signal: AbortSignal.timeout(15000) });
+  assert.equal(savedResponse.status, 200);
+  assert.equal(savedResponse.headers.get('cache-control'), 'private, no-store');
+  const saved = await savedResponse.json();
+  assert.equal(saved.count, 2);
+  assert.deepEqual(saved.events.map(event => event.id), ['http-itinerary-unavailable', 'http-itinerary-saved-far-away']);
+  assert.equal(saved.events[0].imageUrl, null);
+  await request('', 'GET', '/api/events?id=', 400);
+  await request('', 'GET', '/api/events?' + Array(101).fill('id=missing').join('&'), 400);
   const listingPage = await fetch(origin + '/events/http-itinerary-unavailable', { signal: AbortSignal.timeout(15000) });
   assert.equal(listingPage.status, 200);
   const listingHtml = await listingPage.text();

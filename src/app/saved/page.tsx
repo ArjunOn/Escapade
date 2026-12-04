@@ -26,29 +26,38 @@ function getCatColor(cat?: string | null) {
 }
 
 export default function SavedPage() {
-  const { savedEventIds, toggleSavedEvent, userProfile } = useAppStore();
+  const { savedEventIds, toggleSavedEvent } = useAppStore();
   const { toast } = useToast();
   const [events, setEvents] = useState<CatalogEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedIds, setLoadedIds] = useState<string[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
 
   useEffect(() => {
+    if (!savedEventIds.length) return;
+    const controller = new AbortController();
     async function load() {
-      if (savedEventIds.length === 0) { setLoading(false); return; }
       try {
-        const lat = userProfile?.lat ?? 42.3314;
-        const lng = userProfile?.lng ?? -83.0458;
-        // Fetch a broad set and filter client-side by saved IDs
-        const res = await fetch(`/api/events?lat=${lat}&lng=${lng}&days=30&limit=100`);
-        if (res.ok) {
-          const data: { events?: CatalogEvent[] } = await res.json();
-          const saved = (data.events || []).filter((e) => savedEventIds.includes(e.id));
-          setEvents(saved);
+        const found: CatalogEvent[] = [];
+        for (let offset = 0; offset < savedEventIds.length; offset += 100) {
+          const query = new URLSearchParams();
+          for (const id of savedEventIds.slice(offset, offset + 100)) query.append("id", id);
+          const res = await fetch(`/api/events?${query}`, { signal: controller.signal });
+          if (!res.ok) throw new Error();
+          const data: { events: CatalogEvent[] } = await res.json();
+          found.push(...data.events);
         }
-      } catch (_) {}
-      finally { setLoading(false); }
+        if (controller.signal.aborted) return;
+        setEvents(found.sort((a, b) => Date.parse(a.startDateTime) - Date.parse(b.startDateTime)));
+        setLoadFailed(false);
+      } catch {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setLoadedIds(savedEventIds);
+      }
     }
-    load();
+    void load();
+    return () => controller.abort();
   }, [savedEventIds]);
 
   const handleUnsave = (id: string, title: string) => {
@@ -66,14 +75,18 @@ export default function SavedPage() {
         </p>
       </div>
 
-      {loading ? (
+      {savedEventIds.length > 0 && loadedIds !== savedEventIds ? (
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-6 h-6 animate-spin text-[var(--color-primary)]" />
         </div>
-      ) : events.length === 0 ? (
+      ) : savedEventIds.length > 0 && loadFailed ? (
+        <p role="alert">Could not load saved events. Refresh the page to try again.</p>
+      ) : !savedEventIds.length || events.length === 0 ? (
         <div className="card p-12 text-center">
           <Star className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
-          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">No saved events yet</h3>
+          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">
+            {savedEventIds.length ? "No upcoming saved events available" : "No saved events yet"}
+          </h3>
           <p className="text-sm text-[var(--color-text-secondary)] mb-4">
             Star events on the Discover page to save them here.
           </p>

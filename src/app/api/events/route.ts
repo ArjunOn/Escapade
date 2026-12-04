@@ -21,6 +21,10 @@ function haversineMiles(lat1: number, lng1: number, lat2: number, lng2: number):
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
+  const ids = searchParams.getAll("id");
+  if (ids.length > 100 || ids.some(id => !/^[A-Za-z0-9_-]{1,100}$/.test(id))) {
+    return NextResponse.json({ error: "Invalid event IDs" }, { status: 400 });
+  }
   const lat = parseFloat(searchParams.get("lat") || String(DEFAULT_LAT));
   const lng = parseFloat(searchParams.get("lng") || String(DEFAULT_LNG));
   const radius = parseFloat(searchParams.get("radius") || String(DEFAULT_RADIUS_MI));
@@ -35,6 +39,19 @@ export async function GET(request: NextRequest) {
   endDate.setDate(endDate.getDate() + daysAhead);
 
   try {
+    const serialize = (event: Awaited<ReturnType<typeof prisma.externalEvent.findMany>>[number]) => ({
+      ...event, url: safeEventUrl(event.url) ?? "", imageUrl: safeEventUrl(event.imageUrl),
+      sourceStatus: eventSourceStatus(event.sourceCheckedAt, startDate),
+    });
+    if (ids.length) {
+      const events = await prisma.externalEvent.findMany({
+        where: { id: { in: ids }, status: "active", startDateTime: { gte: startDate } },
+        orderBy: [{ startDateTime: "asc" }, { id: "asc" }],
+      });
+      return NextResponse.json({ events: events.map(serialize), count: events.length }, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     const where: Prisma.ExternalEventWhereInput = {
       status: "active",
       startDateTime: { gte: startDate, lte: endDate },
@@ -61,10 +78,7 @@ export async function GET(request: NextRequest) {
         return haversineMiles(lat, lng, e.lat, e.lng) <= radius;
       })
       .slice(0, limit)
-      .map(event => ({
-        ...event, url: safeEventUrl(event.url) ?? "", imageUrl: safeEventUrl(event.imageUrl),
-        sourceStatus: eventSourceStatus(event.sourceCheckedAt, startDate),
-      }));
+      .map(serialize);
 
     return NextResponse.json({ events: filtered, count: filtered.length });
   } catch (error) {
