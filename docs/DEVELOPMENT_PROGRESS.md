@@ -974,3 +974,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The group expense API requires an operation ID. A new protected table records successful operations in the same transaction as allocation. An old operation cannot recreate a withdrawn split, including after a replacement is created. A deliberately new operation can allocate the expense again. The migration adds an empty table without changing existing allocations.
 - Prisma client generation, scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration replay, parity, and restore passed. HTTP exercised exact replay and rejection of the old request both before and after reallocation.
+
+## M4/M5 split replay after group rejoining
+
+- The disposable database fixture verifies that a member can rejoin by fresh invitation while an old split operation still cannot restore the allocation retracted on departure. A fresh operation can create a replacement, and the old allocation ID stays unavailable.
+- Scoped lint and isolated PostgreSQL migration, replay, schema parity, and restore passed. The fixture also verifies row-level security is enabled on the split operation table. This checkpoint adds database regression coverage.

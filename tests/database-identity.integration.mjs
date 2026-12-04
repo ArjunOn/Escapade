@@ -291,13 +291,23 @@ try {
   assert.equal(await readGroupExpenseShare(db, group.id, owner.id, publishedExpense.id), null);
   assert.equal(await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id), null);
   assert.equal((await db.budgetExpense.findUniqueOrThrow({ where: { id: 'expense-a' } })).amountMinor, 9007199254740997n);
+  const newInvitation = await invitePlanningGroupMember(db, group.id, owner.id, first.id, 'VIEWER');
+  assert.ok(newInvitation && newInvitation !== renewed);
+  assert.equal(await acceptPlanningGroupInvitation(db, group.id, first.id, newInvitation), true);
+  assert.deepEqual(await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants, 'fixture-split'),
+    { outcome: 'conflict' });
+  assert.equal(await db.groupExpenseAllocation.count({ where: { groupId: group.id } }), 0);
+  const newAllocation = await saveGroupExpenseAllocation(db, group.id, owner.id, 'expense-a', participants, 'fixture-split-new');
+  assert.equal(newAllocation.created, true);
+  assert.notEqual(newAllocation.id, publishedExpense.id);
+  assert.equal(await readGroupExpenseShare(db, group.id, first.id, publishedExpense.id), null);
   console.log('Verified exact group expense allocations, participant-only reads and revocation.');
   const protectedTables = await db.$queryRaw`
     SELECT relname FROM pg_class
-    WHERE relname IN ('GroupItineraryItem', 'PlanningGroup', 'PlanningGroupMember') AND relrowsecurity
+    WHERE relname IN ('GroupExpenseOperation', 'GroupItineraryItem', 'PlanningGroup', 'PlanningGroupMember') AND relrowsecurity
     ORDER BY relname
   `;
-  assert.deepEqual(protectedTables, [{ relname: 'GroupItineraryItem' }, { relname: 'PlanningGroup' }, { relname: 'PlanningGroupMember' }]);
+  assert.deepEqual(protectedTables, [{ relname: 'GroupExpenseOperation' }, { relname: 'GroupItineraryItem' }, { relname: 'PlanningGroup' }, { relname: 'PlanningGroupMember' }]);
   await db.planningGroup.delete({ where: { id: group.id } });
   await db.plannerSlot.deleteMany({ where: { id: { in: [ownerSlot.id, editorSlot.id] } } });
   const inventory = await db.marketplaceInventory.create({ data: { capacity: 1, currency: 'JPY', unitPriceMinor: 9007199254740993n } });
