@@ -1035,3 +1035,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Itinerary drafting applies the shared 24-hour source freshness rule before limiting catalog candidates. General discovery still returns stale listings with their source status.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The HTTP fixture placed 150 stale, unchecked, or future-checked listings before a fresh match and verified the draft still selected that match. Chromium was not rerun for this API change.
+
+## M1 itinerary budget window before the candidate limit
+
+- Drafting resolves the owned budget before querying the catalog. The query requires a valid event interval fully inside the draft window before it limits candidates. A catalog failure returns an error for drafting.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified selection of an eligible event preceded by 150 events ending outside the owned budget period. Chromium was not rerun for this API change.

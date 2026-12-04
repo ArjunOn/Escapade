@@ -182,19 +182,6 @@ export async function POST(request: NextRequest) {
     const now = new Date();
     const twoWeeksOut = new Date(now.getTime() + 14 * 86_400_000);
 
-    // Fetch events from DB (falls back to client-provided events)
-    let allEvents: PlannerEvent[] = [];
-    let catalogVerified = false;
-    try {
-      allEvents = await findNearbyCatalog({
-        lat, lng, radius: 30, from: now, to: twoWeeksOut, limit: 150,
-        sourceFreshAt: intent === "planning" ? now : undefined,
-      });
-      catalogVerified = true;
-    } catch {
-      allEvents = body.nearbyEvents || [];
-    }
-
     if (intent === "planning") {
       const budgetId = body.budgetId ?? null;
       if (budgetId !== null && (typeof budgetId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(budgetId))) {
@@ -215,12 +202,13 @@ export async function POST(request: NextRequest) {
           "startsAt" in slot && typeof slot.startsAt === "string" && "endsAt" in slot && typeof slot.endsAt === "string")
         : [];
       const budget = constraints?.budget;
-      const from = Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime());
-      const to = Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime());
-      const eligible = catalogVerified ? allEvents.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent" &&
-        new Date(event.startDateTime).getTime() >= from &&
-        event.endDateTime && new Date(event.endDateTime).getTime() <= to &&
-        fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null)) : [];
+      const from = new Date(Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime()));
+      const to = new Date(Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime()));
+      const candidates = from < to
+        ? await findNearbyCatalog({ lat, lng, radius: 30, from, to, limit: 150, sourceFreshAt: now })
+        : [];
+      const eligible = candidates.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent" &&
+        event.endDateTime && fitsOwnedAvailability(event.startDateTime, event.endDateTime, constraints?.availability ?? null));
       const interests = [...new Set([...(constraints?.preferences?.interests ?? userPrefs), ...(constraints?.memoryInterests ?? [])])];
       const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
@@ -232,11 +220,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: true, plan: renderItinerary(itinerary), itinerary, intent,
         approvalBudgetId: approval ? budget?.id : null, approvalId: approval?.id ?? null,
-        eventsUsed: itinerary.items.length, totalEvents: allEvents.length,
+        eventsUsed: itinerary.items.length, totalEvents: candidates.length,
         provider: "deterministic", timestamp: new Date().toISOString(),
       });
     }
 
+    let allEvents: PlannerEvent[];
+    try {
+      allEvents = await findNearbyCatalog({ lat, lng, radius: 30, from: now, to: twoWeeksOut, limit: 150 });
+    } catch {
+      allEvents = body.nearbyEvents || [];
+    }
     const relevantEvents = retrieveRelevantEvents(
       allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
     );

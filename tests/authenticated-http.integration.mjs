@@ -395,6 +395,12 @@ try {
           sourceCheckedAt: index < 148 ? new Date(Date.now() - 2 * 86_400_000)
             : index === 148 ? null : new Date(Date.now() + 86_400_000),
         })),
+        { ...catalogEvent('within budget window', hour), lat: 20, lng: 20 },
+        ...Array.from({ length: 150 }, (_, index) => ({
+          ...catalogEvent('budget overrun ' + index, hour - 60_000),
+          lat: 20, lng: 20,
+          endDateTime: new Date(Date.parse(budget.endsAt) + hourMs),
+        })),
       ],
     });
   } finally {
@@ -448,6 +454,8 @@ try {
     assert.deepEqual(geographicDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-' + eventId]);
   }
   await request(other, 'POST', draftPath, 404, planning);
+  const boundedDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 20, lng: 20 });
+  assert.deepEqual(boundedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-budget-window']);
   const draft = await request(owner, 'POST', draftPath, 200, planning);
   assert.equal(draft.provider, 'deterministic');
   assert.equal(draft.approvalBudgetId, created.budget.id);

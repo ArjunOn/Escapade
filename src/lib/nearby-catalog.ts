@@ -30,7 +30,9 @@ export function findNearbyCatalog({ lat, lng, radius, from, to, limit, free, max
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
       ${sourceFreshAt ? Prisma.sql`AND "sourceCheckedAt" BETWEEN
         ${new Date(sourceFreshAt.getTime() - EVENT_SOURCE_FRESHNESS_MS)}::timestamptz
-        AND ${sourceFreshAt}::timestamptz` : Prisma.empty}
+        AND ${sourceFreshAt}::timestamptz
+        AND "endDateTime" > "startDateTime"
+        AND "endDateTime" <= (${to.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
       AND (
         ("isVirtual" AND (lat IS NULL OR lng IS NULL))
         OR (
