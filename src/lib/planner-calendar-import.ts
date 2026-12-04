@@ -177,7 +177,8 @@ function ruleDates(rule: Property, start: Property, resolve: (property: Property
     if (!date) return null;
     const candidate = { ...start, value: date.replace(/-/g, "") + start.value.slice(8) };
     const key = resolve(candidate);
-    if (!key) return null;
+    // An ambiguous or missing local start does not consume an occurrence.
+    if (!key) continue;
     if (last && key > last) break;
     if (dates.length === 99) return null;
     dates.push(candidate);

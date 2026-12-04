@@ -86,6 +86,17 @@ test('weekly weekday rules use the configured week start for interval and count'
   assert.deepEqual(days('sunday'), ['2026-11-04', '2026-11-15', '2026-11-18']);
 });
 
+test('daily rules skip unavailable local starts without losing later occurrences', () => {
+  const zoned = ';TZID=America/New_York:';
+  const spring = event('spring', zoned + '20260307T023000', zoned + '20260307T030000', ['RRULE:FREQ=DAILY;COUNT=3']);
+  const fall = event('fall', zoned + '20261031T013000', zoned + '20261031T020000',
+    ['RRULE:FREQ=DAILY;UNTIL=20261102T063000Z']);
+  const result = parsePlannerCalendar(calendar(spring, fall));
+  const starts = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt);
+  assert.deepEqual(starts('spring'), ['2026-03-07T07:30:00.000Z', '2026-03-09T06:30:00.000Z', '2026-03-10T06:30:00.000Z']);
+  assert.deepEqual(starts('fall'), ['2026-10-31T05:30:00.000Z', '2026-11-02T06:30:00.000Z']);
+});
+
 test('monthly rules skip missing dates without consuming the occurrence count', () => {
   const monthly = (uid, rule) => event(uid, ':20260131T090000Z', ':20260131T093000Z',
     ['RRULE:FREQ=MONTHLY;' + rule]);

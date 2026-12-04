@@ -1115,3 +1115,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Yearly rules preserve the original month and day. Missing dates are skipped without consuming the count, including February 29 in non-leap century years.
 - All 65 unit tests, scoped lint, and TypeScript checking passed. The regression covers the 2100 century exception, an inclusive end date, and the duration of an all-day occurrence. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 recurring calendar starts at daylight-saving transitions
+
+- A generated occurrence with a missing or ambiguous local start is skipped. Other occurrences remain importable, and a skipped start does not consume the count.
+- All 66 unit tests, scoped lint, TypeScript checking, the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered both clock transitions, and Chromium reran the calendar import workflow.
