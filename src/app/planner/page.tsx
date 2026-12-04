@@ -74,6 +74,8 @@ export default function PlannerPage() {
       fullWeekday: new Intl.DateTimeFormat(locales, { weekday: "long", timeZone: "UTC" }),
       day: new Intl.NumberFormat(locales, { useGrouping: false }),
       time: new Intl.DateTimeFormat(locales, { hour: "numeric", minute: "2-digit" }),
+      forecastDay: new Intl.DateTimeFormat(locales, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }),
+      precipitation: new Intl.NumberFormat(locales, { style: "percent" }),
       temperature: new Intl.NumberFormat(locales, {
         style: "unit", unit: temperatureUnit, unitDisplay: "short", maximumFractionDigits: 0,
       }),
@@ -232,7 +234,7 @@ export default function PlannerPage() {
             </select>
           </label>
           <div className="grid grid-cols-7 gap-1">
-            {weather.slice(0, 7).map((day, i) => {
+            {weather.map(day => {
               const date = new Date(day.date + "T00:00:00");
               const hasOutdoor = activitiesInWeek.some(a =>
                 isSameDay(parseISO(a.date), date) && isOutdoorEvent(a.category)
@@ -243,16 +245,16 @@ export default function PlannerPage() {
                   "flex flex-col items-center gap-0.5 p-1.5 rounded-lg text-center",
                   rainy && hasOutdoor ? "bg-amber-50 border border-amber-200" : "bg-[var(--color-bg-alt)]"
                 )}>
-                  <span className="text-[10px] font-medium text-[var(--color-text-secondary)]">
-                    {i === 0 ? "Today" : presentation.weekday.format(date)}
-                  </span>
-                  <span className="text-base">{day.icon}</span>
+                  <time dateTime={day.date} className="text-[10px] font-medium text-[var(--color-text-secondary)]">
+                    {presentation.forecastDay.format(new Date(day.date + "T00:00:00Z"))}
+                  </time>
+                  <span className="text-base" role="img" aria-label={day.description}>{day.icon}</span>
                   <span className="text-[10px] text-[var(--color-text-primary)] font-medium">
                     {presentation.temperature.format(temperatureUnit === "celsius" ? day.temperatureMaxCelsius
                       : day.temperatureMaxCelsius * 9 / 5 + 32)}
                   </span>
                   {rainy && (
-                    <span className="text-[9px] text-blue-500 font-medium">{day.precipitationProbability}%</span>
+                    <span className="text-[9px] text-blue-500 font-medium">{presentation.precipitation.format(day.precipitationProbability / 100)}</span>
                   )}
                   {rainy && hasOutdoor && (
                     <CloudRain className="w-3 h-3 text-amber-500" aria-label="Rain warning for outdoor activity" />

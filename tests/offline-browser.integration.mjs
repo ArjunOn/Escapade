@@ -86,8 +86,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
           cache: options?.cache, redirect: options?.redirect,
         });
         return Promise.resolve(Response.json({daily: {
-          time: ["2026-11-26"], weather_code: [63], temperature_2m_max: [10], temperature_2m_min: [3],
-          precipitation_probability_max: [75],
+          time: ["2026-11-31", "2026-11-26"], weather_code: [63, 63], temperature_2m_max: [10, 10], temperature_2m_min: [3, 3],
+          precipitation_probability_max: [75, 75],
         }}));
       };
     })()`;
@@ -275,6 +275,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(weatherRequest.redirect, 'error');
     const forecastSection = 'document.querySelector(\'section[aria-label="Seven-day forecast"]\')';
     assert.equal(await evaluate(`${forecastSection}.textContent.includes("50°F")`), true);
+    assert.deepEqual(await evaluate(`[...${forecastSection}.querySelectorAll("time")].map(day => day.dateTime)`), ['2026-11-26']);
+    assert.equal(await evaluate(`${forecastSection}.querySelector("time").textContent.trim() ===
+      new Intl.DateTimeFormat(navigator.languages, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
+        .format(new Date("2026-11-26T00:00:00Z"))`), true);
+    assert.equal(await evaluate(`${forecastSection}.querySelector('[role="img"]').ariaLabel`), 'Rain');
     await evaluate(`(() => {
       const unit = ${forecastSection}.querySelector("select");
       unit.value = "celsius";
@@ -1450,7 +1455,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await evaluate(`${addListing}.focus()`);
     assert.equal(await evaluate('document.querySelector("dialog[open]").contains(document.activeElement)'), true);
     await press('Escape', 'Escape', 27);
-    await until(() => evaluate(`!document.querySelector("dialog[open]") && document.activeElement === ${addListing}`),
+    await until(() => evaluate(`!document.querySelector("dialog") && document.activeElement === ${addListing}`),
       'Escape closes listing dialog and restores listing focus');
     async function saveCatalogListing() {
       await evaluate(`${addListing}.click()`);

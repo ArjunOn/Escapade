@@ -63,6 +63,8 @@ export async function getWeatherForecast(lat: number, lng: number, signal: Abort
       if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
           !Number.isFinite(code) || !Number.isFinite(maximum) || !Number.isFinite(minimum) ||
           !Number.isFinite(rain) || rain < 0 || rain > 100) return [];
+      const calendarDay = new Date(date + "T00:00:00.000Z");
+      if (!Number.isFinite(+calendarDay) || calendarDay.toISOString().slice(0, 10) !== date) return [];
       const wmo = WMO[code] ?? { desc: "Unknown", icon: "🌡️" };
       return [{
         date,

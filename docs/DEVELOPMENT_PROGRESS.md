@@ -1272,3 +1272,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The loopback-only cleanup command has an explicit itinerary draft mode. It counts expired drafts by default and removes them with --apply. The existing memory mode keeps its behavior.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The fixture showed dry-run preservation, deletion of the expired draft, and survival of live drafts for both accounts. Chromium was not rerun for this maintenance change. Scheduled production execution remains open.
+
+## M3/M8 localized forecast dates
+
+- Forecast cards show the actual forecast date and localized rain percentage. The response parser rejects impossible dates, and weather icons expose the condition as an accessible name.
+- Scoped lint and the full local verifier passed. Chromium checked the localized date, omission of an impossible date, and the rain icon name. The first run timed out reopening the saved-event dialog after Escape. The fixture now waits for the dialog to unmount before reopening, and the rerun passed.
