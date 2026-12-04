@@ -95,6 +95,18 @@ test('monthly rules skip missing dates without consuming the occurrence count', 
   assert.deepEqual(days('until'), ['2026-01-31', '2026-03-31', '2026-05-31', '2026-07-31']);
 });
 
+test('yearly rules preserve the month and day through non-leap years and century boundaries', () => {
+  const yearly = (uid, rule) => event(uid, ';VALUE=DATE:20960229', ';VALUE=DATE:20960301',
+    ['RRULE:FREQ=YEARLY;' + rule]);
+  const source = calendar(yearly('count', 'COUNT=3'), yearly('until', 'INTERVAL=2;UNTIL=21040229'));
+  const rows = parsePlannerCalendar(source, 'UTC').events;
+  const starts = uid => rows.filter(row => row.uid === uid).map(row => row.startsAt.slice(0, 10));
+  assert.deepEqual(starts('count'), ['2096-02-29', '2104-02-29', '2108-02-29']);
+  assert.deepEqual(starts('until'), ['2096-02-29', '2104-02-29']);
+  assert.deepEqual(rows.filter(row => row.uid === 'until').map(row => row.endsAt.slice(0, 10)),
+    ['2096-03-01', '2104-03-01']);
+});
+
 test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {
   const floating = event('floating', ':20261101T030015', ':20261101T040000');
   const ambiguous = event('ambiguous', ':20261101T013000', ':20261101T030000');

@@ -1110,3 +1110,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Monthly rules repeat on the start date’s day of the month. Months missing that day do not consume the occurrence count. The existing interval, inclusive end date, and preview limits apply.
 - All 64 unit tests, scoped lint, and TypeScript checking passed. The regression checks a January 31 series with count and inclusive end-date limits. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 yearly calendar recurrence
+
+- Yearly rules preserve the original month and day. Missing dates are skipped without consuming the count, including February 29 in non-leap century years.
+- All 65 unit tests, scoped lint, and TypeScript checking passed. The regression covers the 2100 century exception, an inclusive end date, and the duration of an all-day occurrence. Chromium and PostgreSQL were not rerun for this parser change.
