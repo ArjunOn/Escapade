@@ -1,7 +1,7 @@
 import { localSlotInstants } from "./planner-timezone.ts";
 
 export const maxCalendarBytes = 256 * 1024;
-type CalendarEvent = { uid: string; title: string; startsAt: string; endsAt: string; timeZone: string };
+type CalendarEvent = { uid: string; title: string; startsAt: string; endsAt: string; timeZone: string; allDay?: true };
 type Property = { value: string; parameters: string };
 
 function instant(property?: Property) {
@@ -41,23 +41,53 @@ function elapsedEnd(start: string, duration: Property): string | null {
   return Number.isFinite(+end) && end.getUTCFullYear() <= 9999 ? end.toISOString() : null;
 }
 
-function readEvent(properties: Map<string, Property>): CalendarEvent | null {
+function calendarDate(property?: Property): string | null {
+  if (!property || property.parameters.toUpperCase() !== ";VALUE=DATE") return null;
+  const parts = /^(\d{4})(\d{2})(\d{2})$/.exec(property.value);
+  if (!parts) return null;
+  const date = parts.slice(1).join("-");
+  const parsed = new Date(date);
+  return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === date ? date : null;
+}
+
+function allDayInterval(start: string, end: Property | undefined, timeZone: string) {
+  const nextDay = end ? calendarDate(end) : new Date(Date.parse(start) + 86_400_000).toISOString().slice(0, 10);
+  if (!nextDay || nextDay <= start) return null;
+  const starts = localSlotInstants(start, "00:00", timeZone);
+  const ends = localSlotInstants(nextDay, "00:00", timeZone);
+  return starts.length === 1 && ends.length === 1 && starts[0] < ends[0]
+    ? { startsAt: starts[0], endsAt: ends[0], timeZone, allDay: true as const } : null;
+}
+
+function readEvent(properties: Map<string, Property>, allDayTimeZone?: string): CalendarEvent | null {
   if (["RRULE", "RDATE", "EXDATE", "RECURRENCE-ID"].some(key => properties.has(key)) ||
     properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
-  const start = instant(properties.get("DTSTART"));
+  const startProperty = properties.get("DTSTART");
+  const endProperty = properties.get("DTEND");
+  const start = instant(startProperty);
   const duration = properties.get("DURATION");
-  if (duration && properties.has("DTEND")) return null;
-  const endsAt = duration && start ? elapsedEnd(start.iso, duration) : instant(properties.get("DTEND"))?.iso;
+  if (duration && endProperty) return null;
   const uid = properties.get("UID")?.value.trim();
   const title = properties.get("SUMMARY")?.value.replace(/\\([nN,;\\])/g, (_, escaped: string) =>
     escaped.toLowerCase() === "n" ? " " : escaped).trim();
-  if (!start || !endsAt || start.iso >= endsAt || !uid || uid.length > 512 || !title || title.length > 160 ||
+  if (!uid || uid.length > 512 || !title || title.length > 160 ||
     /[\u0000-\u001f\u007f]/.test(title + uid)) return null;
+  const date = calendarDate(startProperty);
+  if (date && allDayTimeZone && !duration) {
+    const interval = allDayInterval(date, endProperty, allDayTimeZone);
+    return interval ? { uid, title, ...interval } : null;
+  }
+  const endsAt = duration && start ? elapsedEnd(start.iso, duration) : instant(endProperty)?.iso;
+  if (!start || !endsAt || start.iso >= endsAt) return null;
   return { uid, title, startsAt: start.iso, endsAt, timeZone: start.timeZone };
 }
 
-export function parsePlannerCalendar(source: string) {
+export function parsePlannerCalendar(source: string, allDayTimeZone?: string) {
   if (new TextEncoder().encode(source).length > maxCalendarBytes) return null;
+  if (allDayTimeZone) {
+    try { allDayTimeZone = new Intl.DateTimeFormat("en", { timeZone: allDayTimeZone }).resolvedOptions().timeZone; }
+    catch { return null; }
+  }
   const stack: string[] = [];
   const seen = new Set<string>();
   const events: CalendarEvent[] = [];
@@ -83,7 +113,7 @@ export function parsePlannerCalendar(source: string) {
       if (!stack.length) closed = true;
       if (stack.length === 1 && value.toUpperCase() === "VEVENT") {
         if (events.length + skipped >= 100) return null;
-        const event = duplicate ? null : readEvent(properties);
+        const event = duplicate ? null : readEvent(properties, allDayTimeZone);
         if (!event || seen.has(event.uid)) skipped++;
         else { seen.add(event.uid); events.push(event); }
       }

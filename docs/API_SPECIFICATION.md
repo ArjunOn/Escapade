@@ -47,7 +47,7 @@ GET /api/v1/planner/slots lists up to 50 active slots that overlap the requested
 
 GET /api/v1/planner/calendar exports owned, non-cancelled slots in the same range as a private iCalendar attachment. It includes titles, UTC times, and stable opaque event identifiers. The endpoint excludes private reflections, budget data, and raw planner identifiers. An empty range returns 404 and a range with more than 1,000 matching slots returns 422.
 
-Calendar import previews files locally and supports up to 100 events per file and 256 KiB. Each selected timed event goes through the existing account-bound planner queue and slot API. A stable operation ID derived from the event UID deduplicates repeated imports for the same account. Recurrence, all-day events, ambiguous local times, and provider-specific timezone definitions require additional support.
+Calendar import previews files locally and supports up to 100 events per file and 256 KiB. Selected events go through the account-bound planner queue and slot API. A stable operation ID derived from the event UID deduplicates repeated imports for the same account. All-day events use the browser’s time zone and are saved as intervals between local midnights. The end date is exclusive and defaults to the next day when omitted. All-day durations, recurrence, ambiguous local times, and provider-specific timezone definitions require additional support.
 
 DELETE /api/v1/planner/slots/{id} cancels an owned slot and releases its time. Repeated cancellation returns 204. Missing and foreign slots return 404. A cancelled slot is retained for replay protection. POST with its original operationId returns 409.
 

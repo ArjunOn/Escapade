@@ -28,6 +28,20 @@ test('calendar preview refuses malformed structure and oversized files', () => {
   assert.equal(parsePlannerCalendar('BEGIN:VCALENDAR\nMETHOD:CANCEL\nEND:VCALENDAR'), null);
 });
 
+test('all-day dates use exclusive local midnight boundaries across daylight saving', () => {
+  const oneDay = ['BEGIN:VEVENT', 'UID:all-day', 'SUMMARY:All day', 'DTSTART;VALUE=DATE:20261101', 'END:VEVENT'];
+  const twoDays = event('two-days', ';VALUE=DATE:20261101', ';VALUE=DATE:20261103');
+  const mixed = event('mixed', ';VALUE=DATE:20261101', ':20261102T050000Z');
+  const invalid = event('invalid', ';VALUE=DATE:20260230', ';VALUE=DATE:20260302');
+  assert.equal(parsePlannerCalendar(calendar(oneDay)).skipped, 1);
+  const result = parsePlannerCalendar(calendar(oneDay, twoDays, mixed, invalid), 'America/New_York');
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(result.events.map(({ allDay, startsAt, endsAt }) => [allDay, startsAt, endsAt]), [
+    [true, '2026-11-01T04:00:00.000Z', '2026-11-02T05:00:00.000Z'],
+    [true, '2026-11-01T04:00:00.000Z', '2026-11-03T05:00:00.000Z'],
+  ]);
+});
+
 test('calendar preview resolves elapsed durations across clock changes and rejects conflicting ends', () => {
   const timed = (uid, duration, explicitEnd = []) => [
     'BEGIN:VEVENT', 'UID:' + uid, 'SUMMARY:Elapsed time',

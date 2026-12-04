@@ -570,10 +570,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const overlappingItem = 'Overlapping calendar event';
     const importDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
     const basicDay = importDay.replace(/-/g, '');
+    const allDayTitle = 'Synthetic all-day calendar event';
+    const allDayDate = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
     const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
-      ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'), 'END:VCALENDAR', ''].join('\r\n');
+      ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
+      'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'END:VEVENT',
+      'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
       const panel = ${importControls};
@@ -591,6 +595,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return Date.parse(end.dateTime) - Date.parse(start.dateTime);
     })()`), 30 * 60_000);
     assert.deepEqual(await fixture.verify(importItem, importDay), []);
+    const allDayLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(allDayTitle)}))`;
+    assert.equal(await evaluate(`${allDayLabel}?.textContent.includes("All day (" + new Intl.DateTimeFormat().resolvedOptions().timeZone + ")")`), true);
+    const [allDayStart, allDayEnd] = await evaluate(`[...(${allDayLabel}).querySelectorAll("time")].map(time => time.dateTime)`);
     await evaluate(`(() => {
       const send = window.fetch.bind(window);
       window.calendarImportStatuses = [];
@@ -613,6 +620,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }
     assert.deepEqual(await evaluate('window.calendarImportStatuses'), [201, 200]);
     assert.deepEqual(await fixture.verify(skippedItem, importDay), []);
+    await evaluate(`(${allDayLabel}).querySelector("input").click()`);
+    await clickButton('Import selected events');
+    const importedDay = await until(async () => (await fixture.verify(allDayTitle, allDayStart.slice(0, 10)))[0], 'all-day slot saved');
+    assert.equal(importedDay.startsAt, allDayStart);
+    assert.equal(importedDay.endsAt, allDayEnd);
+    await until(async () => !(await queue()).some(row => row.title === allDayTitle), 'all-day event queue cleared');
     await evaluate(`[...(${importControls}).querySelectorAll("label")]
       .find(label => label.textContent.includes(${JSON.stringify(overlappingItem)})).querySelector("input").click()`);
     await clickButton('Import selected events');

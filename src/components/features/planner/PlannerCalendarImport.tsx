@@ -24,7 +24,8 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
     setPreview(null); setSelected([]); setNotice(""); setError("");
     if (!file) return;
     try {
-      const parsed = file.size <= maxCalendarBytes ? parsePlannerCalendar(await file.text()) : null;
+      const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const parsed = file.size <= maxCalendarBytes ? parsePlannerCalendar(await file.text(), timeZone) : null;
       if (request !== previewRequest.current) return;
       if (!parsed) { setError("Choose a valid .ics file under 256 KB with up to 100 events."); return; }
       setPreview(parsed);
@@ -52,7 +53,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
 
   return <details className="space-y-2 border-t border-[var(--color-border)] pt-3 text-sm">
     <summary className="cursor-pointer font-medium">Import calendar file</summary>
-    <p>Timed events with UTC or recognized time zones can be imported. Review and select the events to save.</p>
+    <p>All-day events use this browser’s time zone. Review the preview and select the events to save.</p>
     <label className="block">Choose an .ics file to preview
       <input className="block w-full" type="file" accept=".ics,text/calendar" disabled={busy}
         onChange={event => void readFile(event.target.files?.[0])} />
@@ -61,7 +62,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
     {notice && <p role="status">{notice}</p>}
     {preview && <>
       {preview.skipped > 0 && <p role="status">{preview.skipped} unsupported, invalid, or duplicate events skipped.</p>}
-      {preview.events.length === 0 ? <p>No supported timed events found.</p> : <>
+      {preview.events.length === 0 ? <p>No supported events found.</p> : <>
         <fieldset disabled={busy} className="max-h-48 space-y-2 overflow-y-auto">
           <legend>Events to import</legend>
           {preview.events.map(event => <label key={event.uid} className="flex items-start gap-2">
@@ -70,7 +71,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
               setSelected(ids => checked ? [...ids, event.uid] : ids.filter(id => id !== event.uid));
             }} />
             <span>
-              {event.title}
+              {event.title}{event.allDay ? " · All day (" + event.timeZone + ")" : ""}
               <span className="block text-[var(--color-text-secondary)]">
                 <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone)}</time>
                 {" to "}

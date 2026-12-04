@@ -1075,3 +1075,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium now queues cancellation and completion offline, revises the corresponding slot through a separate HTTP session, and verifies the stale actions leave the server state intact. It then discards the rejected requests and confirms the actions against the refreshed slots.
 - Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore.
+
+## M3 all-day calendar import
+
+- Calendar preview supports DATE-valued events as whole-day planner intervals in the browser's time zone. It shows the zone before selection, uses an exclusive end date, and defaults an omitted end date to the next local midnight. Recurrence and all-day durations remain unsupported.
+- All 57 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered the 25-hour fall-back day, multi-day events, and malformed or mixed value types. Chromium verified the preview and persisted exact interval.
