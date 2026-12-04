@@ -382,6 +382,7 @@ try {
         { ...catalogEvent('rare archive unknown', hour + 180_000), sourceCheckedAt: null },
         { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118 },
         { ...catalogEvent('saved inactive', hour), status: 'inactive' },
+        { ...catalogEvent('zero coordinates', hour), lat: 0, lng: 0 },
       ],
     });
   } finally {
@@ -409,6 +410,12 @@ try {
   assert.equal(saved.events[0].imageUrl, null);
   await request('', 'GET', '/api/events?id=', 400);
   await request('', 'GET', '/api/events?' + Array(101).fill('id=missing').join('&'), 400);
+  for (const query of ['lat=91', 'lng=1west', 'radius=0', 'radius=501', 'days=91', 'limit=101',
+    'limit=1.5', 'maxCost=Infinity', 'maxCost=-1', 'free=yes', 'category=' + 'a'.repeat(101)]) {
+    await request('', 'GET', '/api/events?' + query, 400);
+  }
+  const equator = await request('', 'GET', '/api/events?lat=0&lng=0&limit=1', 200);
+  assert.deepEqual(equator.events.map(event => event.id), ['http-itinerary-zero-coordinates']);
   const listingPage = await fetch(origin + '/events/http-itinerary-unavailable', { signal: AbortSignal.timeout(15000) });
   assert.equal(listingPage.status, 200);
   const listingHtml = await listingPage.text();
