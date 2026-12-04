@@ -416,10 +416,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const cancellation = await until(async () => (await queue()).find(row => row.kind === 'cancel'), 'queued cancellation');
     assert.equal(cancellation.subject, fixture.users[0].id);
     assert.equal(cancellation.version, 1);
+    const beforeCancellation = (await fixture.verify(title, day))[0];
+    assert.equal(cancellation.expectedRevision, beforeCancellation.revision);
+    const revisedCancellation = await fixture.reviseSlot(beforeCancellation);
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await openPlannerAs(1);
     assert.ok((await queue()).some(row => row.operationId === cancellation.operationId));
     await openPlannerAs(0);
+    await until(() => evaluate(`${schedule}.textContent.includes("Cancellation was rejected")`), 'stale cancellation held for review');
+    assert.equal((await fixture.verify(title, day))[0].revision, revisedCancellation.revision);
+    await clickButton('Discard rejected request');
+    await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'stale cancellation discarded');
+    await openPlannerAs(0);
+    await until(() => evaluate(hasSavedSlot), 'revised cancellation fixture rendered');
+    await clickButton('Cancel activity');
+    await clickButton('Confirm cancellation');
     await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'cancellation synced');
     await until(async () => (await fixture.verify(title, day)).length === 0, 'server slot cancelled');
     const endsAt = new Date(fixture.completionFixtureEnd);
@@ -437,10 +448,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const completion = await until(async () => (await queue()).find(row => row.kind === 'complete'), 'queued completion');
     assert.equal(completion.slotId, completionSlot.id);
     assert.equal(completion.subject, fixture.users[0].id);
+    assert.equal(completion.expectedRevision, completionSlot.revision);
     assert.equal('reflection' in completion, false);
+    await fixture.reviseSlot(completionSlot);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(() => evaluate(`${schedule}.textContent.includes("Completion was rejected")`), 'stale completion held for review');
+    assert.equal((await fixture.readCompletion(completionSlot.id)).completedAt, null);
+    await clickButton('Discard rejected request');
+    await until(async () => !(await queue()).some(row => row.operationId === completion.operationId), 'stale completion discarded');
+    await openPlannerAs(0);
+    await until(() => evaluate(`Boolean(${completionRow})`), 'revised completion fixture rendered');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    await evaluate('window.dispatchEvent(new Event("offline"))');
+    await clickButton('Queue completion');
+    await until(async () => (await queue()).some(row => row.operationId === completion.operationId &&
+      row.expectedRevision === completionSlot.revision + 1), 'reconfirmed completion uses latest revision');
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await evaluate('window.dispatchEvent(new Event("online"))');
     await until(() => evaluate(`(${completionRow})?.textContent.includes("Completed · Edit reflection")`), 'completion replay rendered');
+    console.log('Verified Chromium stale cancellation and completion recovery after edits on another device.');
     async function press(key, code, windowsVirtualKeyCode) {
       const params = { key, code, windowsVirtualKeyCode };
       await send('Input.dispatchKeyEvent', key === 'Enter'

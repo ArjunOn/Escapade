@@ -1070,3 +1070,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Status-only planner completion replay now checks the observed slot revision in the update. A stale action leaves the newer activity untouched, and legacy queue entries without a revision stay visible for review. Direct status-only requests can still omit the revision.
 - All 56 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified stale completion rejection and same-revision retry. Chromium verified the existing offline completion flow.
+
+## M7 browser recovery after stale queued actions
+
+- Chromium now queues cancellation and completion offline, revises the corresponding slot through a separate HTTP session, and verifies the stale actions leave the server state intact. It then discards the rejected requests and confirms the actions against the refreshed slots.
+- Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore.
