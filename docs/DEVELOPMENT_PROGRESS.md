@@ -994,3 +994,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The gated planner panel shows owned hold and reservation history with exact quote totals. Owners can review and confirm a quote, release a hold, or cancel a reservation with an explicit confirmation. The panel does not expose public inventory or move money.
 - Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium exercised canceling a confirmation, accepting the quote, canceling the reservation, and releasing a newly held place. Holds were created through the fixture API.
+
+## M6 browser-originated internal holds
+
+- Eligible accounts can request a hold by exact internal inventory code and quantity. The request retains the same operation ID when retried with the same inputs. The quote is displayed before a separate confirmation, and no public inventory or payment is available.
+- Scoped lint, production build, two-account HTTP, Chromium, and isolated PostgreSQL migration and restore passed. Chromium requested both holds through the planner, confirmed and cancelled the first reservation, and released the second hold using synthetic inventory.

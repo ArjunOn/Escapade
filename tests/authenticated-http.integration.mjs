@@ -523,8 +523,8 @@ try {
     [[hold.id, inventory.id, 'held', '9007199254740993']]);
   assert.ok(!('userId' in heldPage.reservations[0]) && !('operationId' in heldPage.reservations[0]));
   assert.deepEqual(await readReservations(other, { 'X-Escapade-Subject': users[1].id }),
-    { reservations: [], nextCursor: null });
-  assert.deepEqual(await readReservations(owner, ownerSubject, '?after=' + hold.id), { reservations: [], nextCursor: null });
+    { reservations: [], nextCursor: null, canHold: false });
+  assert.deepEqual(await readReservations(owner, ownerSubject, '?after=' + hold.id), { reservations: [], nextCursor: null, canHold: true });
   assert.deepEqual(await request(owner, 'POST', reservationPath, 200, holdRequest, ownerSubject), { hold });
   const confirmation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true,
     quote: { currency: 'JPY', totalMinor: hold.quoteTotalMinor } };
@@ -814,8 +814,7 @@ try {
       withReservationEligibility: async check => {
         await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true } });
         try {
-          await check(async () => request(owner, 'POST', reservationPath, 201,
-            { ...holdRequest, operationId: crypto.randomUUID() }, ownerSubject));
+          await check(inventory.id);
         } finally {
           await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
         }

@@ -25,7 +25,13 @@ async function handle(request: Request) {
     if (request.method === "GET") {
       const after = new URL(request.url).searchParams.get("after");
       if (after !== null && !idPattern.test(after)) return invalid();
-      return NextResponse.json(await listOwnedReservations(db, actor.id, after ?? undefined), { headers });
+      const [page, eligible] = await Promise.all([
+        listOwnedReservations(db, actor.id, after ?? undefined),
+        db.user.findFirst({
+          where: { id: actor.id, authUserId: user.id, marketplaceReservationAllowed: true }, select: { id: true },
+        }),
+      ]);
+      return NextResponse.json({ ...page, canHold: Boolean(eligible) }, { headers });
     }
     const body = await request.json().catch(() => null);
     if (typeof body?.inventoryId !== "string" || !idPattern.test(body.inventoryId)) return invalid();

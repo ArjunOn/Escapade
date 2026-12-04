@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 
 type Reservation = {
@@ -8,7 +8,7 @@ type Reservation = {
   quoteCurrency: string | null; quoteTotalMinor: string | null;
   status: "held" | "confirmed" | "cancelled" | "released" | "expired";
 };
-type Page = { reservations: Reservation[]; nextCursor: string | null };
+type Page = { reservations: Reservation[]; nextCursor: string | null; canHold: boolean };
 type Action = "confirm" | "release" | "cancel";
 const endpoint = "/api/v1/reservations";
 const actionLabel = { confirm: "Confirm reservation", release: "Release hold", cancel: "Cancel reservation" };
@@ -24,6 +24,9 @@ async function readReservations(subject: string, after?: string, signal?: AbortS
 
 export function PlannerReservations({ subject }: { subject: string }) {
   const [page, setPage] = useState<Page | null>(null);
+  const draft = useRef<{ key: string; operationId: string }>(null);
+  const [inventoryCode, setInventoryCode] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [confirmation, setConfirmation] = useState<{ id: string; action: Action } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -44,9 +47,44 @@ export function PlannerReservations({ subject }: { subject: string }) {
     try {
       const next = await readReservations(subject, page.nextCursor);
       if (!next) throw new Error();
-      setPage({ reservations: [...page.reservations, ...next.reservations], nextCursor: next.nextCursor });
+      setPage({ ...next, reservations: [...page.reservations, ...next.reservations] });
     } catch {
       setError("Could not load more reservations.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestHold(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const inventoryId = inventoryCode.trim();
+    const places = Number(quantity);
+    if (busy || !page?.canHold || !/^[A-Za-z0-9_-]{1,100}$/.test(inventoryId) ||
+        !Number.isInteger(places) || places < 1 || places > 100) return;
+    const key = JSON.stringify([inventoryId, places]);
+    if (draft.current?.key !== key) draft.current = { key, operationId: crypto.randomUUID() };
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const headers = { "X-Escapade-Subject": subject, "Content-Type": "application/json" };
+      const response = await fetch(endpoint, {
+        method: "POST", headers,
+        body: JSON.stringify({ inventoryId, quantity: places, operationId: draft.current.operationId }),
+      });
+      if (!response.ok) {
+        setError("Could not hold those places. Check the code and availability.");
+        return;
+      }
+      const refreshed = await readReservations(subject);
+      if (!refreshed) throw new Error();
+      setPage(refreshed);
+      draft.current = null;
+      setInventoryCode("");
+      setQuantity("1");
+      setMessage("Places held. Review the quote before confirming.");
+    } catch {
+      setError("Could not verify the hold. Retry with the same inventory code and quantity.");
     } finally {
       setBusy(false);
     }
@@ -82,11 +120,24 @@ export function PlannerReservations({ subject }: { subject: string }) {
     }
   }
 
-  if (!page?.reservations.length && !error) return null;
+  if (!page?.reservations.length && !page?.canHold && !error) return null;
   return <section aria-label="Internal reservations" className="card space-y-3 p-4">
     <h2 className="font-semibold">Internal reservations</h2>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
+    {page?.canHold && <form onSubmit={requestHold} className="space-y-2">
+      <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">
+        <label>Internal inventory code
+          <input name="inventoryCode" required maxLength={100} className="block rounded border px-2 py-1"
+            value={inventoryCode} onChange={event => setInventoryCode(event.target.value)} />
+        </label>
+        <label>Places
+          <input type="number" min={1} max={100} step={1} required className="block w-24 rounded border px-2 py-1"
+            value={quantity} onChange={event => setQuantity(event.target.value)} />
+        </label>
+        <button type="submit" className="btn-primary">Request hold</button>
+      </fieldset>
+    </form>}
     <ul className="space-y-2">{page?.reservations.map(row => (
       <li key={row.id} className="space-y-2 border-b border-[var(--color-border)] pb-2">
         <p>{row.status} · {row.quantity} {row.quantity === 1 ? "place" : "places"}</p>

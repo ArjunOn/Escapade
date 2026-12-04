@@ -932,10 +932,18 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
         'consented grant persisted');
     });
-    await fixture.withReservationEligibility(async createHold => {
-      await createHold();
+    await fixture.withReservationEligibility(async inventoryCode => {
       const reservations = 'document.querySelector(\'section[aria-label="Internal reservations"]\')';
+      async function createHoldInPlanner() {
+        const field = 'document.querySelector("input[name=inventoryCode]")';
+        await until(() => evaluate(`Boolean(${field})`), 'eligible hold controls visible');
+        await evaluate(`${field}.focus()`);
+        await send('Input.insertText', { text: inventoryCode });
+        await clickButton('Request hold');
+        await until(() => evaluate(`${reservations}?.textContent.includes("Places held.")`), 'hold requested in planner');
+      }
       await openPlannerAs(0);
+      await createHoldInPlanner();
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
       await clickButton('Confirm reservation');
       await clickButton('Keep current status');
@@ -945,8 +953,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Cancel reservation');
       await clickButton('Continue with cancel');
       await until(() => evaluate(`${reservations}?.textContent.includes("Reservation cancelled.")`), 'reservation cancelled');
-      await createHold();
       await openPlannerAs(0);
+      await createHoldInPlanner();
       await clickButton('Release hold');
       await clickButton('Continue with release');
       await until(() => evaluate(`${reservations}?.textContent.includes("Hold released.")`), 'hold released');
