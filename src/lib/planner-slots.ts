@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { runPlannerMutation, type PlannerReplayCredential } from "./planner-sync-device.ts";
+import { lockAvailability } from "./owned-availability.ts";
+import { hasTravelGapConflict } from "./deterministic-itinerary.ts";
+import { readCatalogTravelStops } from "./planner-occupancy.ts";
 
 function parseInstant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
@@ -93,6 +96,7 @@ export async function revisePlannerSlot(
 ) {
   try {
     const result = await runPlannerMutation(db, userId, credential, async tx => {
+      await lockAvailability(tx, userId);
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "PlannerSlot" WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE
       `;
@@ -113,6 +117,11 @@ export async function revisePlannerSlot(
         select: { id: true },
       });
       if (outside) return { outcome: "outside_budget" } as const;
+      const stops = await readCatalogTravelStops(tx, userId, startsAt, endsAt, id);
+      const current = stops.find(stop => stop.slotId === id);
+      if (current && hasTravelGapConflict({ ...current, startsAt, endsAt }, stops.filter(stop => stop.slotId !== id))) {
+        return { outcome: "travel_conflict" } as const;
+      }
       await tx.$executeRaw`
         UPDATE "PlannerSlot" SET title = ${title}, "startsAt" = ${startsAt}, "endsAt" = ${endsAt},
           "timeZone" = ${timeZone}, revision = revision + 1, "lastEditId" = ${operationId}

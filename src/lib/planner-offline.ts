@@ -108,6 +108,7 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: 
     if (body?.code === "sync_device_required") return "device_required";
     if (response.status === 409 || response.status === 404 || response.status === 400) {
       return { conflict: body?.code === "slot_stale" ? "This slot changed on another device. Review the current schedule."
+        : body?.code === "slot_travel_conflict" ? "This edit leaves too little estimated travel time between venues."
         : "The slot edit was rejected. Review the current schedule.", canRevise: true };
     }
     return "pending";

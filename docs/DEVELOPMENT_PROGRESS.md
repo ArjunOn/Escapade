@@ -1176,3 +1176,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Drafting and approval now consider the current locations of catalog events linked to the same account's active planner slots through itinerary approval. Cancelled slots and virtual events do not supply travel stops. Standalone slots still have no venue data.
 - All 72 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified a candidate could become infeasible after adding an earlier venue stop, and approval rejected the previously generated draft. Chromium was not rerun for this server-only change.
+
+## M1/M3 travel feasibility when moving a saved activity
+
+- Schedule edits recheck the estimated travel gap between a catalog-linked activity and other owned catalog venues. A conflicting edit preserves the original revision. The queue explains the travel conflict and supports reviewing the rejected edit. The check serializes with itinerary approvals for the same account.
+- All 72 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified an infeasible non-overlapping edit is rejected and a wider gap saves. Chromium was not rerun for this change.

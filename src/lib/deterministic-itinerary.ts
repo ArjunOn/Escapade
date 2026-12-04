@@ -36,6 +36,30 @@ function interval(start: Date | string, end: Date | string) {
   return Number.isFinite(from) && Number.isFinite(to) && from < to ? { from, to } : null;
 }
 
+type LocatedInterval = NonNullable<ReturnType<typeof interval>> & {
+  location: NonNullable<ReturnType<typeof eventLocation>>;
+};
+
+export type TravelStop = { startsAt: Date; endsAt: Date; lat: number | null; lng: number | null; isVirtual: boolean };
+
+function locatedInterval(stop: TravelStop): LocatedInterval | null {
+  const slot = interval(stop.startsAt, stop.endsAt);
+  const location = eventLocation(stop);
+  return slot && location ? { ...slot, location } : null;
+}
+
+function travelGapTooShort(first: LocatedInterval, second: LocatedInterval) {
+  return Math.max(first.from - second.to, second.from - first.to) < estimatedTravelMs(first.location, second.location);
+}
+
+export function hasTravelGapConflict(stop: TravelStop, otherStops: readonly TravelStop[]) {
+  const proposed = locatedInterval(stop);
+  return proposed !== null && otherStops.some(other => {
+    const current = locatedInterval(other);
+    return current !== null && (proposed.to <= current.from || current.to <= proposed.from) && travelGapTooShort(proposed, current);
+  });
+}
+
 export function itineraryBudgetMinor(budget: number | string): string {
   return typeof budget === "string"
     ? (/^\d+$/.test(budget) ? budget : "0")
@@ -47,15 +71,10 @@ export function selectItinerary(
   budget: number | string,
   occupied: readonly { startsAt: string; endsAt: string }[],
   now: Date,
-  existingVenues: readonly { startsAt: Date; endsAt: Date; lat: number | null; lng: number | null; isVirtual: boolean }[] = [],
+  existingVenues: readonly TravelStop[] = [],
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
-  const located: { location: NonNullable<ReturnType<typeof eventLocation>>; from: number; to: number }[] = [];
-  for (const venue of existingVenues) {
-    const slot = interval(venue.startsAt, venue.endsAt);
-    const location = eventLocation(venue);
-    if (slot && location) located.push({ ...slot, location });
-  }
+  const located = existingVenues.map(locatedInterval).filter(stop => stop !== null);
   const items: { eventId?: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
   const limit = BigInt(itineraryBudgetMinor(budget));
   let total = BigInt(0);
@@ -65,8 +84,7 @@ export function selectItinerary(
     const slot = interval(event.startDateTime, event.endDateTime);
     if (!slot || slot.from < now.getTime() || blocked.some(other => slot.from < other.to && other.from < slot.to)) continue;
     const location = eventLocation(event);
-    if (location && located.some(other => Math.max(slot.from - other.to, other.from - slot.to) <
-        estimatedTravelMs(location, other.location))) continue;
+    if (location && located.some(other => travelGapTooShort({ ...slot, location }, other))) continue;
 
     if (typeof event.cost !== "number" || !Number.isFinite(event.cost) || event.cost < 0) continue;
     const cost = Math.max(event.cost, event.costMax ?? event.cost);

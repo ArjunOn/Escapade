@@ -489,6 +489,7 @@ try {
     await fixtureDb.$disconnect();
   }
   const travelAnchorId = crypto.randomUUID();
+  const nextVenueId = crypto.randomUUID();
   try {
     await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.01 } });
     const account = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id } });
@@ -504,9 +505,26 @@ try {
     assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
       budgetId: travelDraft.approvalBudgetId, operationId: travelDraft.approvalId, items: travelDraft.itinerary.items,
     }, ownerBinding)).code, 'itinerary_stale');
+    await fixtureDb.plannerSlot.create({ data: {
+      id: nextVenueId, userId: account.id, title: 'Later venue fixture', operationId: crypto.randomUUID(),
+      startsAt: new Date(hour + 45 * 60_000), endsAt: new Date(hour + 55 * 60_000), timeZone: 'UTC',
+      commitments: { create: {
+        id: 'itinerary_' + nextVenueId + '_http-itinerary-travel-first', periodId: created.budget.id, amountMinor: 0,
+      } },
+    } });
+    const proposed = {
+      operationId: crypto.randomUUID(), expectedRevision: 0, title: 'Travel fixture anchor', timeZone: 'UTC',
+      startsAt: new Date(hour + 20 * 60_000).toISOString(), endsAt: new Date(hour + 40 * 60_000).toISOString(),
+    };
+    const anchorPath = '/api/v1/planner/slots/' + travelAnchorId;
+    assert.equal((await request(owner, 'PATCH', anchorPath, 409, proposed, ownerBinding)).code, 'slot_travel_conflict');
+    assert.equal((await fixtureDb.plannerSlot.findUniqueOrThrow({ where: { id: travelAnchorId } })).revision, 0);
+    const allowed = { ...proposed, startsAt: new Date(hour - 35 * 60_000).toISOString(),
+      endsAt: new Date(hour - 10 * 60_000).toISOString() };
+    assert.equal((await request(owner, 'PATCH', anchorPath, 200, allowed, ownerBinding)).slot.revision, 1);
   } finally {
-    await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: travelAnchorId } });
-    await fixtureDb.plannerSlot.deleteMany({ where: { id: travelAnchorId } });
+    await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: { in: [travelAnchorId, nextVenueId] } } });
+    await fixtureDb.plannerSlot.deleteMany({ where: { id: { in: [travelAnchorId, nextVenueId] } } });
     await fixtureDb.$disconnect();
   }
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });
