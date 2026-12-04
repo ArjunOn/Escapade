@@ -397,6 +397,12 @@ try {
         })),
         { ...catalogEvent('within budget window', hour), lat: 20, lng: 20 },
         { ...catalogEvent('within availability window', hour), lat: 30, lng: 30 },
+        { ...catalogEvent('within price limit', hour + 60_000), lat: 35, lng: 35, cost: 10 },
+        ...Array.from({ length: 150 }, (_, index) => ({
+          ...catalogEvent('ineligible price ' + index, hour),
+          lat: 35, lng: 35,
+          ...(index < 148 ? { costMax: 11 } : index === 148 ? { currency: 'EUR' } : { cost: 7.251 }),
+        })),
         { ...catalogEvent('after occupied time', hour + 30 * 60_000), lat: 40, lng: 40 },
         ...Array.from({ length: 150 }, (_, index) => ({
           ...catalogEvent('overlapping commitment ' + index, hour),
@@ -468,6 +474,11 @@ try {
   assert.deepEqual(boundedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-budget-window']);
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });
   assert.deepEqual(availableDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-availability-window']);
+  const pricedDraft = await request(owner, 'POST', draftPath, 200, {
+    message: 'Plan an art itinerary', lat: 35, lng: 35, budgetRemaining: 10,
+  });
+  assert.deepEqual(pricedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-price-limit']);
+  assert.equal(pricedDraft.itinerary.totalMinor, '1000');
   const conflictDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 40, lng: 40, occupied: [
     { startsAt: new Date(hour).toISOString(), endsAt: new Date(hour + 30 * 60_000).toISOString() },
     { startsAt: 'invalid', endsAt: 'invalid' },

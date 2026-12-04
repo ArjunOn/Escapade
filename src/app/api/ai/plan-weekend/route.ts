@@ -6,7 +6,7 @@ import { eventSourceStatus } from "@/lib/event-source";
 import { findNearbyCatalog } from "@/lib/nearby-catalog";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
+import { itineraryBudgetMinor, renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
 import { generateAIResponse } from "@/services/ai-provider";
 import { prisma } from "@/lib/db-utils";
 
@@ -208,6 +208,7 @@ export async function POST(request: NextRequest) {
       }) : [];
       const occupied = [...localOccupied, ...(constraints?.occupied ?? [])];
       const budget = constraints?.budget;
+      const draftBudgetMinor = itineraryBudgetMinor(budget?.remainingMinor ?? budgetRemaining);
       const from = new Date(Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime()));
       const to = new Date(Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime()));
       const candidates = from < to
@@ -215,13 +216,14 @@ export async function POST(request: NextRequest) {
           lat, lng, radius: 30, from, to, limit: 150, sourceFreshAt: now,
           availableIntervals: availabilityIntervals(from, to, constraints?.availability ?? null),
           occupiedIntervals: occupied,
+          draftBudgetMinor,
         })
         : [];
       const eligible = candidates.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent");
       const interests = [...new Set([...(constraints?.preferences?.interests ?? userPrefs), ...(constraints?.memoryInterests ?? [])])];
       const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
-      const itinerary = selectItinerary(ranked, budget?.remainingMinor ?? budgetRemaining,
+      const itinerary = selectItinerary(ranked, draftBudgetMinor,
         occupied, now);
       const approvedItems = itinerary.items.flatMap(item => item.eventId ? [{ ...item, eventId: item.eventId }] : []);
       const approval = actor && budget && approvedItems.length && approvedItems.length === itinerary.items.length

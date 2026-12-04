@@ -13,12 +13,14 @@ type NearbyCatalogQuery = {
   maxCost?: number;
   category?: string;
   sourceFreshAt?: Date;
+  draftBudgetMinor?: string;
   availableIntervals?: readonly { startsAt: string; endsAt: string }[] | null;
   occupiedIntervals?: readonly { startsAt: string; endsAt: string }[];
 };
 
 export function findNearbyCatalog({
-  lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt, availableIntervals, occupiedIntervals,
+  lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt, draftBudgetMinor,
+  availableIntervals, occupiedIntervals,
 }: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
   const latDelta = angularRadius * 180 / Math.PI;
@@ -28,6 +30,8 @@ export function findNearbyCatalog({
       AND "endDateTime" <= (${endsAt}::timestamptz AT TIME ZONE 'UTC'))
   `);
   if (timeFilters?.length === 0) return Promise.resolve([]);
+  // Legacy catalog prices are floats. Read their decimal text before comparing to an exact ledger amount.
+  const listedPrice = Prisma.sql`greatest(cost, "costMax")::text::numeric`;
   // Compare haversines directly. The periodic longitude term handles the date line.
   return prisma.$queryRaw<ExternalEvent[]>(Prisma.sql`
     SELECT * FROM "ExternalEvent"
@@ -37,6 +41,12 @@ export function findNearbyCatalog({
       ${free ? Prisma.sql`AND "isFree"` : Prisma.empty}
       ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
+      ${draftBudgetMinor === undefined ? Prisma.empty : Prisma.sql`
+        AND cost >= 0
+        AND ${listedPrice} * 100 <= ${draftBudgetMinor}::numeric
+        AND ${listedPrice} = trunc(${listedPrice}, 2)
+        AND ((${listedPrice} = 0 AND "isFree") OR (${listedPrice} > 0 AND currency = 'USD'))
+      `}
       ${timeFilters ? Prisma.sql`AND (${Prisma.join(timeFilters, " OR ")})` : Prisma.empty}
       ${occupiedIntervals?.length ? Prisma.sql`AND NOT EXISTS (
         SELECT 1 FROM jsonb_to_recordset(${JSON.stringify(occupiedIntervals)}::jsonb)

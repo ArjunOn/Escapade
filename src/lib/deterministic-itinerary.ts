@@ -17,6 +17,12 @@ function interval(start: Date | string, end: Date | string) {
   return Number.isFinite(from) && Number.isFinite(to) && from < to ? { from, to } : null;
 }
 
+export function itineraryBudgetMinor(budget: number | string): string {
+  return typeof budget === "string"
+    ? (/^\d+$/.test(budget) ? budget : "0")
+    : usdInputToMinor(String(budget)) ?? "0";
+}
+
 export function selectItinerary(
   candidates: readonly Event[],
   budget: number | string,
@@ -25,8 +31,7 @@ export function selectItinerary(
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
   const items: { eventId?: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[] = [];
-  const limit = BigInt(typeof budget === "string"
-    ? (/^\d+$/.test(budget) ? budget : "0") : usdInputToMinor(String(budget)) ?? "0");
+  const limit = BigInt(itineraryBudgetMinor(budget));
   let total = BigInt(0);
   for (const event of candidates) {
     if (items.length === 6) break;

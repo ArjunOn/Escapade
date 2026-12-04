@@ -1050,3 +1050,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Drafting now excludes conflicts with owned planner slots and supplied busy intervals before applying the catalog limit. Adjacent intervals remain valid.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified selection of an adjacent event after excluding 150 overlapping candidates. Chromium was not rerun for this API change.
+
+## M1 affordability before the itinerary candidate limit
+
+- Drafting filters individual catalog prices against the exact budget before limiting candidates. It uses the upper listed price, excludes paid non-USD listings and fractional-cent prices, and still validates the combined itinerary total in minor units.
+- All 56 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified that 150 earlier ineligible listings did not hide an event priced exactly at the budget limit. Chromium was not rerun for this API change.
