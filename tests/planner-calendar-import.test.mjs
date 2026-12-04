@@ -282,3 +282,14 @@ test('yearly rules with selected months can use month-relative weekdays and mont
   assert.deepEqual(dates('20260930', 'COUNT=3;BYMONTH=9,10;BYMONTHDAY=-1'), ['2026-09-30', '2026-10-31', '2027-09-30']);
   assert.deepEqual(dates('20260907', 'COUNT=3;BYDAY=1MO'), []);
 });
+
+test('yearly position filtering applies to all selected months together', () => {
+  const dates = (start, position) => {
+    const source = calendar(['BEGIN:VEVENT', 'UID:yearly-position', 'SUMMARY:Annual event',
+      'DTSTART;VALUE=DATE:' + start, 'RRULE:FREQ=YEARLY;COUNT=3;BYMONTH=9,10;BYDAY=MO;BYSETPOS=' + position, 'END:VEVENT']);
+    return parsePlannerCalendar(source, 'UTC').events.map(row => row.startsAt.slice(0, 10));
+  };
+  assert.deepEqual(dates('20261026', '-1'), ['2026-10-26', '2027-10-25', '2028-10-30']);
+  assert.deepEqual(dates('20260907', '1,-1'), ['2026-09-07', '2026-10-26', '2027-09-06']);
+  assert.deepEqual(dates('20260928', '-1'), []);
+});

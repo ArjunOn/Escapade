@@ -1312,3 +1312,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Bounded yearly rules with selected months now accept month-relative weekday and month-day filters. The parser reuses the monthly date matcher and preserves the file-wide recurrence limit. Year-wide ordinals without selected months remain unsupported.
 - All 79 unit tests, scoped lint, and TypeScript passed. Fixtures cover first and last Monday, negative month days, combined filters, and an unsupported year-wide ordinal. Chromium and PostgreSQL were not rerun for this parser change.
+
+## M3 yearly calendar position filters
+
+- Yearly rules with selected months can use BYSETPOS across the year’s matching dates. The parser maintains the file-wide recurrence limit, counting matching dates before position filtering.
+- All 80 unit tests, scoped lint, and TypeScript passed. The fixture verifies selecting the last match, selecting first and last together, and rejecting a starting date that does not match. Chromium and PostgreSQL were not rerun for this parser change.
