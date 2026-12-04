@@ -110,6 +110,8 @@ The personal archive's groups section includes groups the account owns, its own 
 
 The personal archive includes the catalog reference for linked schedule slots and the account’s own internal reservation history. Reservation records include lifecycle dates and exact quote totals as decimal strings. Owner, replay, and eligibility fields are omitted. An account can export its own history after reservation eligibility is withdrawn.
 
+Retained itinerary drafts appear in the archive with their owned budget reference, expiry, and validated catalog items. Approval identifiers are excluded.
+
 For oversized archives, use `?part=1` and follow `pagination.nextPart` until it is null. Each numbered attachment contains up to 1,000 records per collection. Responses with another part also provide `X-Escapade-Next-Part`. Each request uses its own consistent snapshot, so edits or eligibility changes between parts can affect the exported records.
 
 ## Account deletion request

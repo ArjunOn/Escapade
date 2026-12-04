@@ -657,6 +657,14 @@ try {
   assert.match(accountResponse.headers.get('content-disposition'), /^attachment;/);
   const archive = await accountResponse.json();
   assert.equal(archive.profile.email, users[0].email);
+  const archivedDraft = archive.itineraryDrafts.find(row =>
+    row.budgetId === approval.budgetId && row.items.some(item => item.eventId === 'http-itinerary-available'));
+  assert.ok(archivedDraft);
+  assert.deepEqual(Object.keys(archivedDraft).sort(), ['budgetId', 'expiresAt', 'items']);
+  assert.deepEqual(archivedDraft.items, approval.items.map(({ eventId, title, startsAt, endsAt, amountMinor }) =>
+    ({ eventId, title, startsAt, endsAt, amountMinor })));
+  assert.ok(Date.parse(archivedDraft.expiresAt) > 0);
+  assert.ok(!JSON.stringify(archive.itineraryDrafts).includes(approval.operationId));
   assert.equal(archive.slots.find(row => row.id === scheduled.id).reflection, 'Fixture-only private reflection');
   assert.equal(archive.slots.find(row => row.id === approvedSlots[0].id).catalogEventId, 'http-itinerary-available');
   assert.equal(archive.budgets.find(row => row.id === created.budget.id).limitMinor, '10000');
@@ -665,6 +673,8 @@ try {
   const otherArchive = await request(other, 'GET', accountExport, 200, undefined, { 'X-Escapade-Subject': users[1].id });
   assert.equal(otherArchive.profile.email, users[1].email);
   assert.equal(otherArchive.slots.length, 0);
+  assert.equal(otherArchive.itineraryDrafts.length, 1);
+  assert.equal(otherArchive.itineraryDrafts[0].budgetId, otherBudget.budget.id);
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
   const reservationPath = '/api/v1/reservations';

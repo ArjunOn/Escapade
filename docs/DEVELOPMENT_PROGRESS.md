@@ -1237,3 +1237,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Account archives include each owned reservation’s lifecycle dates and exact quote, along with the catalog reference for each linked planner slot. Reservation exports omit owner, replay, and eligibility metadata and remain available after eligibility withdrawal.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified catalogue linkage, a cancelled JPY reservation above JavaScript’s safe integer limit, and second-account isolation. Chromium was not rerun for this export API change.
+
+## M2/NFR itinerary draft portability
+
+- Account archives include retained drafts for owned budgets, their expiry, and validated catalog items with exact amounts. The export excludes approval identifiers and checks ownership of both the draft and budget.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified the draft contents and both accounts' isolation. The first build caught a query result order mismatch, corrected before verification passed. Chromium was not rerun for this API change.
