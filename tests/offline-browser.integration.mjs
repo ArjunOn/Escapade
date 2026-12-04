@@ -413,6 +413,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const schedule = 'document.querySelector("#synced-schedule")';
     const hasSavedSlot = `${schedule}?.querySelector("ul")?.textContent.includes(${JSON.stringify(title)})`;
     await until(() => evaluate(hasSavedSlot), 'synced slot rendered');
+    await evaluate(`(() => {
+      Object.defineProperty(navigator, "languages", { configurable: true, value: ["de-DE"] });
+      window.dispatchEvent(new Event("languagechange"));
+    })()`);
+    await until(() => evaluate(`(() => {
+      const row = [...${schedule}.querySelectorAll("li")].find(item => item.textContent.includes(${JSON.stringify(title)}));
+      const start = row?.querySelector("time");
+      return start?.dateTime === ${JSON.stringify(saved.startsAt)} &&
+        start.textContent === new Date(start.dateTime).toLocaleString("de-DE", {
+          timeZone: ${JSON.stringify(saved.timeZone)}, calendar: "gregory", dateStyle: "medium", timeStyle: "short",
+        });
+    })()`), 'open synced schedule updates to German formatting');
+    await evaluate(`(() => {
+      delete navigator.languages;
+      window.dispatchEvent(new Event("languagechange"));
+    })()`);
+
     for (const [label, value] of [['Date', day], ['Timezone (e.g. America/New_York)', 'Unknown/Timezone']]) {
       await evaluate(`(() => {
         const input = ${field(label)};

@@ -13,6 +13,7 @@ import { PlannerSlotEditor } from "./PlannerSlotEditor";
 import { clearPendingPlannerSlots, markPlannerConflict, pendingPlannerSlots, plannerConflictFields, readPendingPlannerSlot, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot, QueuedSlotEdit } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
+import { useBrowserLocales } from "@/lib/browser-locales";
 
 type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string; completedAt: string | null;
   revision: number; customActivityId?: string | null;
@@ -23,6 +24,8 @@ const endpoint = "/api/v1/planner/slots";
 
 export function SyncedPlannerSlots({ subject, from, to }: { subject: string; from: string; to: string }) {
   const search = useSearchParams();
+  const browserLocales = useBrowserLocales();
+  const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
   const requestedActivity = search.get("activity");
   const [customActivities, setCustomActivities] = useState<{ id: string; title: string }[]>([]);
   const [customId, setCustomId] = useState(requestedActivity ?? "");
@@ -375,7 +378,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
       {connectionLost && <p role="status" className="text-sm">{lastSyncedAt === null
         ? "Synced activities are unavailable until you reconnect."
-        : `Showing the schedule last synced at ${new Date(lastSyncedAt).toLocaleTimeString()}. It may be out of date.`}</p>}
+        : `Showing the schedule last synced at ${new Date(lastSyncedAt).toLocaleTimeString(locales)}. It may be out of date.`}</p>}
       {!connectionLost && !loading && !error && slots.length === 0 && <p className="text-sm">No synced activities this week.</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {error && <p role="alert" className="text-sm text-[var(--color-text-error)]">{error}</p>}
@@ -383,9 +386,11 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         {slots.map(slot => <li key={slot.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
           <div className="mr-auto">
             <p className="font-medium">{slot.title}</p>
-            <p className="text-[var(--color-text-secondary)]">{new Date(slot.startsAt).toLocaleString(undefined, {
-              timeZone: slot.timeZone, dateStyle: "medium", timeStyle: "short",
-            })} · {slot.timeZone}</p>
+            <p className="text-[var(--color-text-secondary)]">
+              <time dateTime={slot.startsAt}>{new Date(slot.startsAt).toLocaleString(locales, {
+                timeZone: slot.timeZone, calendar: "gregory", dateStyle: "medium", timeStyle: "short",
+              })}</time> · {slot.timeZone}
+            </p>
           </div>
           {!slot.completedAt && !queue.some(entry => entry.kind === "edit" && entry.slotId === slot.id) &&
             <button type="button" className="btn-secondary" disabled={busy || slotEdit !== null}

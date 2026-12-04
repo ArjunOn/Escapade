@@ -1297,3 +1297,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Queued planner requests use a 15-second deadline and still abort when their owning view closes. A stalled request leaves the operation queued and lets the user retry with the same identity.
 - All 77 unit tests, scoped lint, and TypeScript passed. The focused test verifies that the request aborts on the deadline and on view cancellation independently. Chromium and the disposable database verifier were not rerun for this change.
+
+## M8 live synced-schedule locale formatting
+
+- Synced activity dates and last-sync times follow changes to browser language preferences. Activity times retain their saved zone and expose their original timestamp through a time element.
+- Scoped lint and the full local verifier passed, including production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium updated an open synced schedule to German and verified that the timestamp and zone were preserved.
