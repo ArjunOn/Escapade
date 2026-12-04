@@ -33,4 +33,12 @@ for (const [theme, colors] of [['light', light], ['dark', dark]]) {
       }
     }
   });
+  test(theme + ' secondary control outline meets 3:1 contrast against its surfaces', () => {
+    const outline = luminance(colors.get('control-border'));
+    for (const surface of ['surface', 'bg', 'bg-alt', 'bg-hover']) {
+      const background = luminance(colors.get(surface));
+      const ratio = (Math.max(outline, background) + 0.05) / (Math.min(outline, background) + 0.05);
+      assert.ok(ratio >= 3, `control border on ${surface} has contrast ${ratio.toFixed(2)}:1`);
+    }
+  });
 }

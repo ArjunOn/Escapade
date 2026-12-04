@@ -395,9 +395,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       };
       const button = root.querySelector('form button[type="submit"]');
+      const secondary = root.querySelector('button.btn-secondary');
       const error = [...root.querySelectorAll('form p')].find(text => text.textContent === 'Enter a recognized timezone.');
       return [contrast(root.querySelector('h2'), root), contrast(root.querySelector('li p:nth-child(2)'), root),
-        contrast(button, button), contrast(error, root)];
+        contrast(button, button), contrast(error, root), contrast(secondary, secondary)];
     })()`;
     const initialTheme = await until(() => evaluate('document.documentElement.dataset.theme'), 'planner theme applied');
     const toggleTheme = async theme => {
@@ -411,6 +412,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await toggleTheme(alternateTheme);
     await verifyContrast(alternateTheme);
     await toggleTheme(initialTheme);
+    await press('Tab', 'Tab', 9);
+    await evaluate(`${schedule}.querySelector("button.btn-secondary").focus()`);
+    assert.equal(await evaluate(`(() => {
+      const button = ${schedule}.querySelector("button.btn-secondary");
+      const style = getComputedStyle(button);
+      return button.matches(":focus-visible") && style.outlineStyle === "solid" &&
+        parseFloat(style.outlineWidth) >= 2 && button.getBoundingClientRect().height >= 32;
+    })()`), true);
     await openPlannerAs(0);
     await until(() => evaluate(hasSavedSlot), 'synced schedule restored after contrast checks');
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });

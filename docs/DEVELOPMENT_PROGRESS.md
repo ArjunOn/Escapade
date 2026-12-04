@@ -1156,3 +1156,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Shared error and success foregrounds now apply across budget, discovery, profile, saved events, goals, and other surfaces using the semantic classes. Toasts use the active theme’s surface, announce messages by priority, and expose a named dismissal control.
 - Scoped lint exited zero with 14 existing warnings. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that a saved-event removal produces a status message with a named dismissal control and a dark-theme toast surface. Manual screen-reader and component-by-component contrast acceptance remain open.
+
+## M1/M10 secondary action contrast and keyboard focus
+
+- Added the shared secondary-button styling used by the planner and other workflows. Enabled controls have a visible border and focus outline, and the styled controls have a 32-pixel minimum height.
+- Contrast unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium checked the planner secondary action at 4.5:1 in both themes and verified its keyboard outline and height. Other controls and manual accessibility acceptance remain open.

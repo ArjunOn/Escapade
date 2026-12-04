@@ -38,6 +38,7 @@
   --color-bg-alt:       #f1f3f4;
   --color-bg-hover:     #ecedef;
   --color-border:       #e0e0e0;
+  --color-control-border: #777d86;
   --color-border-light: #f1f3f4;
   --color-text-primary: #1c1c1e;
   --color-text-secondary: #5f6368;
@@ -100,6 +101,7 @@
   --color-bg-alt:         #252535;
   --color-bg-hover:       #2e2e42;
   --color-border:         #35354a;
+  --color-control-border: #85859b;
   --color-border-light:   #252535;
   --color-text-primary:   #f0f0f5;
   --color-text-secondary: #9898b0;
@@ -357,6 +359,24 @@ h4 { font-size: 1rem; }
   box-shadow: var(--shadow-primary);
   transition-duration: 0.08s;
 }
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-secondary:hover:not(:disabled) { background: var(--color-bg-hover); }
+.btn-secondary:disabled { opacity: 0.6; cursor: default; }
 
 .btn-ghost {
   display: inline-flex;
