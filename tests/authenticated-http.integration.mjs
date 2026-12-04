@@ -123,6 +123,7 @@ const consumerHashes = JSON.stringify({
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
   CRON_SECRET: 'synthetic-ingestion-token',
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
+  ESCAPADE_RESERVATIONS_ENABLED: 'true',
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
@@ -170,9 +171,9 @@ async function stopApp() {
   }
 }
 
-async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED, groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED) {
+async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED, groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
-    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport, ESCAPADE_PRIVATE_GROUPS_ENABLED: groups },
+    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport, ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations },
     stdio: 'inherit', windowsHide: true,
   });
   await new Promise((resolve, reject) => {
@@ -205,7 +206,8 @@ try {
   const missingDatabase = new URL(env.DATABASE_URL);
   missingDatabase.pathname = '/missing_health_fixture_' + crypto.randomUUID().replaceAll('-', '');
   const transportPath = '/api/v1/integrations/availability';
-  await startApp(missingDatabase.toString(), 'false', 'false');
+  await startApp(missingDatabase.toString(), 'false', 'false', 'false');
+  await request('', 'POST', '/api/v1/reservations', 404, {});
   await request('', 'GET', '/api/v1/planning-groups', 404);
   await request('', 'POST', transportPath, 404, {});
   await verifyHealth(503, 'unhealthy');
@@ -505,6 +507,26 @@ try {
   assert.equal(otherArchive.slots.length, 0);
   assert.ok(otherArchive.budgets.every(row => row.id !== created.budget.id));
   const exportOwner = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id }, select: { id: true } });
+  const reservationPath = '/api/v1/reservations';
+  const inventory = await fixtureDb.marketplaceInventory.create({
+    data: { active: true, capacity: 1, currency: 'JPY', unitPriceMinor: 9007199254740993n },
+  });
+  const holdRequest = { inventoryId: inventory.id, operationId: crypto.randomUUID(), quantity: 1 };
+  await request(owner, 'POST', reservationPath, 404, holdRequest, ownerSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true } });
+  const { hold } = await request(owner, 'POST', reservationPath, 201, holdRequest, ownerSubject);
+  assert.equal(hold.quoteTotalMinor, '9007199254740993');
+  assert.deepEqual(await request(owner, 'POST', reservationPath, 200, holdRequest, ownerSubject), { hold });
+  const confirmation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true,
+    quote: { currency: 'JPY', totalMinor: hold.quoteTotalMinor } };
+  await request(owner, 'PUT', reservationPath, 400, { ...confirmation, confirmed: false }, ownerSubject);
+  await request(owner, 'PUT', reservationPath, 409, { ...confirmation, quote: { ...confirmation.quote, totalMinor: '1' } }, ownerSubject);
+  const reservation = await request(owner, 'PUT', reservationPath, 201, confirmation, ownerSubject);
+  assert.deepEqual(await request(owner, 'PUT', reservationPath, 200, confirmation, ownerSubject), reservation);
+  const cancellation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true, action: 'cancel' };
+  await request(other, 'DELETE', reservationPath, 404, cancellation, { 'X-Escapade-Subject': users[1].id });
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
+  await request(owner, 'DELETE', reservationPath, 204, cancellation, ownerSubject);
   const groupPath = '/api/v1/planning-groups';
   const groupDraft = { operationId: 'http-private-group', name: 'Synthetic private group' };
   await request('', 'GET', groupPath, 401);

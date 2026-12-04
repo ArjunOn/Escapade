@@ -141,3 +141,7 @@ Each authenticated consumer receives up to 30 requests per database-clock minute
 Omit `allocationId` on the group expense `GET` request to list the caller's shares in that group. The response includes up to 50 shares and `nextCursor` for the optional `after` parameter. Each item adds a canWithdraw flag for the source expense owner to the minimized single-share response.
 
 `DELETE /api/v1/planning-groups/expenses` withdraws a group expense allocation. Supply `groupId`, `allocationId`, and `confirmed: true`. Only the verified owner of the source expense can withdraw it, including after loss of group eligibility. A successful response is `204`. Withdrawal removes the group shares without changing the source expense.
+
+### Internal reservations
+
+`/api/v1/reservations` is off unless `ESCAPADE_RESERVATIONS_ENABLED=true`. All requests require a verified session and matching `X-Escapade-Subject`. With an eligible account and active synthetic inventory, `POST` creates a hold using `inventoryId`, `operationId`, and `quantity`. `PUT` accepts the quoted currency and exact decimal-string total using `inventoryId`, `holdId`, `quote`, and `confirmed: true`. `DELETE` requires the IDs, `confirmed: true`, and an `action` of `release` or `cancel`. This API changes internal inventory only. Payments, merchant activation, and public availability remain separately gated.

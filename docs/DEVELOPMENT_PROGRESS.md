@@ -979,3 +979,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The disposable database fixture verifies that a member can rejoin by fresh invitation while an old split operation still cannot restore the allocation retracted on departure. A fresh operation can create a replacement, and the old allocation ID stays unavailable.
 - Scoped lint and isolated PostgreSQL migration, replay, schema parity, and restore passed. The fixture also verifies row-level security is enabled on the split operation table. This checkpoint adds database regression coverage.
+
+## M6 gated internal reservation HTTP workflow
+
+- Added a default-off API for holds, exact quote confirmation, release, and cancellation. Verified identity and subject binding apply to each operation. The API uses the existing transactional inventory and eligibility rules and does not activate merchant services or payments.
+- Scoped lint, production build, two-account HTTP, and isolated PostgreSQL migration and restore passed. HTTP verified default-off and eligibility denial, exact quote above JavaScript's safe integer limit, hold and confirmation replay, explicit confirmation, quote mismatch, foreign cancellation denial, and owner cancellation after loss of eligibility. Browser tests were not rerun for this API-only change.
