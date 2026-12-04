@@ -574,13 +574,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const allDayDate = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
     const floatingTitle = 'Synthetic calendar event without a time zone';
     const floatingDate = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+    const repeatedDate = new Date(Date.now() + 11 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
     const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
       ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
       'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'DURATION:P2D', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:floating@example.test', 'SUMMARY:' + floatingTitle,
-      'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000', 'END:VEVENT',
+      'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000',
+      'RDATE:' + repeatedDate + 'T130015', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
     await evaluate(`(() => {
@@ -630,7 +632,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(importedDay.startsAt, allDayStart);
     assert.equal(importedDay.endsAt, allDayEnd);
     await until(async () => !(await queue()).some(row => row.title === allDayTitle), 'all-day event queue cleared');
-    const floatingLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(floatingTitle)}))`;
+    const floatingLabels = `[...(${importControls}).querySelectorAll("label")].filter(label => label.textContent.includes(${JSON.stringify(floatingTitle)}))`;
+    assert.equal(await evaluate(`${floatingLabels}.length`), 2);
+    const floatingLabel = `${floatingLabels}[0]`;
     assert.equal(await evaluate(`${floatingLabel}?.textContent.includes("Browser time zone (" + new Intl.DateTimeFormat().resolvedOptions().timeZone + ")")`), true);
     const [floatingStart, floatingEnd] = await evaluate(`[...(${floatingLabel}).querySelectorAll("time")].map(time => time.dateTime)`);
     await evaluate(`(${floatingLabel}).querySelector("input").click()`);
@@ -639,6 +643,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(floatingSlot.startsAt, floatingStart);
     assert.equal(floatingSlot.endsAt, floatingEnd);
     await until(async () => !(await queue()).some(row => row.title === floatingTitle), 'floating event queue cleared');
+    const repeatedStart = await evaluate(`${floatingLabels}[1].querySelector("time").dateTime`);
+    await evaluate(`${floatingLabels}[1].querySelector("input").click()`);
+    await clickButton('Import selected events');
+    const repeatedSlot = await until(async () => (await fixture.verify(floatingTitle, repeatedStart.slice(0, 10)))[0], 'explicit repeat saved separately');
+    assert.equal(repeatedSlot.startsAt, repeatedStart);
+    assert.notEqual(repeatedSlot.operationId, floatingSlot.operationId);
+    await until(async () => !(await queue()).some(row => row.title === floatingTitle), 'repeated event queue cleared');
     await evaluate(`[...(${importControls}).querySelectorAll("label")]
       .find(label => label.textContent.includes(${JSON.stringify(overlappingItem)})).querySelector("input").click()`);
     await clickButton('Import selected events');

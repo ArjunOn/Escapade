@@ -28,6 +28,33 @@ test('calendar preview refuses malformed structure and oversized files', () => {
   assert.equal(parsePlannerCalendar('BEGIN:VCALENDAR\nMETHOD:CANCEL\nEND:VCALENDAR'), null);
 });
 
+test('explicit recurring dates exclude, deduplicate, and identify occurrences independently', async () => {
+  const start = ':20261101T063000Z';
+  const end = ':20261101T073000Z';
+  const dates = ['RDATE:20261103T063000Z,20261102T063000Z,20261102T063000Z', 'RDATE:20261104T063000Z',
+    'EXDATE:20261101T063000Z,20261103T063000Z'];
+  const source = calendar(event('series', start, end, dates));
+  const result = parsePlannerCalendar(source);
+  assert.deepEqual(result.events.map(row => [row.startsAt, row.endsAt]), [
+    ['2026-11-02T06:30:00.000Z', '2026-11-02T07:30:00.000Z'],
+    ['2026-11-04T06:30:00.000Z', '2026-11-04T07:30:00.000Z'],
+  ]);
+  const operationIds = rows => Promise.all(rows.map(calendarImportOperationId));
+  assert.equal(new Set(await operationIds(result.events)).size, 2);
+  assert.deepEqual(await operationIds(result.events), await operationIds(parsePlannerCalendar(source).events));
+  const override = event('series', start, end, ['RECURRENCE-ID:20261102T063000Z']);
+  assert.deepEqual(parsePlannerCalendar(calendar(event('series', start, end, dates), override)).events, []);
+  assert.equal(parsePlannerCalendar(calendar(event('series', start, end, ['RDATE:' + Array(101).fill('20261102T063000Z').join(',')]))), null);
+});
+
+test('explicit all-day dates preserve the number of local days over a clock change', () => {
+  const file = calendar(event('all-day-repeat', ';VALUE=DATE:20261030', ';VALUE=DATE:20261101',
+    ['RDATE;VALUE=DATE:20261101']));
+  const result = parsePlannerCalendar(file, 'America/New_York');
+  assert.equal(result.events[1].startsAt, '2026-11-01T04:00:00.000Z');
+  assert.equal(result.events[1].endsAt, '2026-11-03T05:00:00.000Z');
+});
+
 test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {
   const floating = event('floating', ':20261101T030015', ':20261101T040000');
   const ambiguous = event('ambiguous', ':20261101T013000', ':20261101T030000');

@@ -1090,3 +1090,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import accepts whole days and weeks for all-day events and applies calendar days before elapsed time for timed events. It skips invalid durations, ambiguous boundaries, and events specifying both an end and a duration.
 - All 59 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests verified daylight-saving boundaries and invalid duration forms. Chromium imported a two-day all-day event and verified its stored interval matched the preview.
+
+## M3 explicit calendar recurrence dates
+
+- Calendar import supports explicit additions and exclusions with `RDATE` and `EXDATE`. The preview selects occurrences independently, preserves the original event UID’s replay behavior, and gives added occurrences stable operation IDs. Rule-based series and series containing individual overrides remain unsupported.
+- All 61 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Unit tests covered exclusions, duplicate dates, stable IDs, expansion limits, and daylight-saving boundaries. Chromium saved two occurrences independently and verified distinct operation IDs.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { calendarImportOperationId, maxCalendarBytes, parsePlannerCalendar } from "@/lib/planner-calendar-import";
+import { calendarImportOperationId, calendarImportSelectionKey, maxCalendarBytes, parsePlannerCalendar } from "@/lib/planner-calendar-import";
 import { storeImportedPlannerSlots } from "@/lib/planner-offline";
 
 function formatCalendarTime(instant: string, timeZone: string) {
@@ -38,7 +38,7 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
     if (busy || !preview || !selected.length) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const entries = await Promise.all(preview.events.filter(event => selected.includes(event.uid)).map(async event => ({
+      const entries = await Promise.all(preview.events.filter(event => selected.includes(calendarImportSelectionKey(event))).map(async event => ({
         subject, operationId: await calendarImportOperationId(event), title: event.title,
         startsAt: event.startsAt, endsAt: event.endsAt, timeZone: event.timeZone,
       })));
@@ -65,21 +65,24 @@ export function PlannerCalendarImport({ subject, onQueued }: { subject: string; 
       {preview.events.length === 0 ? <p>No supported events found.</p> : <>
         <fieldset disabled={busy} className="max-h-48 space-y-2 overflow-y-auto">
           <legend>Events to import</legend>
-          {preview.events.map(event => <label key={event.uid} className="flex items-start gap-2">
-            <input type="checkbox" checked={selected.includes(event.uid)} onChange={change => {
-              const checked = change.target.checked;
-              setSelected(ids => checked ? [...ids, event.uid] : ids.filter(id => id !== event.uid));
-            }} />
-            <span>
-              {event.title}{event.allDay ? " · All day (" + event.timeZone + ")" : ""}
-              {event.floatingTimeZone ? " · Browser time zone (" + event.floatingTimeZone + ")" : ""}
-              <span className="block text-[var(--color-text-secondary)]">
-                <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone)}</time>
-                {" to "}
-                <time dateTime={event.endsAt}>{formatCalendarTime(event.endsAt, event.timeZone)}</time>
+          {preview.events.map(event => {
+            const key = calendarImportSelectionKey(event);
+            return <label key={key} className="flex items-start gap-2">
+              <input type="checkbox" checked={selected.includes(key)} onChange={change => {
+                const checked = change.target.checked;
+                setSelected(ids => checked ? [...ids, key] : ids.filter(id => id !== key));
+              }} />
+              <span>
+                {event.title}{event.allDay ? " · All day (" + event.timeZone + ")" : ""}
+                {event.floatingTimeZone ? " · Browser time zone (" + event.floatingTimeZone + ")" : ""}
+                <span className="block text-[var(--color-text-secondary)]">
+                  <time dateTime={event.startsAt}>{formatCalendarTime(event.startsAt, event.timeZone)}</time>
+                  {" to "}
+                  <time dateTime={event.endsAt}>{formatCalendarTime(event.endsAt, event.timeZone)}</time>
+                </span>
               </span>
-            </span>
-          </label>)}
+            </label>;
+          })}
         </fieldset>
         <button type="button" className="btn-secondary" disabled={busy || !selected.length}
           onClick={() => void queueSelection()}>Import selected events</button>

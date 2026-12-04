@@ -4,6 +4,7 @@ export const maxCalendarBytes = 256 * 1024;
 type CalendarEvent = {
   uid: string; title: string; startsAt: string; endsAt: string; timeZone: string;
   allDay?: true; floatingTimeZone?: string;
+  occurrence?: string;
 };
 type Property = { value: string; parameters: string };
 
@@ -89,7 +90,7 @@ function allDayInterval(start: string, end: Property | undefined, duration: Prop
 }
 
 function readEvent(properties: Map<string, Property>, browserTimeZone?: string): CalendarEvent | null {
-  if (["RRULE", "RDATE", "EXDATE", "RECURRENCE-ID"].some(key => properties.has(key)) ||
+  if (["RRULE", "RECURRENCE-ID"].some(key => properties.has(key)) ||
     properties.get("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
   const startProperty = properties.get("DTSTART");
   const endProperty = properties.get("DTEND");
@@ -113,6 +114,44 @@ function readEvent(properties: Map<string, Property>, browserTimeZone?: string):
     ...((start.floating || end?.floating) && { floatingTimeZone: browserTimeZone }) };
 }
 
+function calendarOccurrences(properties: Map<string, Property>, extraDates: Property[], excludedDates: Property[], browserTimeZone?: string) {
+  const base = readEvent(properties, browserTimeZone);
+  if (!base) return null;
+  if (!extraDates.length && !excludedDates.length) return [base];
+  const startProperty = properties.get("DTSTART")!;
+  const key = (property: Property) => base.allDay ? calendarDate(property) : instant(property, browserTimeZone)?.iso;
+  const baseKey = key(startProperty)!;
+  const exclusions = new Set<string>();
+  const occurrences = new Map<string, CalendarEvent>([[baseKey, base]]);
+  for (const property of excludedDates) {
+    const excluded = key(property);
+    if (!excluded) return null;
+    exclusions.add(excluded);
+  }
+  const explicitEnd = properties.get("DTEND");
+  for (const property of extraDates) {
+    const occurrence = key(property);
+    if (!occurrence) return null;
+    if (exclusions.has(occurrence) || occurrences.has(occurrence)) continue;
+    const instance = new Map(properties).set("DTSTART", property);
+    if (base.allDay && explicitEnd) {
+      const days = (Date.parse(calendarDate(explicitEnd)!) - Date.parse(baseKey)) / 86_400_000;
+      const end = shiftCalendarDate(occurrence, days);
+      if (!end) return null;
+      instance.set("DTEND", { parameters: ";VALUE=DATE", value: end.replace(/-/g, "") });
+    } else if (explicitEnd) {
+      const end = new Date(Date.parse(occurrence) + Date.parse(base.endsAt) - Date.parse(base.startsAt));
+      if (!Number.isFinite(+end) || end.getUTCFullYear() > 9999) return null;
+      instance.set("DTEND", { parameters: "", value: end.toISOString().replace(/[-:]/g, "").replace(".000", "") });
+    }
+    const event = readEvent(instance, browserTimeZone);
+    if (!event) return null;
+    const floatingStart = !base.allDay && instant(property, browserTimeZone)?.floating;
+    occurrences.set(occurrence, { ...event, occurrence: floatingStart ? property.value : occurrence });
+  }
+  return [...occurrences].filter(([occurrence]) => !exclusions.has(occurrence)).map(([, event]) => event);
+}
+
 export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
   if (new TextEncoder().encode(source).length > maxCalendarBytes) return null;
   if (browserTimeZone) {
@@ -123,6 +162,9 @@ export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
   const seen = new Set<string>();
   const events: CalendarEvent[] = [];
   let properties = new Map<string, Property>();
+  let extraDates: Property[] = [];
+  let excludedDates: Property[] = [];
+  const overridden = new Set<string>();
   let skipped = 0;
   let duplicate = false;
   let closed = false;
@@ -138,28 +180,50 @@ export function parsePlannerCalendar(source: string, browserTimeZone?: string) {
       const type = value.toUpperCase();
       if (parameters || (!stack.length && type !== "VCALENDAR") || stack.length >= 8) return null;
       stack.push(type);
-      if (stack.length === 2 && type === "VEVENT") { properties = new Map(); duplicate = false; }
+      if (stack.length === 2 && type === "VEVENT") {
+        properties = new Map(); extraDates = []; excludedDates = []; duplicate = false;
+      }
     } else if (name === "END") {
       if (parameters || stack.pop() !== value.toUpperCase()) return null;
       if (!stack.length) closed = true;
       if (stack.length === 1 && value.toUpperCase() === "VEVENT") {
         if (events.length + skipped >= 100) return null;
-        const event = duplicate ? null : readEvent(properties, browserTimeZone);
-        if (!event || seen.has(event.uid)) skipped++;
-        else { seen.add(event.uid); events.push(event); }
+        const uid = properties.get("UID")?.value.trim();
+        if (uid && properties.has("RECURRENCE-ID")) overridden.add(uid);
+        const parsed = duplicate || !uid || seen.has(uid) ? null
+          : calendarOccurrences(properties, extraDates, excludedDates, browserTimeZone);
+        if (!uid || !parsed?.length) skipped++;
+        else {
+          if (events.length + skipped + parsed.length > 100) return null;
+          seen.add(uid);
+          events.push(...parsed);
+        }
       }
     } else if (stack.length === 2 && stack[1] === "VEVENT" && tracked.has(name)) {
-      if (properties.has(name)) duplicate = true;
-      properties.set(name, { parameters, value });
+      if (name === "RDATE" || name === "EXDATE") {
+        const target = name === "RDATE" ? extraDates : excludedDates;
+        for (const date of value.split(",")) {
+          if (target.length >= 100) return null;
+          target.push({ parameters, value: date });
+        }
+      } else {
+        if (properties.has(name)) duplicate = true;
+        properties.set(name, { parameters, value });
+      }
     } else if (stack.length === 1 && name === "METHOD" && value.toUpperCase() === "CANCEL") {
       cancelled = true;
     }
   }
-  return closed && !cancelled ? { events, skipped } : null;
+  const supported = events.filter(event => !overridden.has(event.uid));
+  return closed && !cancelled ? { events: supported, skipped: skipped + events.length - supported.length } : null;
+}
+
+export function calendarImportSelectionKey(event: CalendarEvent) {
+  return JSON.stringify([event.uid, event.occurrence]);
 }
 
 export async function calendarImportOperationId(event: CalendarEvent) {
-  const bytes = new TextEncoder().encode(event.uid);
+  const bytes = new TextEncoder().encode(event.occurrence ? "\u0000" + calendarImportSelectionKey(event) : event.uid);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return "calendar_" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
