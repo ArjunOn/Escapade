@@ -1227,3 +1227,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Owners can load older access records in pages of 25, including for revoked grants. Continuation cursors are scoped to the account and grant. Timestamps with the same value are ordered using the record ID so they are neither skipped nor repeated.
 - All 73 unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified tied timestamps and foreign-account denial. Chromium loaded both pages through Availability sharing.
+
+## M9 synthetic credential rotation rehearsal
+
+- The local production HTTP fixture rotates one synthetic consumer credential by replacing its digest and restarting the local app. The original credential is rejected, the replacement reads the same owned grant, and the audit records only successful reads. Revocation and quota enforcement continue to apply.
+- Scoped lint, production build, two-account and consumer HTTP, and disposable PostgreSQL migration and restore passed. Chromium was not rerun for this server fixture. Hosted credential delivery, TLS, and production rotation remain open.

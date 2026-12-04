@@ -171,9 +171,13 @@ async function stopApp() {
   }
 }
 
-async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED, groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED) {
+async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED,
+  groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED,
+  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
-    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport, ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations },
+    env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport,
+      ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations,
+      ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes },
     stdio: 'inherit', windowsHide: true,
   });
   await new Promise((resolve, reject) => {
@@ -851,8 +855,19 @@ try {
     assert.deepEqual(await request('', 'POST', transportPath, 200, read, auth),
       { version: 1, busy: [{ startsAt: scheduled.startsAt, endsAt: scheduled.endsAt }] });
     assert.equal((await request(owner, 'GET', grantsPath + '?id=' + issued, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
+    const replacement = randomBytes(32).toString('base64url');
+    const rotatedHashes = JSON.stringify({
+      ...JSON.parse(consumerHashes), 'fixture-consumer': createHash('sha256').update(replacement).digest('hex'),
+    });
+    const rotated = { ...auth, Authorization: 'Bearer ' + replacement };
+    await stopApp();
+    await startApp(undefined, undefined, undefined, undefined, rotatedHashes);
+    await request('', 'POST', transportPath, 401, read, auth);
+    assert.deepEqual(await request('', 'POST', transportPath, 200, read, rotated),
+      { version: 1, busy: [{ startsAt: scheduled.startsAt, endsAt: scheduled.endsAt }] });
+    assert.equal((await request(owner, 'GET', grantsPath + '?id=' + issued, 200, undefined, ownerSubject)).access.accessedAt.length, 2);
     await request(owner, 'DELETE', grantsPath + '?id=' + issued, 204, undefined, ownerSubject);
-    await request('', 'POST', transportPath, 404, read, auth);
+    await request('', 'POST', transportPath, 404, read, rotated);
     await request(owner, 'POST', grantsPath, 409, consent, ownerSubject);
     await fixtureDb.$executeRaw`
       UPDATE "PsAiaConsumerQuota" SET "requests" = 30,
@@ -860,12 +875,13 @@ try {
       WHERE "consumerId" = 'fixture-consumer'
     `;
     const limited = await fetch(origin + transportPath, {
-      method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(read),
+      method: 'POST', headers: { ...rotated, 'Content-Type': 'application/json' }, body: JSON.stringify(read),
       signal: AbortSignal.timeout(15000),
     });
     assert.equal(limited.status, 429);
     assert.equal(limited.headers.get('retry-after'), '60');
     assert.deepEqual(await limited.json(), { code: 'consumer_rate_limited' });
+    assert.equal((await request(owner, 'GET', grantsPath + '?id=' + issued, 200, undefined, ownerSubject)).access.accessedAt.length, 2);
   } finally {
     await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: issued } });
     await fixtureDb.psAiaConsumerQuota.deleteMany({ where: { consumerId: { in: ['fixture-consumer', 'foreign-consumer'] } } });
