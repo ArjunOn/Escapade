@@ -980,6 +980,42 @@ try {
         assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1450');
       },
       completionFixtureEnd: scheduled.startsAt,
+      withTravelSlots: async (day, check) => {
+        const venues = [
+          ['Browser travel origin', '02:00', '02:15', 'too-far'],
+          ['Browser travel destination', '03:00', '03:15', 'first'],
+        ].map(([title, start, end, event]) => ({
+          id: crypto.randomUUID(), title, event,
+          startsAt: new Date(day + 'T' + start + ':00.000Z'), endsAt: new Date(day + 'T' + end + ':00.000Z'),
+        }));
+        const ids = venues.map(venue => venue.id);
+        const periodId = crypto.randomUUID();
+        const catalogRows = venues.map((venue, index) => ({
+          ...catalogEvent('browser travel ' + venue.event, +venue.startsAt, 15),
+          lng: index === 0 ? -82.8058 : -83.0458,
+        }));
+        try {
+          await fixtureDb.externalEvent.createMany({ data: catalogRows });
+          await fixtureDb.budgetPeriod.create({ data: {
+            id: periodId, userId: exportOwner.id, currency: 'USD', limitMinor: 1000,
+            startsAt: new Date(day + 'T00:00:00.000Z'), endsAt: new Date(day + 'T04:00:00.000Z'),
+          } });
+          for (const { event, ...slot } of venues) {
+            await fixtureDb.plannerSlot.create({ data: {
+              ...slot, userId: exportOwner.id, operationId: crypto.randomUUID(), timeZone: 'UTC',
+              commitments: { create: {
+                id: 'itinerary_' + slot.id + '_http-itinerary-browser-travel-' + event, periodId, amountMinor: 0,
+              } },
+            } });
+          }
+          await check(venues[0].title);
+        } finally {
+          await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: { in: ids } } });
+          await fixtureDb.plannerSlot.deleteMany({ where: { id: { in: ids } } });
+          await fixtureDb.budgetPeriod.deleteMany({ where: { id: periodId } });
+          await fixtureDb.externalEvent.deleteMany({ where: { id: { in: catalogRows.map(row => row.id) } } });
+        }
+      },
       createSlot: async (input, account = 0) => (await request(account === 0 ? owner : other, 'POST', '/api/v1/planner/slots', 201, input)).slot,
       reviseSlot: async ({ id, revision, title, startsAt, endsAt, timeZone }) =>
         (await request(owner, 'PATCH', '/api/v1/planner/slots/' + id, 200, {

@@ -482,6 +482,35 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Confirm cancellation');
     await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'cancellation synced');
     await until(async () => (await fixture.verify(title, day)).length === 0, 'server slot cancelled');
+    await fixture.withTravelSlots(day, async travelTitle => {
+      await openPlannerAs(0);
+      const travelRow = `[...${schedule}.querySelectorAll("li")].find(item => item.textContent.includes(${JSON.stringify(travelTitle)}))`;
+      await until(() => evaluate(`Boolean(${travelRow})`), 'scheduled travel origin rendered');
+      await evaluate(`[...(${travelRow}).querySelectorAll("button")].find(button => button.textContent.trim() === "Edit activity").click()`);
+      const editTime = `${schedule}.querySelector('form[aria-label="Edit synced activity"] input[type="time"]')`;
+      async function enterTravelTime(time) {
+        await until(() => evaluate(`Boolean(${editTime})`), 'travel activity editor ready');
+        await evaluate(`(() => {
+          const input = ${editTime};
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(time)});
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await clickButton('Queue activity edit');
+      }
+      await enterTravelTime('02:35');
+      await until(() => evaluate(`${schedule}.textContent.includes("This edit leaves too little estimated travel time between venues.")`),
+        'travel conflict displayed');
+      assert.equal((await fixture.verify(travelTitle, day))[0].revision, 0);
+      await clickButton('Review current activity');
+      await enterTravelTime('02:01');
+      const revised = await until(async () => {
+        const [slot] = await fixture.verify(travelTitle, day);
+        return slot?.revision === 1 ? slot : null;
+      }, 'travel edit replayed with sufficient gap');
+      assert.equal(revised.startsAt, day + 'T02:01:00.000Z');
+      await until(async () => !(await queue()).some(row => row.slotId === revised.id), 'travel edit queue cleared');
+    });
     const endsAt = new Date(fixture.completionFixtureEnd);
     const completionSlot = await fixture.createSlot({
       operationId: crypto.randomUUID(), title: 'Browser offline completion fixture',
