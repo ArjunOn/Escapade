@@ -87,7 +87,7 @@ export function PrivateActivities() {
       <button type="submit" disabled={busy || loading} className="btn-secondary self-end">Search private activities</button>
     </form>
     {loading && <p role="status">Loading private activities…</p>}
-    {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
+    {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {!loading && !error && !rows.length && <p>No matching private activities.</p>}
     <ul className="divide-y divide-[var(--color-border)]">

@@ -156,7 +156,7 @@ export default function SavedPage() {
                   </a>
                   <button onClick={() => handleUnsave(ev.id, ev.title)}
                     aria-label={`Remove ${ev.title} from saved events`}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[var(--color-error)] hover:bg-red-50 transition-colors text-xs font-medium">
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)] transition-colors text-xs font-medium">
                     <Trash2 className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Remove</span>
                   </button>

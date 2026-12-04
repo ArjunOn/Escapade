@@ -68,7 +68,7 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
           {done
-            ? <CheckCircle2 className="w-4 h-4 text-[var(--color-success)]" />
+            ? <CheckCircle2 className="w-4 h-4 text-[var(--color-text-success)]" />
             : (
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
                 style={{ background: cat.color + "18", color: cat.color }}>
@@ -372,7 +372,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
           <p className="text-xs text-[var(--color-text-secondary)]">Active goals</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-xl font-semibold text-[var(--color-success)]">{completed.length}</p>
+          <p className="text-xl font-semibold text-[var(--color-text-success)]">{completed.length}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">Completed</p>
         </div>
         <div className="card p-3 text-center">
@@ -416,7 +416,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
           {/* Completed */}
           {completed.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--color-success)] flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-[var(--color-text-success)] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4" /> Completed 🎉
               </h2>
               {completed.map(g => (

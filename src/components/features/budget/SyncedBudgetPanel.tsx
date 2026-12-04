@@ -138,7 +138,7 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
       <p className="text-sm text-[var(--color-text-secondary)]">Synced balances include expenses and commitments saved to the selected budget. Your browser budget appears below.</p>
 
       {loading && <p role="status" className="text-sm">Loading synced budgets…</p>}
-      {listError && <p role="alert" className="text-sm text-[var(--color-error)]">{listError}</p>}
+      {listError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{listError}</p>}
       {!loading && !listError && periods.length === 0 && <p className="text-sm">No synced budgets yet.</p>}
       {periods.length > 0 && (
         <label className="block space-y-1 text-sm">
@@ -153,7 +153,7 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
       </button>}
 
       {selected && !summary && (summaryState.id === selected
-        ? <p role="alert" className="text-sm text-[var(--color-error)]">Could not load this budget balance.</p>
+        ? <p role="alert" className="text-sm text-[var(--color-text-error)]">Could not load this budget balance.</p>
         : <p role="status" className="text-sm">Loading balance…</p>)}
       {summary && (
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -204,7 +204,7 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
           </label>
           <label className="space-y-1 text-sm"><span>Limit ({currency})</span><input required name="limit" inputMode="decimal" className={inputClass} /></label>
         </div>
-        {formError && <p role="alert" className="text-sm text-[var(--color-error)]">{formError}</p>}
+        {formError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{formError}</p>}
         <button type="submit" disabled={saving || loading} className="btn-primary">
           {saving ? "Saving…" : "Create budget"}
         </button>

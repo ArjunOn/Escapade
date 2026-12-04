@@ -180,7 +180,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                         </span>
                       </div>
                       <button onClick={() => removeAvailabilityWindow(w.id)}
-                        className="p-1 rounded-full text-[var(--color-error)] hover:bg-red-50">
+                        className="p-1 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -265,7 +265,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
         {/* Footer */}
         <div className="border-t border-[var(--color-border)] px-5 py-4 flex items-center justify-between">
           <button onClick={() => { void signOut(); dialog.current?.close(); }}
-            className="flex items-center gap-1.5 text-sm text-[var(--color-error)] hover:bg-red-50 px-3 py-2 rounded-xl transition-colors">
+            className="flex items-center gap-1.5 text-sm text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)] px-3 py-2 rounded-xl transition-colors">
             <LogOut className="w-4 h-4" /> Sign out
           </button>
           <button onClick={saveProfile}

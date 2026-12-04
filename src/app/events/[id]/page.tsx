@@ -114,7 +114,7 @@ export default async function EventPage({ params }: Props) {
           <div className="flex items-center gap-3 text-sm">
             <DollarSign className="w-4 h-4 flex-shrink-0 text-[var(--color-primary)]" />
             {event.isFree ? (
-              <span className="font-semibold text-[var(--color-success)]">Free</span>
+              <span className="font-semibold text-[var(--color-text-success)]">Free</span>
             ) : (
               <span className="font-medium text-[var(--color-text-primary)]">
                 {event.cost || event.costMax ? `$${event.cost}${event.costMax ? ` – $${event.costMax}` : ""}` : "Price unavailable"}

@@ -72,7 +72,7 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
                 onKeyDown={e => e.key === "Enter" && saveGoal()}
                 className="w-20 px-2 py-1 border border-[var(--color-primary)] rounded-lg text-sm focus:outline-none"
                 autoFocus />
-              <button onClick={saveGoal} className="p-1 text-[var(--color-success)]"><Check className="w-3.5 h-3.5" /></button>
+              <button onClick={saveGoal} className="p-1 text-[var(--color-text-success)]"><Check className="w-3.5 h-3.5" /></button>
               <button onClick={() => setIsEditingGoal(false)} className="p-1 text-[var(--color-text-muted)]"><X className="w-3.5 h-3.5" /></button>
             </div>
           ) : (
@@ -84,11 +84,11 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
         </div>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div className="text-center">
-            <p className="text-2xl font-semibold text-[var(--color-error)]">${totalSpent.toFixed(2)}</p>
+            <p className="text-2xl font-semibold text-[var(--color-text-error)]">${totalSpent.toFixed(2)}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-semibold text-[var(--color-success)]">${remaining.toFixed(2)}</p>
+            <p className="text-2xl font-semibold text-[var(--color-text-success)]">${remaining.toFixed(2)}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">remaining</p>
           </div>
         </div>
@@ -151,18 +151,18 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
                     </>
                   )}
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-error)]">-${exp.amount.toFixed(2)}</span>
+                <span className="text-sm font-semibold text-[var(--color-text-error)]">-${exp.amount.toFixed(2)}</span>
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   {editingId === exp.id ? (
                     <>
-                      <button onClick={() => saveEdit(exp.id)} className="p-1 text-[var(--color-success)] hover:bg-green-50 rounded"><Save className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => saveEdit(exp.id)} className="p-1 text-[var(--color-text-success)] hover:bg-[var(--color-bg-hover)] rounded"><Save className="w-3.5 h-3.5" /></button>
                       <button onClick={() => setEditingId(null)} className="p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] rounded"><X className="w-3.5 h-3.5" /></button>
                     </>
                   ) : (
                     <>
                       <button onClick={() => { setEditingId(exp.id); setEditAmount(String(exp.amount)); setEditDesc(exp.description || ""); }}
                         className="p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] rounded"><Edit2 className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => removeExpense(exp.id)} className="p-1 text-[var(--color-error)] hover:bg-red-50 rounded"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => removeExpense(exp.id)} className="p-1 text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)] rounded"><Trash2 className="w-3.5 h-3.5" /></button>
                     </>
                   )}
                 </div>

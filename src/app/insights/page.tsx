@@ -234,7 +234,7 @@ export default function InsightsPage() {
                     <div className="text-right">
                       <p className="text-sm font-semibold text-[var(--color-text-primary)]">${h.totalSpent}</p>
                       <p className={cn("text-xs font-medium",
-                        h.totalSpent <= h.savingsGoal ? "text-[var(--color-success)]" : "text-[var(--color-error)]")}>
+                        h.totalSpent <= h.savingsGoal ? "text-[var(--color-text-success)]" : "text-[var(--color-text-error)]")}>
                         {h.totalSpent <= h.savingsGoal ? "On budget" : "Over budget"}
                       </p>
                     </div>

@@ -24,7 +24,7 @@ export default function GlobalError({
     <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] p-6">
       <div className="max-w-md w-full text-center space-y-5">
         <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto">
-          <AlertCircle className="w-7 h-7 text-[var(--color-error)]" />
+          <AlertCircle className="w-7 h-7 text-[var(--color-text-error)]" />
         </div>
 
         <div>

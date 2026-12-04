@@ -68,7 +68,7 @@ export default function BudgetPage() {
               <input type="number" value={goalInput} onChange={e => setGoalInput(e.target.value)}
                 className="w-24 px-2 py-1 border border-[var(--color-primary)] rounded-lg text-sm focus:outline-none"
                 autoFocus onKeyDown={e => { if (e.key === "Enter") { setWeeklySavingsGoal(Number(goalInput)); setEditingGoal(false); }}} />
-              <button onClick={() => { setWeeklySavingsGoal(Number(goalInput)); setEditingGoal(false); }} className="p-1 text-[var(--color-success)]"><Check className="w-4 h-4" /></button>
+              <button onClick={() => { setWeeklySavingsGoal(Number(goalInput)); setEditingGoal(false); }} className="p-1 text-[var(--color-text-success)]"><Check className="w-4 h-4" /></button>
               <button onClick={() => setEditingGoal(false)} className="p-1 text-[var(--color-text-muted)]"><X className="w-4 h-4" /></button>
             </div>
           ) : (
@@ -86,7 +86,7 @@ export default function BudgetPage() {
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
-            <p className={cn("text-2xl font-medium", remaining === 0 ? "text-[var(--color-error)]" : "text-[var(--color-success)]")}>
+            <p className={cn("text-2xl font-medium", remaining === 0 ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
               ${remaining.toFixed(2)}
             </p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">remaining</p>
@@ -147,8 +147,8 @@ export default function BudgetPage() {
                   <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{exp.description || exp.category}</p>
                   <p className="text-xs text-[var(--color-text-secondary)]">{exp.category} · {exp.date}</p>
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-error)]">-${exp.amount.toFixed(2)}</span>
-                <button onClick={() => { removeExpense(exp.id); toast("Expense removed", "info"); }} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-[var(--color-error)] hover:bg-red-50">
+                <span className="text-sm font-semibold text-[var(--color-text-error)]">-${exp.amount.toFixed(2)}</span>
+                <button onClick={() => { removeExpense(exp.id); toast("Expense removed", "info"); }} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>

@@ -1151,3 +1151,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Planner budget status, form validation, and synced error text use theme-specific foreground colors. The contrast unit tests cover both status colors over four neutral surfaces, and Chromium measures the rendered timezone validation error at 4.5:1 or better in both themes.
 - Contrast unit tests, scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Application-wide status and manual accessibility acceptance remain open.
+
+## M1/M10 shared status text and notifications
+
+- Shared error and success foregrounds now apply across budget, discovery, profile, saved events, goals, and other surfaces using the semantic classes. Toasts use the active theme’s surface, announce messages by priority, and expose a named dismissal control.
+- Scoped lint exited zero with 14 existing warnings. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that a saved-event removal produces a status message with a named dismissal control and a dark-theme toast surface. Manual screen-reader and component-by-component contrast acceptance remain open.

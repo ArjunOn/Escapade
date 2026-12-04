@@ -1350,7 +1350,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openSaved('Synthetic art itinerary saved far away');
     const removeSaved = 'document.querySelector(\'button[aria-label="Remove Synthetic art itinerary saved far away from saved events"]\')';
     await until(() => evaluate(`Boolean(${removeSaved})`), 'accessible remove action');
+    if (initialTheme !== 'dark') await toggleTheme('dark');
     await evaluate(`${removeSaved}.click()`);
+    const savedNotice = '[...document.querySelectorAll("[role=status]")].find(node => node.textContent.includes("removed from saved"))';
+    await until(() => evaluate(`Boolean(${savedNotice})`), 'saved-event removal announced');
+    assert.ok(await accessibleNode('button', 'Dismiss notification'));
+    assert.equal(await evaluate(`getComputedStyle((${savedNotice}).parentElement).backgroundColor ===
+      getComputedStyle(document.querySelector(".card")).backgroundColor`), true);
+    await evaluate(`(${savedNotice}).parentElement.querySelector('button[aria-label="Dismiss notification"]').click()`);
+    await until(() => evaluate(`!(${savedNotice})`), 'notification dismissed');
+    if (initialTheme !== 'dark') await toggleTheme(initialTheme);
     await until(() => evaluate('document.body.textContent.includes("No saved events yet")'), 'last saved event removed');
     assert.deepEqual((await evaluate(browserState)).accounts[accountIds[0]].savedEventIds, []);
     await openSaved('No saved events yet');

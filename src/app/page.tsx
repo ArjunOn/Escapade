@@ -177,7 +177,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
         <p className="text-xs text-[var(--color-text-secondary)]">{activity.date} · {activity.startTime}</p>
       </div>
       <span className="text-xs text-[var(--color-text-secondary)]">${activity.cost}</span>
-      {activity.completed && <CheckCircle2 className="w-4 h-4 text-[var(--color-success)]" />}
+      {activity.completed && <CheckCircle2 className="w-4 h-4 text-[var(--color-text-success)]" />}
     </div>
   );
 }

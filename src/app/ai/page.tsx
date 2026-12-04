@@ -86,7 +86,7 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
           {status === "saving" ? "Saving…" : "Approve and save itinerary"}
         </button>
       </>}
-    {error && <p role="alert" className="text-[var(--color-error)]">{error}</p>}
+    {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
   </div>;
 }
 
@@ -304,7 +304,7 @@ function AIChat({ subject }: { subject: string | null }) {
         {/* Context pills */}
         <div className="hidden md:flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-alt)] text-xs text-[var(--color-text-secondary)]">
-            <DollarSign className="w-3 h-3 text-[var(--color-success)]" /> ${budgetRemaining} left
+            <DollarSign className="w-3 h-3 text-[var(--color-text-success)]" /> ${budgetRemaining} left
           </div>
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-alt)] text-xs text-[var(--color-text-secondary)]">
             <Calendar className="w-3 h-3 text-[var(--color-primary)]" /> {activities.length} activities

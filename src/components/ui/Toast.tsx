@@ -21,9 +21,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const icons = { success: CheckCircle2, error: AlertCircle, info: Info };
   const colors = {
-    success: "bg-white border-[var(--color-success)] text-[var(--color-success)]",
-    error:   "bg-white border-[var(--color-error)]   text-[var(--color-error)]",
-    info:    "bg-white border-[var(--color-primary)]  text-[var(--color-primary)]",
+    success: "border-[var(--color-success)] text-[var(--color-text-success)]",
+    error:   "border-[var(--color-error)] text-[var(--color-text-error)]",
+    info:    "border-[var(--color-primary)] text-[var(--color-text-secondary)]",
   };
 
   return (
@@ -35,13 +35,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div key={t.id}
               className={cn(
-                "flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-lg max-w-xs pointer-events-auto",
+                "flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-lg max-w-xs pointer-events-auto bg-[var(--color-surface)]",
                 "animate-fade-up",
                 colors[t.type]
               )}>
               <Icon className="w-4 h-4 flex-shrink-0" />
-              <span className="text-sm font-medium text-[var(--color-text-primary)] flex-1">{t.message}</span>
-              <button onClick={() => setToasts(x => x.filter(i => i.id !== t.id))}
+              <span role={t.type === "error" ? "alert" : "status"}
+                className="text-sm font-medium text-[var(--color-text-primary)] flex-1">{t.message}</span>
+              <button type="button" aria-label="Dismiss notification" onClick={() => setToasts(x => x.filter(i => i.id !== t.id))}
                 className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]">
                 <X className="w-3.5 h-3.5" />
               </button>

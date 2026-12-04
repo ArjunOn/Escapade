@@ -312,7 +312,7 @@ export default function PlannerPage() {
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full text-white" style={{ background: getCatColor(act.category) }}>{act.category}</span>
                 <button aria-label={`Remove ${act.title}`} onClick={() => removeActivity(act.id)}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-red-50">
+                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>

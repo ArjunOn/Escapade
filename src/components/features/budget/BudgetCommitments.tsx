@@ -108,7 +108,7 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
     <section className="space-y-3 border-t border-[var(--color-border)] pt-4" aria-label="Budget commitments">
       <h3 className="text-sm font-semibold">Commitments</h3>
       {loading && <p role="status" className="text-sm">Loading commitments…</p>}
-      {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--color-text-error)]">{error}</p>}
       {message && <p role="status" className="text-sm">{message}</p>}
       {!loading && !error && !rows.length && <p className="text-sm">No commitments for this period.</p>}
       <ul className="divide-y divide-[var(--color-border)]">
