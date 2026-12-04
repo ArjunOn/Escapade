@@ -22,6 +22,29 @@ test('offline retries preserve payload identity, bind the subject, and retain co
   assert.equal(calls[0][1].expectedSubject, entry.subject);
 });
 
+test('planner replay aborts on a request deadline or when the owning view closes', async (t) => {
+  const entry = { subject: 'subject-a', operationId: 'same-operation', title: 'Walk',
+    startsAt: '2026-12-01T09:00:00.000Z', endsAt: '2026-12-01T10:00:00.000Z', timeZone: 'UTC' };
+  const deadline = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => deadline.signal);
+  t.mock.method(globalThis, 'fetch', (_url, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }));
+  const view = new AbortController();
+  const firstAttempt = submitQueuedPlannerSlot(entry, view.signal);
+  deadline.abort(new DOMException('Deadline elapsed', 'TimeoutError'));
+  await assert.rejects(firstAttempt, { name: 'TimeoutError' });
+  assert.equal(view.signal.aborted, false);
+  assert.deepEqual(timeout.mock.calls[0].arguments, [15_000]);
+
+  const secondDeadline = new AbortController();
+  timeout.mock.mockImplementation(() => secondDeadline.signal);
+  const secondAttempt = submitQueuedPlannerSlot(entry, view.signal);
+  view.abort();
+  await assert.rejects(secondAttempt, { name: 'AbortError' });
+  assert.equal(secondDeadline.signal.aborted, false);
+});
+
 test('a rejected slot reopens in its original timezone and elapsed duration', () => {
   assert.deepEqual(plannerConflictFields({ startsAt: '2026-11-01T06:30:00.000Z',
     endsAt: '2026-11-01T07:15:00.000Z', timeZone: 'America/New_York' }),

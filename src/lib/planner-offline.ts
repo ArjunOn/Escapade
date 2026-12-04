@@ -94,7 +94,9 @@ export function removePlannerSlot(entry: PlannerOperation) {
   return queueOperation("readwrite", store => store.delete([entry.subject, entry.operationId]));
 }
 
-export async function submitQueuedPlannerSlot(entry: PlannerOperation, signal?: AbortSignal) {
+export async function submitQueuedPlannerSlot(entry: PlannerOperation, lifecycleSignal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(15_000);
+  const signal = lifecycleSignal ? AbortSignal.any([lifecycleSignal, deadline]) : deadline;
   if (entry.kind === "edit") {
     if (entry.version !== 1) return "pending";
     const { subject, slotId, operationId, expectedRevision, title, startsAt, endsAt, timeZone } = entry;

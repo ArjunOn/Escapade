@@ -1292,3 +1292,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The synced planner tells users that changes remain queued when a temporary server response interrupts replay and points to Retry sync.
 - Scoped lint and the full local verifier passed. Chromium injected HTTP 503 during replay, verified that no slot had been committed and that the same operation remained queued, then retried it and verified one saved slot.
+
+## M7 stalled planner replay deadline
+
+- Queued planner requests use a 15-second deadline and still abort when their owning view closes. A stalled request leaves the operation queued and lets the user retry with the same identity.
+- All 77 unit tests, scoped lint, and TypeScript passed. The focused test verifies that the request aborts on the deadline and on view cancellation independently. Chromium and the disposable database verifier were not rerun for this change.

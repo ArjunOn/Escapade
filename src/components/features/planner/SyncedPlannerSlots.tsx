@@ -94,7 +94,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       }
       if (!controller.signal.aborted) setQueue(await pendingPlannerSlots(subject));
     } catch {
-      if (!controller.signal.aborted) setNotice("Queued activities will retry when connected.");
+      if (!controller.signal.aborted) setNotice(navigator.onLine ? "Sync could not finish. Your changes are still queued. Try Retry sync."
+        : "Queued activities will retry when connected.");
     } finally {
       syncing.current = false;
       if (rerun.current) { rerun.current = false; void syncQueue(); }
