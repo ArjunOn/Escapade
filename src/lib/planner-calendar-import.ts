@@ -272,7 +272,6 @@ function calendarOccurrences(
   if (!generated) return null;
   const baseKey = key(startProperty)!;
   const exclusions = new Set<string>();
-  const excludedOccurrences = new Set<string>();
   const occurrences = new Map<string, CalendarEvent>([[baseKey, base]]);
   for (const property of excludedDates) {
     const excluded = key(property);
@@ -283,10 +282,6 @@ function calendarOccurrences(
   for (const property of [...generated, ...extraDates]) {
     const occurrence = key(property);
     if (!occurrence) return null;
-    if (exclusions.has(occurrence)) {
-      excludedOccurrences.add(occurrence);
-      continue;
-    }
     if (occurrences.has(occurrence)) continue;
     const instance = new Map(properties).set("DTSTART", property);
     if (base.allDay && explicitEnd) {
@@ -304,16 +299,36 @@ function calendarOccurrences(
     const floatingStart = !base.allDay && instant(property, browserTimeZone)?.floating;
     occurrences.set(occurrence, { ...event, occurrence: floatingStart ? property.value : occurrence });
   }
-  const replaced = new Set<string>();
+  const replacements = new Map<string, { replacement: Map<string, Property>; range: boolean }>();
   for (const { properties: replacement, unsupported } of overrides) {
     const recurrenceId = replacement.get("RECURRENCE-ID")!;
-    const occurrence = key(recurrenceId);
+    const ranges = recurrenceId.parameters.match(/;RANGE=[^;]*/gi) ?? [];
+    if (ranges.length > 1 || (ranges.length && !/^;RANGE=THISANDFUTURE$/i.test(ranges[0]))) return null;
+    const range = ranges.length === 1;
+    const occurrence = key({ ...recurrenceId, parameters: recurrenceId.parameters.replace(/;RANGE=THISANDFUTURE(?=;|$)/i, "") });
     if (!occurrence) return null;
-    if (excludedOccurrences.has(occurrence) || (occurrence === baseKey && exclusions.has(occurrence))) continue;
-    const original = occurrences.get(occurrence);
-    if (unsupported || !original || replaced.has(occurrence)) return null;
-    replaced.add(occurrence);
+    if (!range && exclusions.has(occurrence) && occurrences.has(occurrence)) continue;
+    if (unsupported || !occurrences.has(occurrence) || replacements.has(occurrence)) return null;
+    replacements.set(occurrence, { replacement, range });
+  }
+  let activeRange: ((occurrence: string, original: CalendarEvent) => CalendarEvent | null) | null | undefined;
+  for (const occurrence of [...occurrences.keys()].sort()) {
+    const original = occurrences.get(occurrence)!;
+    const override = replacements.get(occurrence);
+    if (!override) {
+      if (activeRange === undefined || exclusions.has(occurrence)) continue;
+      if (activeRange === null) {
+        occurrences.delete(occurrence);
+        continue;
+      }
+      const event = activeRange(occurrence, original);
+      if (!event) return null;
+      occurrences.set(occurrence, event);
+      continue;
+    }
+    const { replacement, range } = override;
     if (replacement.get("STATUS")?.value.toUpperCase() === "CANCELLED") {
+      if (range) activeRange = null;
       occurrences.delete(occurrence);
       continue;
     }
@@ -321,6 +336,30 @@ function calendarOccurrences(
     const event = readEvent(replacement, browserTimeZone);
     if (!event || event.allDay !== base.allDay) return null;
     occurrences.set(occurrence, { ...event, occurrence: original.occurrence });
+    if (!range) continue;
+    if (event.allDay) {
+      const replacementDate = calendarDate(replacement.get("DTSTART"))!;
+      const offset = (Date.parse(replacementDate) - Date.parse(occurrence)) / 86_400_000;
+      activeRange = (next, original) => {
+        const date = shiftCalendarDate(next, offset);
+        if (!date) return null;
+        const end = replacement.get("DTEND");
+        const nextEnd = end && shiftCalendarDate(date, (Date.parse(calendarDate(end)!) - Date.parse(replacementDate)) / 86_400_000);
+        if (end && !nextEnd) return null;
+        const interval = allDayInterval(date, nextEnd ? { parameters: ";VALUE=DATE", value: nextEnd.replace(/-/g, "") } : undefined,
+          replacement.get("DURATION"), event.timeZone);
+        return interval && { ...original, ...interval };
+      };
+    } else {
+      const offset = Date.parse(event.startsAt) - Date.parse(original.startsAt);
+      const duration = Date.parse(event.endsAt) - Date.parse(event.startsAt);
+      activeRange = (_next, original) => {
+        const start = new Date(Date.parse(original.startsAt) + offset);
+        const end = new Date(+start + duration);
+        if (!Number.isFinite(+end) || start.getUTCFullYear() < 0 || end.getUTCFullYear() > 9999) return null;
+        return { ...original, startsAt: start.toISOString(), endsAt: end.toISOString() };
+      };
+    }
   }
   return [...occurrences].filter(([occurrence]) => !exclusions.has(occurrence)).map(([, event]) => event);
 }

@@ -1518,3 +1518,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The readiness fixture first brought the app up against a missing database and verified recovery after creating it. It then closed existing connections and denied new connections to that same disposable database. Readiness changed from HTTP 200 to 503 and returned to 200 after connections were restored, on the same application process.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration, replay, schema parity, and restore passed. Chromium and hosted operational rehearsals were not run.
+
+## M3 calendar range overrides
+
+- Local import previews apply iCalendar THISANDFUTURE timing changes and cancellations by original recurrence identity. Explicit single-instance overrides take precedence, exclusions still suppress occurrences, and all-day ranges preserve calendar dates across clock changes. Reimports retain the original per-occurrence operation IDs.
+- All 92 unit tests, scoped lint, TypeScript, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified both shifted times in a file preview. The first run exposed a Saved Events fixture navigation race, corrected before the successful rerun. External calendar-client interoperability remains open.

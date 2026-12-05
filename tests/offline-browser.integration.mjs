@@ -787,8 +787,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000',
       'RRULE:FREQ=MONTHLY;COUNT=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:moved@example.test', 'SUMMARY:' + overrideTitle,
-      'DTSTART:' + basicDay + 'T130000Z', 'DURATION:PT30M', 'RRULE:FREQ=DAILY;COUNT=1', 'END:VEVENT',
-      'BEGIN:VEVENT', 'UID:moved@example.test', 'RECURRENCE-ID:' + basicDay + 'T130000Z',
+      'DTSTART:' + basicDay + 'T130000Z', 'DURATION:PT30M', 'RRULE:FREQ=DAILY;COUNT=2', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:moved@example.test', 'RECURRENCE-ID;RANGE=THISANDFUTURE:' + basicDay + 'T130000Z',
       'DTSTART:' + basicDay + 'T150000Z', 'DURATION:PT30M', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');
     const importControls = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Import calendar file")';
@@ -824,8 +824,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const [start, end] = (${selection}).closest('label').querySelectorAll('time[datetime]');
       return Date.parse(end.dateTime) - Date.parse(start.dateTime);
     })()`), 30 * 60_000);
-    const movedLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(overrideTitle)}))`;
-    assert.equal(await evaluate(`${movedLabel}?.querySelector("time")?.dateTime`), importDay + 'T15:00:00.000Z');
+    const movedLabels = `[...(${importControls}).querySelectorAll("label")].filter(label => label.textContent.includes(${JSON.stringify(overrideTitle)}))`;
+    assert.deepEqual(await evaluate(`(${movedLabels}).map(label => label.querySelector("time").dateTime)`), [
+      importDay + 'T15:00:00.000Z',
+      new Date(Date.parse(importDay + 'T15:00:00Z') + 86_400_000).toISOString(),
+    ]);
     assert.deepEqual(await fixture.verify(importItem, importDay), []);
     const allDayLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(allDayTitle)}))`;
     assert.equal(await evaluate(`${allDayLabel}?.textContent.includes("All day (" + new Intl.DateTimeFormat().resolvedOptions().timeZone + ")")`), true);
@@ -1607,7 +1610,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const query = '?fixture=' + ++navigation;
       await send('Page.navigate', { url: origin + '/saved' + query });
       await until(() => evaluate(`location.pathname === "/saved" && location.search === ${JSON.stringify(query)}
-        && document.body.textContent.includes(${JSON.stringify(label)})`), label);
+        && document.body?.textContent.includes(${JSON.stringify(label)})`), label);
     }
     await openSaved('Synthetic art itinerary saved far away');
     const addListing = 'document.querySelector(\'button[title="Add to My Week"]\')';

@@ -58,10 +58,44 @@ test('individual recurring moves and cancellations preserve the original import 
   const first = parsePlannerCalendar(calendar(base, movedBase)).events[0];
   assert.equal(await calendarImportOperationId(first), await calendarImportOperationId(original[0]));
 
-  const range = moved.map(line => line.replace('RECURRENCE-ID:', 'RECURRENCE-ID;RANGE=THISANDFUTURE:'));
+  const range = moved.map(line => line.replace('RECURRENCE-ID:', 'RECURRENCE-ID;RANGE=THISANDPRIOR:'));
   assert.deepEqual(parsePlannerCalendar(calendar(base, range)).events, []);
   assert.deepEqual(parsePlannerCalendar(calendar(base, moved, moved)).events, []);
   assert.deepEqual(parsePlannerCalendar(calendar(moved)).events, []);
+});
+
+test('range overrides propagate timing by original identity and preserve explicit exceptions', async () => {
+  const base = event('range', ':20261101T063000Z', ':20261101T073000Z', [
+    'RRULE:FREQ=DAILY;COUNT=5', 'EXDATE:20261102T063000Z',
+  ]);
+  const range = event('range', ':20261102T083000Z', ':20261102T101500Z',
+    ['RECURRENCE-ID;RANGE=THISANDFUTURE:20261102T063000Z']);
+  const single = event('range', ':20261031T200000Z', ':20261031T210000Z', ['RECURRENCE-ID:20261104T063000Z']);
+  const original = parsePlannerCalendar(calendar(base)).events;
+  const { events, skipped } = parsePlannerCalendar(calendar(single, range, base));
+  assert.equal(skipped, 0);
+  assert.deepEqual(events.map(row => [row.startsAt, row.endsAt]), [
+    ['2026-11-01T06:30:00.000Z', '2026-11-01T07:30:00.000Z'],
+    ['2026-11-03T08:30:00.000Z', '2026-11-03T10:15:00.000Z'],
+    ['2026-10-31T20:00:00.000Z', '2026-10-31T21:00:00.000Z'],
+    ['2026-11-05T08:30:00.000Z', '2026-11-05T10:15:00.000Z'],
+  ]);
+  assert.deepEqual(await Promise.all(events.map(calendarImportOperationId)),
+    await Promise.all(original.map(calendarImportOperationId)));
+});
+
+test('all-day range overrides preserve calendar days across a clock change and support cancellation', () => {
+  const base = event('day-range', ';VALUE=DATE:20261030', ';VALUE=DATE:20261031', ['RRULE:FREQ=DAILY;COUNT=5']);
+  const range = event('day-range', ';VALUE=DATE:20261101', ';VALUE=DATE:20261103',
+    ['RECURRENCE-ID;VALUE=DATE;RANGE=THISANDFUTURE:20261031']);
+  const stop = ['BEGIN:VEVENT', 'UID:day-range', 'RECURRENCE-ID;RANGE=THISANDFUTURE;VALUE=DATE:20261102',
+    'STATUS:CANCELLED', 'END:VEVENT'];
+  const { events } = parsePlannerCalendar(calendar(stop, range, base), 'America/New_York');
+  assert.deepEqual(events.map(row => [row.startsAt, row.endsAt]), [
+    ['2026-10-30T04:00:00.000Z', '2026-10-31T04:00:00.000Z'],
+    ['2026-11-01T04:00:00.000Z', '2026-11-03T05:00:00.000Z'],
+    ['2026-11-02T05:00:00.000Z', '2026-11-04T05:00:00.000Z'],
+  ]);
 });
 
 test('zoned overrides retain occurrence identities across a clock change and respect explicit exclusions', async () => {
