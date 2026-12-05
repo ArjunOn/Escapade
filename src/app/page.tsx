@@ -196,30 +196,30 @@ export default function Dashboard() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [nearbyResult, setNearbyResult] = useState<{ key: string; events: CatalogEvent[] | null } | null>(null);
   const [nearbyRefresh, setNearbyRefresh] = useState(0);
+  const hasAccountData = Boolean(user && currentSubject === user.id && userProfile);
   const userLat = userProfile?.lat ?? DEFAULT_LAT;
   const userLng = userProfile?.lng ?? DEFAULT_LNG;
-  const nearbyKey = user && userProfile ? JSON.stringify([user.id, userLat, userLng, nearbyRefresh]) : null;
+  const nearbyKey = user && hasAccountData ? JSON.stringify([user.id, userLat, userLng, nearbyRefresh]) : null;
   const currentNearby = nearbyResult?.key === nearbyKey ? nearbyResult : null;
   const nearbyEvents = currentNearby?.events ?? [];
   const nearbyUnavailable = currentNearby?.events === null;
   const eventsLoading = nearbyKey !== null && nearbyResult?.key !== nearbyKey;
   const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
   const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
-  const canSaveEvents = currentSubject === user?.id;
   const currentWeek = useCurrentPlannerWeek();
   const { totalSpent, remaining: budgetRemaining } = useMemo(
     () => summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)),
     [weeklySavingsGoal, expenses, currentWeek],
   );
 
-  useEffect(() => { if (currentSubject) syncStore(); }, [currentSubject, syncStore]);
+  useEffect(() => { if (hasAccountData) syncStore(); }, [hasAccountData, currentSubject, syncStore]);
 
   useEffect(() => {
     // Only redirect to onboarding once auth is settled and profile is loaded
-    if (!authLoading && user && userProfile && !userProfile.onboardingCompleted) {
+    if (!authLoading && hasAccountData && userProfile && !userProfile.onboardingCompleted) {
       router.push("/onboarding");
     }
-  }, [userProfile, router, authLoading, user]);
+  }, [userProfile, router, authLoading, hasAccountData]);
 
   useEffect(() => {
     if (nearbyKey === null) return;
@@ -257,16 +257,16 @@ export default function Dashboard() {
   }, [user?.id, userProfile, budgetRemaining, availabilityWindows]);
 
   useEffect(() => {
-    if (!user || !userProfile?.onboardingCompleted) return;
+    if (!hasAccountData || !userProfile?.onboardingCompleted) return;
     const controller = new AbortController();
     fetchRecommendations(controller.signal);
     return () => controller.abort();
-  }, [user, userProfile, fetchRecommendations]);
+  }, [hasAccountData, userProfile, fetchRecommendations]);
 
   const budgetPct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
   const upcomingActivities = listUpcomingActivities(activities, currentWeek, new Date());
 
-  if (authLoading) return (
+  if (authLoading || (user && !hasAccountData)) return (
     <div className="flex items-center justify-center h-64">
       <div className="w-8 h-8 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin" />
     </div>
@@ -398,8 +398,8 @@ export default function Dashboard() {
             <div className="space-y-2">
               {nearbyEvents.slice(0,6).map(ev => (
                 <EventCard key={ev.id} event={ev}
-                  saved={canSaveEvents && savedEventIds.includes(ev.id)}
-                  onSave={canSaveEvents ? () => toggleSavedEvent(ev.id) : undefined} />
+                  saved={savedEventIds.includes(ev.id)}
+                  onSave={() => toggleSavedEvent(ev.id)} />
               ))}
             </div>
           ) : (

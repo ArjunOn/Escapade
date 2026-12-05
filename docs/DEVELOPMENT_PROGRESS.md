@@ -1438,3 +1438,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard counts upcoming unfinished browser activities in the current planner week and shows the first five in chronological order. The full count and the preview share the same date range and exclude past and invalid activities.
 - All 86 unit tests and TypeScript passed. Scoped lint reported two existing warnings. The new schedule test covers order, a completed activity, past and out-of-week times, and an invalid date. Chromium and PostgreSQL were not rerun.
+
+## M0/M1 dashboard account data readiness
+
+- The dashboard waits for the browser store to match the verified session before rendering private summaries, applying onboarding redirects, or fetching with profile coordinates. Catalog saves only appear in that account-ready view.
+- TypeScript and the full local verifier passed. Chromium switched between two synthetic users and verified that the first user’s dashboard identity and browser activity were absent for the second user. Scoped lint reported two existing warnings.

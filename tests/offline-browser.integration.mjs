@@ -1701,6 +1701,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const name = "escapade-v2-auth-storage";
       const envelope = JSON.parse(localStorage.getItem(name));
       const account = envelope.state.accounts[${JSON.stringify(accountIds[0])}];
+      account.userProfile.name = "ArchiveOwner Fixture";
       const today = new Date();
       const later = new Date(today);
       later.setDate(later.getDate() + 14);
@@ -1751,6 +1752,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return weekly?.textContent.includes("$12.34") && !weekly.textContent.includes("$135.79") &&
         document.body.textContent.includes("Synthetic previous-week expense");
     })()`), 'current browser budget excludes historical transactions while retaining their history');
+    await send('Page.navigate', { url: origin + '/' });
+    await until(() => evaluate('document.querySelector("h1")?.textContent.includes("ArchiveOwner")'), 'first account dashboard profile');
+    await openPlannerAs(1);
+    await send('Page.navigate', { url: origin + '/' });
+    await until(() => evaluate('document.body?.textContent.includes("Weekly Budget")'), 'second account dashboard loaded');
+    assert.equal(await evaluate('document.querySelector("h1").textContent.includes("ArchiveOwner")'), false);
+    assert.equal(await evaluate('document.body.textContent.includes("Synthetic activity to retain")'), false);
+    await openPlannerAs(0);
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
       method: "POST", headers: { "Content-Type": "application/json" },
