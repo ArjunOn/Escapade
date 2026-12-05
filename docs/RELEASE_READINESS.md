@@ -39,6 +39,8 @@ Keep group reporting off until the release owner approves the operator review pr
 
 The report review endpoint records acknowledgment and the first reviewer's identity. Before enabling it, assign the operator subjects through the server-only allowlist, rehearse removing an operator, and establish how operators escalate reports and record enforcement decisions. Review and intake have separate runtime flags so operators can continue processing an existing backlog if intake is paused.
 
+Rehearse report retention against the disposable loopback database with `node scripts/cleanup-group-reports.mjs --before <past-UTC-ISO-timestamp>`. Review the count before adding `--apply`. The cutoff is based on review time. Reports reviewed exactly at the cutoff and pending reports are retained. A later submission can create a new report after its previous record has been purged. Production retention periods, incident preservation, and database access require separate review.
+
 ## Monitor and recover
 
 Probe `GET /api/health` for HTTP 200 and the documented status payload. A 503 indicates the application could not query its configured database. Check authentication, core planner mutations, account isolation, and sync separately with authorized test accounts because the readiness probe checks database connectivity without contacting Auth. Record the candidate version, time, symptom and outcome. Keep user details, credentials, and raw provider payloads out of shared evidence.

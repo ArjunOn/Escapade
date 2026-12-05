@@ -1563,3 +1563,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A separately gated operator API lists pending reports without reporter identifiers. Verified allowlisted operators can acknowledge a report, recording the first reviewer and timestamp. Identical retries by that reviewer are safe. Acknowledgment applies no group or account enforcement. Migration 45 leaves existing reports pending.
 - All 92 unit tests, scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration, replay and restore passed. HTTP verified disabled, anonymous, mismatch and non-operator denial, minimized queue output, confirmed concurrent retry, competing reviewer denial, and removal from the pending queue. Chromium was not rerun. Hosted roles, enforcement and escalation procedures, and retention policy remain open.
+
+## M5 reviewed report retention rehearsal
+
+- Added a dry-run-first cleanup for the disposable development database. It applies a strict review-time cutoff and keeps pending and boundary records. It shares argument validation and target checks with availability audit cleanup.
+- Scoped lint and the disposable PostgreSQL verifier passed. Synthetic records verified dry run, remote-target and future-cutoff rejection, exact deletion, pending retention, and repeat execution. HTTP and Chromium were not rerun. No production cutoff was chosen or applied.

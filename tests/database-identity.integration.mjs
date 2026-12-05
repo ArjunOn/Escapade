@@ -187,6 +187,33 @@ try {
   assert.ok((await db.psAiaAvailabilityGrant.findUniqueOrThrow({ where: { id: grant.id } })).revokedAt);
   await db.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });
   assert.equal(await db.psAiaAvailabilityAccess.count({ where: { grantId: grant.id } }), 0);
+  const reportIds = ['fixture-report-reviewed', 'fixture-report-boundary', 'fixture-report-pending'];
+  await db.planningGroupReport.createMany({ data: [
+    { id: reportIds[0], groupId: group.id, userId: owner.id, category: 'PRIVACY', reviewedAt: new Date(+retentionCutoff - 1),
+      reviewedBySubject: subject.id },
+    { id: reportIds[1], groupId: group.id, userId: owner.id, category: 'SPAM', reviewedAt: retentionCutoff,
+      reviewedBySubject: subject.id },
+    { id: reportIds[2], groupId: group.id, userId: owner.id, category: 'OTHER' },
+  ].map(row => ({ ...row, createdAt: new Date(+retentionCutoff - 86_400_000) })) });
+  const cleanReports = (extra = [], databaseUrl = target.href, cutoff = retentionCutoff.toISOString()) =>
+    spawnSync(process.execPath, ['scripts/cleanup-group-reports.mjs', '--before', cutoff, ...extra],
+      { env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: 'utf8', timeout: 15000 });
+  assert.notEqual(cleanReports(['--apply'], remote.href).status, 0);
+  assert.notEqual(cleanReports(['--apply'], target.href, '2099-01-01T00:00:00.000Z').status, 0);
+  const reportPreview = cleanReports();
+  assert.equal(reportPreview.status, 0, reportPreview.stderr);
+  assert.match(reportPreview.stdout, /Found 1 reviewed group reports/);
+  assert.equal(await db.planningGroupReport.count({ where: { id: { in: reportIds } } }), 3);
+  const reportCleanup = cleanReports(['--apply']);
+  assert.equal(reportCleanup.status, 0, reportCleanup.stderr);
+  assert.match(reportCleanup.stdout, /Deleted 1 reviewed group reports/);
+  assert.deepEqual((await db.planningGroupReport.findMany({ where: { id: { in: reportIds } },
+    orderBy: { id: 'asc' }, select: { id: true } })).map(row => row.id), reportIds.slice(1));
+  const reportRetry = cleanReports(['--apply']);
+  assert.equal(reportRetry.status, 0, reportRetry.stderr);
+  assert.match(reportRetry.stdout, /Deleted 0 reviewed group reports/);
+  await db.planningGroupReport.deleteMany({ where: { id: { in: reportIds } } });
+  console.log('Verified group report dry run, strict reviewed cutoff, pending retention and replay.');
   assert.deepEqual(await shareOwnedPlannerSlot(db, group.id, owner.id, ownerSlot.id), published);
   assert.deepEqual(Object.keys(published).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
   assert.deepEqual(await listGroupItinerary(db, group.id, first.id, startsAt, endsAt), [{ ...published, canRetract: false }]);
