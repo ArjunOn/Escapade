@@ -1443,3 +1443,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard waits for the browser store to match the verified session before rendering private summaries, applying onboarding redirects, or fetching with profile coordinates. Catalog saves only appear in that account-ready view.
 - TypeScript and the full local verifier passed. Chromium switched between two synthetic users and verified that the first user’s dashboard identity and browser activity were absent for the second user. Scoped lint reported two existing warnings.
+
+## M0/M1 journal account isolation
+
+- The journal waits for the browser store to match the signed-in account before showing entries. Account changes remount the journal editor and clear unsaved form state.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that a synthetic journal entry appears for its owner and is absent under the second account.

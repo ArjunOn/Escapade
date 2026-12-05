@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
 import { JournalEntry } from "@/lib/types";
 import {
   BookOpen, Plus, Smile, Meh, Frown, Zap, Heart,
-  Calendar, Tag, Trash2, X
+  Calendar, Tag, X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
@@ -36,6 +37,14 @@ function MoodPill({ mood }: { mood: JournalEntry["mood"] }) {
 }
 
 export default function JournalPage() {
+  const { user, loading } = useAuth();
+  const subject = useAppStore(state => state.currentSubject);
+  if (loading || (user && user.id !== subject)) return <p role="status">Loading journal…</p>;
+  if (!user) return <p>Sign in to use your journal.</p>;
+  return <AccountJournal key={user.id} />;
+}
+
+function AccountJournal() {
   const { journalEntries, addJournalEntry } = useAppStore();
   const [showForm, setShowForm] = useState(false);
   const [mood, setMood] = useState<JournalEntry["mood"]>("Neutral");

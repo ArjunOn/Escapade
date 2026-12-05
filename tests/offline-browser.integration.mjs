@@ -1720,8 +1720,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         { id: "keep-previous-expense", amount: 123.45, category: "Events",
           description: "Synthetic previous-week expense", date: previousWeek.toISOString() },
       ];
-      account.journalEntries.push({ id: "keep-planner-journal", title: "Synthetic retained note",
-        content: "Keep this entry after archiving", date: today.toISOString() });
+      account.journalEntries.push({ id: "keep-planner-journal", text: "Keep this entry after archiving",
+        mood: "Neutral", tags: [], date: today.toISOString() });
       localStorage.setItem(name, JSON.stringify(envelope));
     })()`);
     await openPlannerAs(0);
@@ -1754,11 +1754,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`), 'current browser budget excludes historical transactions while retaining their history');
     await send('Page.navigate', { url: origin + '/' });
     await until(() => evaluate('document.querySelector("h1")?.textContent.includes("ArchiveOwner")'), 'first account dashboard profile');
+    await send('Page.navigate', { url: origin + '/journal' });
+    await until(() => evaluate('document.body?.textContent.includes("Keep this entry after archiving")'), 'owner can read private journal entry');
     await openPlannerAs(1);
     await send('Page.navigate', { url: origin + '/' });
     await until(() => evaluate('document.body?.textContent.includes("Weekly Budget")'), 'second account dashboard loaded');
     assert.equal(await evaluate('document.querySelector("h1").textContent.includes("ArchiveOwner")'), false);
     assert.equal(await evaluate('document.body.textContent.includes("Synthetic activity to retain")'), false);
+    await send('Page.navigate', { url: origin + '/journal' });
+    await until(() => evaluate('document.querySelector("h1")?.textContent === "Journal"'), 'second account journal loaded');
+    assert.equal(await evaluate('document.body.textContent.includes("Keep this entry after archiving")'), false);
     await openPlannerAs(0);
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
