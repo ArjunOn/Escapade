@@ -1528,3 +1528,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Private custom activities accept an optional coordinate pair. Account-owned coordinates participate in the existing local travel checks for slot creation and edits, catalog saves, and itinerary drafting and approval. Account export includes the saved pair. Migration 40 is additive and leaves prior activities unlocated. An application rollback can leave the added columns intact to preserve venue data.
 - All 92 unit tests, scoped lint, production build with TypeScript, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP covered incomplete coordinate rejection, replay with identical data, changed-coordinate conflict, cross-account denial, and travel conflicts on create, edit, catalog save and itinerary approval. The browser form was not exercised in this run.
+
+## M3 private venue browser verification
+
+- Chromium verified the venue form rejects one coordinate without the other, saves latitude zero with a negative longitude, reloads the exact pair from the owner's activities, and omits the saved activity from the second account's list.
+- Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore. The API specification now documents the coordinate pair and travel-conflict response.

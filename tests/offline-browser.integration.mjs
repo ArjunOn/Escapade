@@ -1824,6 +1824,40 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       assert.equal(await evaluate(`(${consent}).checked`), false);
     }
     assert.deepEqual(await evaluate('window.aiLocalModelChoices'), [false, true, false]);
+
+    const venueTitle = 'Synthetic private venue from Chromium';
+    const privateActivities = 'document.querySelector(\'section[aria-label="Private activities"]\')';
+    async function openPrivateActivities(index) {
+      await openPlannerAs(index);
+      await send('Page.navigate', { url: origin + '/discover' });
+      await until(() => evaluate(`(${privateActivities})?.querySelector('form button[type="submit"]')?.disabled === false`),
+        'private activities loaded for account ' + index);
+    }
+    async function fillPrivateActivity(name, value) {
+      await evaluate(`(${privateActivities}).querySelector('input[name="${name}"]').focus()`);
+      await send('Input.insertText', { text: value });
+    }
+    await openPrivateActivities(0);
+    await fillPrivateActivity('title', venueTitle);
+    await fillPrivateActivity('latitude', '0');
+    await evaluate(`(${privateActivities}).querySelector('fieldset input[name="category"]').focus()`);
+    await send('Input.insertText', { text: 'Travel fixture' });
+    await clickButton('Save activity');
+    await until(() => evaluate(`(${privateActivities})?.textContent.includes("Enter both venue coordinates or leave both blank.")`),
+      'private venue form requires both coordinates');
+    await fillPrivateActivity('longitude', '-83.0458');
+    await clickButton('Save activity');
+    await until(() => evaluate(`(${privateActivities})?.querySelector("ul")?.textContent.includes(${JSON.stringify(venueTitle)})`),
+      'saved private venue appears in the owner list');
+    const storedVenue = await evaluate(`fetch("/api/v1/activities?" + new URLSearchParams({ q: ${JSON.stringify(venueTitle)} }))
+      .then(response => response.json()).then(page => page.activities[0])`);
+    assert.equal(storedVenue.lat, 0);
+    assert.equal(storedVenue.lng, -83.0458);
+    await openPrivateActivities(1);
+    assert.equal(await evaluate(`(${privateActivities}).querySelector("ul").textContent.includes(${JSON.stringify(venueTitle)})`), false);
+    await openPlannerAs(0);
+    console.log('Verified Chromium private venue creation and account isolation.');
+
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
       method: "POST", headers: { "Content-Type": "application/json" },
