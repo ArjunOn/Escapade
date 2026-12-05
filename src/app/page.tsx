@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCatalogPrice } from "@/lib/catalog-price";
 import { summarizeUsdBudget } from "@/lib/usd-budget";
 import type { ScoredEvent } from "@/lib/recommendation-engine";
 import type { Activity } from "@/lib/types";
@@ -122,7 +123,7 @@ function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () 
             "text-xs font-bold",
             event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-secondary)]"
           )}>
-            {event.isFree ? "Free" : `$${event.cost}`}
+            {formatCatalogPrice(event)}
           </span>
         </div>
       </div>
@@ -346,7 +347,7 @@ export default function Dashboard() {
                       {ev.category || "Event"}
                     </span>
                     <span className={cn("text-xs font-semibold flex-shrink-0", ev.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-secondary)]")}>
-                      {ev.isFree ? "Free" : `$${ev.cost}`}
+                      {formatCatalogPrice(ev)}
                     </span>
                   </div>
                   <p className="text-sm font-medium text-[var(--color-text-primary)] line-clamp-2 leading-snug">{ev.title}</p>

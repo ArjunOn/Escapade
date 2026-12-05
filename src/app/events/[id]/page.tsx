@@ -1,3 +1,4 @@
+import { formatCatalogPrice } from "@/lib/catalog-price";
 import { db } from "@/lib/db";
 import { eventSourceLabel, eventSourceMessage, eventSourceStatus, safeEventUrl } from "@/lib/event-source";
 import { notFound } from "next/navigation";
@@ -117,7 +118,7 @@ export default async function EventPage({ params }: Props) {
               <span className="font-semibold text-[var(--color-text-success)]">Free</span>
             ) : (
               <span className="font-medium text-[var(--color-text-primary)]">
-                {event.cost || event.costMax ? `$${event.cost}${event.costMax ? ` – $${event.costMax}` : ""}` : "Price unavailable"}
+                {formatCatalogPrice(event, "en-US")}
               </span>
             )}
           </div>

@@ -1348,3 +1348,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Nearby and recommended dashboard events link to their Escapade details. The details page has a named back link. Provider navigation stays on the details page behind its existing URL checks.
 - Scoped lint passed with two existing warnings. The production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that pressing Enter on a nearby event opens its details in the same tab.
+
+## M1/M8 listed catalog currencies
+
+- Dashboard, Discover, Saved Events, and event details use the listed currency for price display. Free listings, unavailable prices, ranges, and upper-bound-only prices have distinct labels. The change affects display and leaves exact ledger and reservation arithmetic untouched.
+- All 82 unit tests and TypeScript passed. Scoped lint reported three existing warnings and no errors. The formatter test covers JPY, USD, EUR, free and missing prices, and malformed ranges. Chromium and PostgreSQL were not rerun for this display change.

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCatalogPrice } from "@/lib/catalog-price";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useEffect } from "react";
 import { useAppStore } from "@/store";
@@ -132,7 +133,7 @@ export default function SavedPage() {
                   <div className="flex items-center gap-2 pt-1">
                     <span className={cn("text-xs font-semibold",
                       ev.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-primary)]")}>
-                      {ev.isFree ? "Free" : `$${ev.cost}`}
+                      {formatCatalogPrice(ev)}
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full"
                       style={{ background: color + "18", color }}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCatalogPrice } from "@/lib/catalog-price";
 import { summarizeUsdBudget } from "@/lib/usd-budget";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
 import { useAuth } from "@/contexts/AuthContext";
@@ -105,9 +106,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
         <div className="flex items-center justify-between pt-2 border-t border-[var(--color-border-light)]">
           <span className={cn("text-xs font-semibold",
             event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-primary)]")}>
-            {event.isFree ? "Free" : (event.cost || event.costMax)
-              ? `$${event.cost}${event.costMax && event.costMax !== event.cost ? `–$${event.costMax}` : ""}`
-              : "Price unavailable"}
+            {formatCatalogPrice(event)}
           </span>
           <div className="flex items-center gap-1">
             {event.url && <a href={event.url} target="_blank" rel="noopener noreferrer"
