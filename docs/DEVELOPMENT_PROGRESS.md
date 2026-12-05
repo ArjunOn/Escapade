@@ -1513,3 +1513,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The existing streaming JSON limit logic now protects both the planner input and the local model output. The adapter cancels oversized response streams at 128 KiB and falls back to the mock. The 8,000-character model message limit still applies.
 - All 90 unit tests, scoped lint, TypeScript, production build, two-account HTTP with the synthetic model, and disposable PostgreSQL migration and restore passed. The regression verifies stream cancellation and fallback. Chromium was not rerun for this server change.
+
+## M10 runtime database outage rehearsal
+
+- The readiness fixture first brought the app up against a missing database and verified recovery after creating it. It then closed existing connections and denied new connections to that same disposable database. Readiness changed from HTTP 200 to 503 and returned to 200 after connections were restored, on the same application process.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration, replay, schema parity, and restore passed. Chromium and hosted operational rehearsals were not run.

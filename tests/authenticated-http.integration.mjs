@@ -227,7 +227,18 @@ try {
     await maintenance.$executeRawUnsafe('CREATE DATABASE ' + readinessDatabaseName);
     readinessDatabaseCreated = true;
     await verifyHealth(200, 'healthy');
-    console.log('Verified readiness recovery without restarting the application.');
+    await maintenance.$executeRawUnsafe('ALTER DATABASE ' + readinessDatabaseName + ' ALLOW_CONNECTIONS false');
+    await maintenance.$queryRaw`
+      SELECT pg_terminate_backend(pid, 5000) AS terminated
+      FROM pg_stat_activity WHERE datname = ${readinessDatabaseName}
+    `;
+    const runningProcess = app;
+    await verifyHealth(503, 'unhealthy');
+    await maintenance.$executeRawUnsafe('ALTER DATABASE ' + readinessDatabaseName + ' ALLOW_CONNECTIONS true');
+    await verifyHealth(200, 'healthy');
+    assert.equal(app, runningProcess);
+    assert.equal(app.exitCode, null);
+    console.log('Verified readiness recovery from startup and runtime database outages without restarting the application.');
   } finally {
     try {
       await stopApp();
