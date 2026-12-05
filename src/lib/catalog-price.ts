@@ -16,3 +16,10 @@ export function formatCatalogPrice({ cost, costMax, currency = "USD", isFree }: 
   if (minimum === null) return "Up to " + money.format(maximum!);
   return maximum !== null && maximum > minimum ? money.formatRange(minimum, maximum) : money.format(minimum);
 }
+
+export function catalogUsdUpperPrice({ cost, costMax, currency = "USD", isFree }: Omit<CatalogPrice, "isFree"> & { isFree?: boolean }) {
+  if (isFree) return 0;
+  if (currency !== "USD") return null;
+  const upper = Math.max(cost ?? 0, costMax ?? 0);
+  return Number.isFinite(upper) && upper > 0 ? upper : null;
+}

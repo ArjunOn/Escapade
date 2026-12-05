@@ -124,10 +124,10 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
 
   const intentMatch  = systemMsg.match(/Detected query intent: (\w+)/)
   const intent       = intentMatch?.[1] || 'general_chat'
-  const budgetMatch  = systemMsg.match(/Remaining: \$(\d+)/)
-  const budgetLeft   = budgetMatch ? parseInt(budgetMatch[1]) : 50
-  const weeklyMatch  = systemMsg.match(/Weekly budget: \$(\d+)/)
-  const weeklyBudget = weeklyMatch ? parseInt(weeklyMatch[1]) : 100
+  const budgetMatch  = systemMsg.match(/Remaining: \$(\d+(?:\.\d+)?)/)
+  const budgetLeft   = budgetMatch ? Number(budgetMatch[1]) : 50
+  const weeklyMatch  = systemMsg.match(/Weekly budget: \$(\d+(?:\.\d+)?)/)
+  const weeklyBudget = weeklyMatch ? Number(weeklyMatch[1]) : 100
 
   type ParsedEvent = { title: string; cost: string; location: string; date: string; isFree: boolean }
   const eventsSection = systemMsg.split('Events retrieved')[1] || ''
@@ -179,8 +179,10 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
   } else if (intent === 'budget_check') {
     content = `**You have $${budgetLeft} left this week** (of your $${weeklyBudget} budget).\n\n`
     if (hasEvents) {
-      const affordable   = events.filter(e => e.isFree || parseFloat(e.cost.replace(/[^0-9.]/g, '')) <= budgetLeft)
-      const overBudget   = events.filter(e => !e.isFree && parseFloat(e.cost.replace(/[^0-9.]/g, '')) > budgetLeft)
+      const usd = (cost: string) => /^\$\d+(?:\.\d+)?$/.test(cost) ? Number(cost.slice(1)) : NaN
+      const affordable = events.filter(e => e.isFree || usd(e.cost) <= budgetLeft)
+      const overBudget = events.filter(e => usd(e.cost) > budgetLeft)
+      const notComparable = events.filter(e => !e.isFree && !Number.isFinite(usd(e.cost)))
       if (affordable.length > 0) {
         content += `**Within budget:**\n`
         affordable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
@@ -188,6 +190,10 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
       if (overBudget.length > 0) {
         content += `\n**Over budget (skipping):**\n`
         overBudget.forEach(e => { content += `- ~~${e.title}~~ — ${e.cost}\n` })
+      }
+      if (notComparable.length > 0) {
+        content += '\n**Price not comparable to your USD budget:**\n'
+        notComparable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
       }
     } else {
       content += `With $${budgetLeft} you can comfortably do:\n- Free outdoor activities\n- A casual meal out (~$15-25)\n- A movie or event (~$10-20)\n\nSync events in **Discover -> Sync Events** to see real local options in your budget.`

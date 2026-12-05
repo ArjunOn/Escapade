@@ -1,3 +1,4 @@
+import { catalogUsdUpperPrice, formatCatalogPrice } from "@/lib/catalog-price";
 import { parsePlannerConversation } from "@/lib/ai-planner-input";
 import { availabilityIntervals } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
@@ -114,10 +115,10 @@ function scoreEvent(
     if (m.includes("free"))   score += 28;
   }
 
-  const cost = event.cost ?? 0;
-  if (!event.isFree) {
-    if (cost <= budgetRemaining) score += 10;
-    else                          score -= 28;
+  const usdPrice = catalogUsdUpperPrice(event);
+  if (usdPrice !== null && !event.isFree) {
+    if (usdPrice <= budgetRemaining) score += 10;
+    else                             score -= 28;
   }
 
   const eventDate = new Date(event.startDateTime);
@@ -249,8 +250,12 @@ export async function POST(request: NextRequest) {
     } catch {
       allEvents = [];
     }
+    const candidates = intent === "recommendations" ? allEvents.filter(event => {
+      const price = catalogUsdUpperPrice(event);
+      return price !== null && price <= budgetRemaining;
+    }) : allEvents;
     const relevantEvents = retrieveRelevantEvents(
-      allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
+      candidates, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
     );
 
     const formatEvent = (e: PlannerEvent) => {
@@ -258,7 +263,8 @@ export async function POST(request: NextRequest) {
         weekday: "short", month: "short", day: "numeric",
         hour: "numeric", minute: "2-digit",
       });
-      const costStr = e.isFree ? "Free" : (e.cost || e.costMax) ? `$${e.costMax ?? e.cost}` : "Price unavailable";
+      const price = catalogUsdUpperPrice(e);
+      const costStr = e.isFree ? "Free" : price === null ? formatCatalogPrice({ ...e, isFree: false }, "en-US") : "$" + price.toFixed(2);
       const location = e.locationName || e.location || "Local venue";
       const category = e.category || e.sourceName || "";
       const ticketLine = e.url ? ` | Tickets: ${e.url}` : "";
@@ -282,7 +288,7 @@ Your task: ${INTENT_INSTRUCTIONS[intent]}
 
 Rules:
 - Only reference events from the list above. Never invent events.
-- If an event costs more than $${budgetRemaining}, flag it as over-budget.
+- Compare only known USD prices with the USD budget. Identify other currencies and unknown prices without comparing them.
 - Keep response under 450 words.
 - Use markdown: **bold** for event names, ## for day headers, - for bullet points.`;
 

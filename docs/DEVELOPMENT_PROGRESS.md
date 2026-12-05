@@ -1473,3 +1473,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The AI request parser requires a nonempty message, bounds its length and context lists, and accepts only user or assistant history entries. Invalid conversations return HTTP 400 before provider selection. The browser uses the same message limit.
 - All 87 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP checked rejection of a non-user/non-assistant history role and an oversized prompt. Chromium was not rerun.
+
+## M2/M8 AI recommendations respect listed currency and price bounds
+
+- Budget comparisons use the upper listed USD price and retain cents. Other currencies and unknown prices are identified separately in budget responses. Personalized recommendation results use a USD affordability filter before ranking.
+- All 87 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The synthetic HTTP fixture checks a USD 10.75 listing at the budget boundary, a USD range above it, and a EUR listing. Chromium was not rerun.
