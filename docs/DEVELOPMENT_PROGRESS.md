@@ -1553,3 +1553,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Eligible owners and active members can submit a category-only report from the planner. Concurrent repeats keep one record, and account exports include only the reporter's own records. Migration 44 enables row-level security and adds the report table. Deleting the reporting account cascades to its reports, and deleting the group clears the group reference. Application rollback can leave the table intact.
 - All 92 unit tests, scoped lint, production build with TypeScript, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP covered disabled groups, anonymous and mismatched sessions, outsiders and pending invitees, revoked eligibility, input bounds, duplicate requests, and export isolation. Chromium verified the report form confirmation. Operator review, retention policy, and release role checks remain open. Reporting stays disabled by default.
+
+## M5 report table isolation and deletion verification
+
+- The PostgreSQL verifier now checks report row-level security with a restricted role granted direct table privileges. The role cannot read, insert, update, or delete report rows. The fixture also verifies group deletion clears the report's group reference and reporter deletion removes the report.
+- The database verifier passed on both the migrated and restored copies. The fixture rolls back its data and role changes after each run. HTTP and Chromium were not rerun for this fixture-only change. Deployed application and operator role permissions remain unverified.

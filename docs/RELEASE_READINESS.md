@@ -35,7 +35,7 @@ The disposable loopback database supports a retention rehearsal with `node scrip
 | Optional features | Keep external ingestion, weather, AI providers, PS AIA transport, live marketplace and protected-user activation gated until the relevant security, privacy, consent, cost and operational evidence exists. Review build-time public flags as well as runtime configuration. |
 | Operational ownership | Assign responsibility for readiness, support, access and security incidents, rollback, and recovery before inviting a cohort. Establish a review point before expansion. |
 
-Keep group reporting off until the release owner approves the operator review process, response ownership, moderation retention, and the restricted database roles for report access. The migration enables row-level security for the reports table. The local fixture uses the disposable database owner, so role permissions require separate release evidence.
+Keep group reporting off until the release owner approves the operator review process, response ownership, moderation retention, and the restricted database roles for report access. The local verifier checks that row-level security blocks a restricted role with direct table grants on both the migrated database and the restored copy. Application-level tests use the disposable database owner. Verify the deployed application and operator role permissions separately.
 
 ## Monitor and recover
 
