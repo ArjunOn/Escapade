@@ -327,10 +327,16 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
       const response = await fetch(`/api/goals/${encodeURIComponent(id)}`, deleting ? { method: "DELETE" } : {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentValue, status: currentValue >= goal.targetValue ? "completed" : "active" }),
+        body: JSON.stringify({ currentValue, expectedCurrentValue: goal.currentValue,
+          status: currentValue >= goal.targetValue ? "completed" : "active" }),
       });
       if (deleting && (response.ok || response.status === 404)) {
         setGoals(previous => previous.filter(entry => entry.id !== id));
+        return;
+      }
+      if (!deleting && response.status === 409) {
+        await fetchGoals();
+        setMutationError("Goal progress changed. Review the saved value before trying again.");
         return;
       }
       if (!response.ok) throw new Error("Goal mutation failed");

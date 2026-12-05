@@ -18,10 +18,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!actor) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
+    const { expectedCurrentValue, ...changes } = input;
+    const owned = { id, userId: actor.id };
+    if (expectedCurrentValue !== undefined) {
+      const updated = await db.goal.updateManyAndReturn({
+        where: { ...owned, syncedCompletion: false, currentValue: expectedCurrentValue, status: "active" },
+        data: changes,
+      });
+      if (updated[0]) return NextResponse.json({ goal: updated[0] });
+      const current = await db.goal.findFirst({ where: { ...owned, syncedCompletion: false }, select: { id: true } });
+      return current ? NextResponse.json({ code: "goal_progress_changed" }, { status: 409 })
+        : NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
     const updated = await db.goal.update({
-      where: { id, userId: actor.id,
-        ...((input.currentValue !== undefined || input.status !== undefined) && { syncedCompletion: false }) },
-      data: input,
+      where: { ...owned,
+        ...((changes.currentValue !== undefined || changes.status !== undefined) && { syncedCompletion: false }) },
+      data: changes,
     });
     return NextResponse.json({ goal: updated });
   } catch (e) {

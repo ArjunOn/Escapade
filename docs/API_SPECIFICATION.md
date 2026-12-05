@@ -19,6 +19,8 @@ Generate reviewed OpenAPI per slice. Proposal approval binds actor, payload hash
 
 The current unversioned goal creation, goal update, and profile update routes return HTTP 400 for malformed JSON or invalid mutation fields. Goal progress and target values use finite JSON numbers in these legacy routes. A target must be positive and progress may be zero. A deadline is a calendar date, a timestamp with an explicit offset, or null to clear it. Profile names and goal text fields are trimmed and bounded. Ownership comes from the verified server session.
 
+Manual goal updates can send `expectedCurrentValue` alongside `currentValue`. The server changes active, owned, manually tracked goals only when progress still matches that value. If progress or status changed, the response is HTTP 409 with `goal_progress_changed`. Refresh the goal before retrying.
+
 ## Budget commitment settlement
 
 POST /api/v1/budgets/{id}/expenses settles one existing commitment in an owned budget period. Send commitmentId, a positive amountMinor decimal string, and occurredAt as a UTC timestamp with milliseconds. The optional category uses the same rules as direct expenses. The amount is in the period currency. A successful first request returns 201. Replaying the original normalized settlement returns the current expense with 200, including any subsequent category edit. Changing the original amount, timestamp or category returns 409. The period uses an inclusive start and exclusive end. A missing or foreign-owned commitment returns 404.

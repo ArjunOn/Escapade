@@ -1418,3 +1418,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Goal check-ins display the record returned by the server. A failed check-in preserves the displayed value and reports an error. The page accepts one progress or deletion request at a time, and progress controls have descriptive names.
 - TypeScript and the full local verifier passed. Chromium injected HTTP 503 for a check-in, verified that progress stayed at zero, and retried to save progress of one. Scoped lint reported one existing warning.
+
+## M1 stale manual goal progress protection
+
+- The goal page supplies the value it displayed when submitting a manual check-in. The API updates only when that progress and active state still match. A stale request refreshes the page’s goal data and asks the user to review the saved value before retrying.
+- All 85 unit tests, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified cross-account denial, invalid comparison input, stale rejection, and an update with the refreshed value. Scoped lint reported one existing warning. Chromium was not rerun for this change.

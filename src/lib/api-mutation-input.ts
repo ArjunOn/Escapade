@@ -46,17 +46,20 @@ export function parseGoalPatch(value: unknown) {
   const body = record(value);
   if (!body) return null;
 
-  const { currentValue, status } = body;
+  const { currentValue, status, expectedCurrentValue } = body;
   const title = text(body.title, 160);
   const due = deadline(body.deadline);
   if ((body.title !== undefined && !title) || due === undefined ||
       (currentValue !== undefined && (typeof currentValue !== "number" || !Number.isFinite(currentValue) || currentValue < 0)) ||
+      (expectedCurrentValue !== undefined && (currentValue === undefined || typeof expectedCurrentValue !== "number" ||
+        !Number.isFinite(expectedCurrentValue) || expectedCurrentValue < 0)) ||
       (status !== undefined && status !== "active" && status !== "completed" && status !== "abandoned")) return null;
   if (title === undefined && currentValue === undefined && status === undefined && body.deadline === undefined) return null;
 
   return {
     ...(title !== undefined && { title }),
     ...(currentValue !== undefined && { currentValue }),
+    ...(expectedCurrentValue !== undefined && { expectedCurrentValue }),
     ...(status !== undefined && { status }),
     ...(body.deadline !== undefined && { deadline: due }),
   };

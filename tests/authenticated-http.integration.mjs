@@ -334,6 +334,18 @@ try {
   assert.equal((await request(owner, 'GET', completion, 200)).completion.reflection, 'Fixture-only private reflection');
   const goals = (await request(owner, 'GET', '/api/goals', 200)).goals;
   assert.equal(goals.find(row => row.id === goal.id).status, 'completed');
+  const manualGoal = (await request(owner, 'POST', '/api/goals', 201, {
+    title: 'Synthetic concurrent check-ins', type: 'short_term', category: 'events', targetValue: 3, unit: 'events',
+  })).goal;
+  const manualGoalPath = '/api/goals/' + manualGoal.id;
+  const progressChange = { expectedCurrentValue: 0, currentValue: 1, status: 'active' };
+  await request(other, 'PATCH', manualGoalPath, 404, progressChange);
+  await request(owner, 'PATCH', manualGoalPath, 400, { ...progressChange, expectedCurrentValue: -1 });
+  await request(owner, 'PATCH', manualGoalPath, 200, progressChange);
+  assert.deepEqual(await request(owner, 'PATCH', manualGoalPath, 409, progressChange), { code: 'goal_progress_changed' });
+  const freshProgress = await request(owner, 'PATCH', manualGoalPath, 200, { ...progressChange, expectedCurrentValue: 1, currentValue: 2 });
+  assert.equal(freshProgress.goal.currentValue, 2);
+  await request(owner, 'DELETE', manualGoalPath, 200);
   assert.equal((await request(owner, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 1);
   assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
 
