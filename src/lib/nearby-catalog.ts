@@ -11,6 +11,7 @@ type NearbyCatalogQuery = {
   limit: number;
   free?: boolean;
   maxCost?: number;
+  priceCurrency?: string;
   category?: string;
   sourceFreshAt?: Date;
   draftBudgetMinor?: string;
@@ -19,7 +20,7 @@ type NearbyCatalogQuery = {
 };
 
 export function findNearbyCatalog({
-  lat, lng, radius, from, to, limit, free, maxCost, category, sourceFreshAt, draftBudgetMinor,
+  lat, lng, radius, from, to, limit, free, maxCost, priceCurrency, category, sourceFreshAt, draftBudgetMinor,
   availableIntervals, occupiedIntervals,
 }: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
@@ -39,7 +40,10 @@ export function findNearbyCatalog({
       AND "startDateTime" BETWEEN (${from.toISOString()}::timestamptz AT TIME ZONE 'UTC')
                               AND (${to.toISOString()}::timestamptz AT TIME ZONE 'UTC')
       ${free ? Prisma.sql`AND "isFree"` : Prisma.empty}
-      ${maxCost === undefined ? Prisma.empty : Prisma.sql`AND cost <= ${maxCost}`}
+      ${maxCost === undefined ? Prisma.empty : priceCurrency ? Prisma.sql`
+        AND ("isFree" OR (currency = ${priceCurrency} AND cost >= 0 AND greatest(cost, "costMax") > 0
+          AND greatest(cost, "costMax") <= ${maxCost}))
+      ` : Prisma.sql`AND cost <= ${maxCost}`}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
       ${draftBudgetMinor === undefined ? Prisma.empty : Prisma.sql`
         AND cost >= 0

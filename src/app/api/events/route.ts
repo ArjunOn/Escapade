@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
     const lng = readNumber(searchParams, "lng", DEFAULT_LNG);
     const radius = readNumber(searchParams, "radius", DEFAULT_RADIUS_MI);
     const maxCost = searchParams.has("maxCost") ? readNumber(searchParams, "maxCost", 0) : undefined;
+    const priceCurrency = searchParams.get("priceCurrency");
     const daysAhead = readNumber(searchParams, "days", 14);
     const limit = readNumber(searchParams, "limit", 50);
     const free = searchParams.get("free");
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180 ||
         !Number.isFinite(radius) || radius <= 0 || radius > 500 ||
         (maxCost !== undefined && (!Number.isFinite(maxCost) || maxCost < 0)) ||
+        (priceCurrency !== null && (maxCost === undefined || !/^[A-Z]{3}$/.test(priceCurrency))) ||
         !Number.isInteger(daysAhead) || daysAhead < 1 || daysAhead > 90 ||
         !Number.isInteger(limit) || limit < 1 || limit > 100 ||
         (free !== null && free !== "true" && free !== "false") || (category && category.length > 100)) {
@@ -53,7 +55,7 @@ export async function GET(request: NextRequest) {
     const endDate = new Date(startDate);
     endDate.setUTCDate(endDate.getUTCDate() + daysAhead);
     const events = await findNearbyCatalog({
-      lat, lng, radius, from: startDate, to: endDate, limit, free: free === "true", maxCost, category,
+      lat, lng, radius, from: startDate, to: endDate, limit, free: free === "true", maxCost, priceCurrency: priceCurrency ?? undefined, category,
     });
     return NextResponse.json({ events: events.map(serialize), count: events.length }, { headers: privateHeaders });
   } catch (error) {

@@ -39,7 +39,10 @@ export async function fetchAndScoreRecommendations(
       days: "14",
       limit: "60",
     });
-    if (maxCost !== undefined) query.set("maxCost", String(maxCost));
+    if (maxCost !== undefined) {
+      query.set("maxCost", String(maxCost));
+      query.set("priceCurrency", "USD");
+    }
 
     const [res, synced] = await Promise.all([
       fetch(`/api/events?${query}`, { signal }),

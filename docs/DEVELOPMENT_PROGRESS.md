@@ -1393,3 +1393,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard budget, dashboard recommendation budget input, and browser Budget overview use the current week under the same browser week-start preference as the Planner. Budget category totals use the same dates. The transactions list retains earlier expenses.
 - All 85 unit tests, TypeScript, and the full local verifier passed. Scoped lint reported three existing warnings and no errors. Chromium verified that an earlier expense remains visible in transaction history without contributing to the current-week amount.
+
+## M1/M8 current-week discovery and currency-aware budget filters
+
+- Discover and the AI planner's browser budget use the current week. Discover's USD price limit and dashboard recommendation requests now ask the catalog for free listings or paid USD listings whose upper listed price fits. The optional API parameter retains the existing unscoped price query for older callers.
+- Scoped lint passed with one existing warning. The production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The first fixture also matched a globally visible virtual listing. The corrected test uses a dedicated category and checks a free listing, an out-of-budget USD range, and a JPY listing. Chromium was not rerun.

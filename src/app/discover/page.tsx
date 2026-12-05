@@ -1,7 +1,8 @@
 "use client";
 
 import { formatCatalogPrice } from "@/lib/catalog-price";
-import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
+import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
 import { useAuth } from "@/contexts/AuthContext";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -143,7 +144,8 @@ export default function DiscoverPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
 
-  const budgetRemaining = summarizeUsdBudget(weeklySavingsGoal, expenses).remaining;
+  const currentWeek = useCurrentPlannerWeek();
+  const budgetRemaining = summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)).remaining;
 
   // Use location from profile, fall back to Detroit
   const lat = userProfile?.lat ?? 42.3314;
@@ -154,7 +156,10 @@ export default function DiscoverPage() {
     setLoading(true);
     const p = new URLSearchParams({ lat: String(lat), lng: String(lng), days: "14", limit: "60" });
     if (freeOnly) p.set("free", "true");
-    if (maxCost !== "") p.set("maxCost", String(maxCost));
+    if (maxCost !== "") {
+      p.set("maxCost", String(maxCost));
+      p.set("priceCurrency", "USD");
+    }
     if (category !== "All") p.set("category", category);
     try {
       const res = await fetch(`/api/events?${p}`);
@@ -253,7 +258,7 @@ export default function DiscoverPage() {
             </label>
             <div className="flex items-center gap-2">
               <DollarSign className="w-4 h-4 text-[var(--color-text-muted)]" />
-              <input type="number" placeholder="Max price" value={maxCost}
+              <input type="number" aria-label="Maximum price in USD" placeholder="Max price (USD)" value={maxCost}
                 onChange={e => setMaxCost(e.target.value ? Number(e.target.value) : "")}
                 className="w-24 px-2 py-1 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]" />
             </div>

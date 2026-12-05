@@ -405,7 +405,9 @@ try {
         catalogEvent('printmaking', hour + 60_000),
         { ...catalogEvent('rare archive stale', hour + 120_000), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
         { ...catalogEvent('rare archive unknown', hour + 180_000), sourceCheckedAt: null },
-        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118, currency: 'JPY', cost: 1250 },
+        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', currency: 'JPY', cost: 1250 },
+        { ...catalogEvent('far USD range', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', cost: 10, costMax: 25 },
+        { ...catalogEvent('far free listing', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', cost: 0, isFree: true },
         { ...catalogEvent('saved inactive', hour), status: 'inactive' },
         { ...catalogEvent('zero coordinates', hour), lat: 0, lng: 0 },
         { ...catalogEvent('outside circle one', hour - 120_000), lat: 0.4, lng: 0.4 },
@@ -485,6 +487,12 @@ try {
     'limit=1.5', 'maxCost=Infinity', 'maxCost=-1', 'free=yes', 'category=' + 'a'.repeat(101)]) {
     await request('', 'GET', '/api/events?' + query, 400);
   }
+  const priceSearch = '/api/events?lat=34&lng=-118&days=90&category=Budget+filter+fixture&priceCurrency=USD';
+  await request('', 'GET', priceSearch, 400);
+  assert.deepEqual((await request('', 'GET', priceSearch + '&maxCost=15', 200)).events.map(event => event.id),
+    ['http-itinerary-far-free-listing']);
+  assert.deepEqual((await request('', 'GET', priceSearch + '&maxCost=1500', 200)).events.map(event => event.id),
+    ['http-itinerary-far-USD-range', 'http-itinerary-far-free-listing']);
   const equator = await request('', 'GET', '/api/events?lat=0&lng=0&limit=1', 200);
   assert.deepEqual(equator.events.map(event => event.id), ['http-itinerary-zero-coordinates']);
   const dateLine = await request('', 'GET', '/api/events?lat=10&lng=179.9&free=true&maxCost=8&category=arts', 200);

@@ -1,6 +1,7 @@
 "use client";
 
-import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
+import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 import { PlannerMemorySettings } from "@/components/features/planner/PlannerMemorySettings";
 import { localSlotInstants } from "@/lib/planner-timezone";
@@ -215,7 +216,8 @@ function AIChat({ subject }: { subject: string | null }) {
     return () => controller.abort();
   }, [signedIn]);
 
-  const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
+  const currentWeek = useCurrentPlannerWeek();
+  const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek));
 
   const send = async (text: string) => {
     if (!text.trim() || loading) return;
