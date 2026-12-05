@@ -1770,6 +1770,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/insights' });
     await until(() => evaluate('document.querySelector("h1")?.textContent === "Insights"'), 'second account insights loaded');
     assert.equal(await evaluate('document.body.textContent.includes("Mission History")'), false);
+    await send('Page.navigate', { url: origin + '/ai' });
+    await until(() => evaluate('document.querySelector("h1")?.textContent === "AI Planner"'), 'second account AI planner loaded');
+    assert.equal(await evaluate('document.body.textContent.includes("0 activities")'), true);
     await openPlannerAs(0);
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {

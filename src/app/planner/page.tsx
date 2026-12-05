@@ -53,9 +53,15 @@ function getCatColor(cat?: string) { return CATEGORY_COLORS[cat || "Other"] || "
 import { useToast } from "@/components/ui/Toast";
 
 export default function PlannerPage() {
+  const { user, loading } = useAuth();
+  const subject = useAppStore(state => state.currentSubject);
+  if (loading || (subject !== null && subject !== user?.id)) return <p role="status">Loading planner…</p>;
+  return <AccountPlanner key={user?.id ?? "guest"} user={user} />;
+}
+
+function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) {
   const { activities, addActivity, removeActivity, toggleActivity, weeklySavingsGoal, expenses, completeMission, userProfile } = useAppStore();
   const { toast } = useToast();
-  const { user } = useAuth();
   const browserLocales = useBrowserLocales();
   const temperatureUnit = useSyncExternalStore<TemperatureUnit>(subscribePlannerPresentation, readTemperatureUnit, () => "fahrenheit");
   const presentation = useMemo(() => {

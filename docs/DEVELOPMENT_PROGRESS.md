@@ -1453,3 +1453,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Budget and Insights show browser-held account data only after the store matches the signed-in session. Account switches reset the Budget form.
 - Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium confirmed the second account did not display the first account’s historical expense or archived week. Scoped lint passed with two existing warnings.
+
+## M0/M1 planner and AI planner account isolation
+
+- Planner and AI Planner hold browser state from a different account out of the signed-in view. The Planner remounts its form on account change, and a freshly cleared browser store still allows the privacy confirmation to appear.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that the second account’s AI Planner showed no browser activities. The first run exposed a hidden confirmation after clearing local data. The corrected run verified that confirmation and account cleanup.

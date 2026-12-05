@@ -175,7 +175,9 @@ const STARTER_PROMPTS = [
 ];
 
 export default function AIPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const subject = useAppStore(state => state.currentSubject);
+  if (loading || (subject !== null && subject !== user?.id)) return <p role="status">Loading AI planner…</p>;
   return <AIChat key={user?.id ?? "guest"} subject={user?.id ?? null} />;
 }
 
