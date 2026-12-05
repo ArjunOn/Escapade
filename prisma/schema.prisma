@@ -518,6 +518,13 @@ model PlannerPreference {
   userId    String @id
   interests String[]
   vibes     String[]
+  travelMode PlannerTravelMode @default(standard)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum PlannerTravelMode {
+  standard
+  walk
+  bicycle
 }

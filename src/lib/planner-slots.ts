@@ -5,6 +5,7 @@ import { lockAvailability } from "./owned-availability.ts";
 import { hasTravelGapConflict } from "./deterministic-itinerary.ts";
 import { readPlannerTravelStops } from "./planner-occupancy.ts";
 import { parseVenueCoordinates } from "./venue-coordinates.ts";
+import { readTravelMode } from "./planner-preferences.ts";
 
 function parseInstant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
@@ -60,10 +61,6 @@ export async function createPlannerSlot(
       const existing = catalogEventId || venue ? await tx.plannerSlot.findUnique({
         where: { userId_operationId: { userId, operationId } }, omit: { userId: true, reflection: true },
       }) : null;
-      if (venue && !existing && hasTravelGapConflict({ ...venue, startsAt, endsAt, isVirtual: false },
-        await readPlannerTravelStops(tx, userId, startsAt, endsAt))) {
-        return { outcome: "travel_conflict" } as const;
-      }
       if (catalogEventId && !existing) {
         const [event] = await tx.$queryRaw<{
           title: string; startDateTime: Date; endDateTime: Date | null; lat: number | null; lng: number | null; isVirtual: boolean;
@@ -74,7 +71,12 @@ export async function createPlannerSlot(
         if (!event) return { outcome: "catalog_missing" } as const;
         if (event.title.trim() !== title || +event.startDateTime !== +startsAt || !event.endDateTime ||
             +event.endDateTime !== +endsAt || startsAt < new Date()) return { outcome: "catalog_changed" } as const;
-        if (hasTravelGapConflict({ ...event, startsAt, endsAt }, await readPlannerTravelStops(tx, userId, startsAt, endsAt))) {
+        if (!event.isVirtual && event.lat !== null && event.lng !== null) venue = { lat: event.lat, lng: event.lng };
+      }
+      if (venue && !existing) {
+        const mode = await readTravelMode(tx, userId);
+        if (hasTravelGapConflict({ ...venue, startsAt, endsAt, isVirtual: false },
+          await readPlannerTravelStops(tx, userId, startsAt, endsAt, mode), mode)) {
           return { outcome: "travel_conflict" } as const;
         }
       }
@@ -150,9 +152,10 @@ export async function revisePlannerSlot(
         select: { id: true },
       });
       if (outside) return { outcome: "outside_budget" } as const;
-      const stops = await readPlannerTravelStops(tx, userId, startsAt, endsAt, id);
+      const mode = await readTravelMode(tx, userId);
+      const stops = await readPlannerTravelStops(tx, userId, startsAt, endsAt, mode, id);
       const current = stops.find(stop => stop.slotId === id);
-      if (current && hasTravelGapConflict({ ...current, startsAt, endsAt }, stops.filter(stop => stop.slotId !== id))) {
+      if (current && hasTravelGapConflict({ ...current, startsAt, endsAt }, stops.filter(stop => stop.slotId !== id), mode)) {
         return { outcome: "travel_conflict" } as const;
       }
       await tx.$executeRaw`

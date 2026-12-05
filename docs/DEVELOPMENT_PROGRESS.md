@@ -1538,3 +1538,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Manual synced slots accept a private coordinate pair, including through the account-bound offline queue. Travel validation covers creation and schedule edits. Coordinates remain fixed through ordinary schedule edits and appear in the owner archive. Migration 41 adds nullable columns with no backfill and can remain in place during an application rollback.
 - All 92 unit tests, scoped lint, production build with TypeScript, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP checked invalid and conflicting coordinates, idempotent retries, and insufficient travel gaps. Chromium verified the coordinate pair survives IndexedDB replay and persists on the server. The first browser run exposed a pending archive fixture that could replay before export; the successful rerun explicitly held its sync request.
+
+## M3 local travel mode preferences
+
+- Synced preferences offer general, walking, and cycling straight-line estimates. Drafting, approval, slot creation, and slot edits use the saved mode. Estimates use fixed speeds of 25, 3, and 10 mph respectively and the existing ten-minute buffer for distinct venues. Migration 42 defaults existing preferences to the previous general estimate. Existing slots stay scheduled after a preference change.
+- All 92 unit tests, scoped lint, production build with TypeScript, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified walking excludes a short transfer accepted by the general estimate, including rechecking an existing draft at approval. Chromium verified cycling persists after navigation. Route-aware travel remains open.

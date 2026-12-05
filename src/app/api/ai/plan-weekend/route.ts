@@ -238,12 +238,12 @@ export async function POST(request: NextRequest) {
       const ranked = retrieveRelevantEvents(eligible, message, interests,
         constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
       const itinerary = selectItinerary(ranked, draftBudgetMinor,
-        occupied, now, constraints?.travelStops);
+        occupied, now, constraints?.travelStops, constraints?.travelMode);
       const approvedItems = itinerary.items.flatMap(item => item.eventId ? [{ ...item, eventId: item.eventId }] : []);
       const approval = actor && budget && approvedItems.length && approvedItems.length === itinerary.items.length
         ? await issueItineraryDraft(prisma, actor.id, budget.id, approvedItems, now) : null;
       return NextResponse.json({
-        success: true, plan: renderItinerary(itinerary), itinerary, intent,
+        success: true, plan: renderItinerary(itinerary, constraints?.travelMode), itinerary, intent,
         approvalBudgetId: approval ? budget?.id : null, approvalId: approval?.id ?? null,
         eventsUsed: itinerary.items.length, totalEvents: candidates.length,
         provider: "deterministic", timestamp: new Date().toISOString(),

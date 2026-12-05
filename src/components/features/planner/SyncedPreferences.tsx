@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useAppStore } from "@/lib/store";
+import { defaultTravelMode, isTravelMode, travelModes, type TravelMode } from "@/lib/planner-travel-mode";
 
-type Preferences = { interests: string[]; vibes: string[] };
+type Preferences = { interests: string[]; vibes: string[]; travelMode: TravelMode };
 
 export function SyncedPreferences() {
   const profile = useAppStore(state => state.userProfile);
   const [interests, setInterests] = useState("");
   const [vibes, setVibes] = useState("");
+  const [travelMode, setTravelMode] = useState<TravelMode>(defaultTravelMode);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -24,6 +26,7 @@ export function SyncedPreferences() {
         if (controller.signal.aborted) return;
         setInterests(data.preferences?.interests.join("\n") ?? "");
         setVibes(data.preferences?.vibes.join("\n") ?? "");
+        setTravelMode(data.preferences?.travelMode ?? defaultTravelMode);
         setReady(true);
       }).catch(() => { if (!controller.signal.aborted) setError("Could not load synced preferences. Reload to try again."); });
     return () => controller.abort();
@@ -37,7 +40,7 @@ export function SyncedPreferences() {
     try {
       const response = await fetch("/api/v1/planner/preferences", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ interests: lines(interests), vibes: lines(vibes) }),
+        body: JSON.stringify({ interests: lines(interests), vibes: lines(vibes), travelMode }),
       });
       if (!response.ok) {
         setError(response.status === 400 ? "Use up to 24 labels per list, with at most 48 characters each."
@@ -47,6 +50,7 @@ export function SyncedPreferences() {
       const { preferences }: { preferences: Preferences } = await response.json();
       setInterests(preferences.interests.join("\n"));
       setVibes(preferences.vibes.join("\n"));
+      setTravelMode(preferences.travelMode);
       setMessage("Synced preferences saved.");
     } catch { setError("Could not save synced preferences. Try again."); }
     finally { setSaving(false); }
@@ -68,6 +72,15 @@ export function SyncedPreferences() {
             onChange={event => { setVibes(event.target.value); setMessage(""); }}
             className="block w-full rounded-lg border border-[var(--color-border)] p-2" /></label>
         </div>
+        <label className="block text-sm">Travel estimate
+          <select value={travelMode} onChange={event => {
+            if (isTravelMode(event.target.value)) setTravelMode(event.target.value);
+            setMessage("");
+          }} className="block rounded-lg border border-[var(--color-border)] p-2">
+            {Object.entries(travelModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-[var(--color-text-secondary)]">Used for straight-line estimates when planning or saving. Existing activities stay scheduled when you change this setting.</p>
         <div className="flex flex-wrap gap-2">
           {profile && <button type="button" className="btn-secondary" onClick={() => {
             setInterests(profile.preferences.join("\n")); setVibes(profile.vibes.join("\n")); setMessage("");

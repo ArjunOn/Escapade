@@ -18,7 +18,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     const profile = await tx.user.findFirst({
       where: { id: userId, authUserId: { not: null } },
       select: { name: true, email: true, createdAt: true, city: true, lat: true, lng: true, radiusMi: true,
-        availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true } } },
+        availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true, travelMode: true } } },
     });
     if (!profile) return { outcome: "missing" } as const;
     const eligible = { privatePlanningGroupAllowed: true, authUserId: { not: null } } as const;

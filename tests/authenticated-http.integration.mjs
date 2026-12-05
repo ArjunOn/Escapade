@@ -363,7 +363,8 @@ try {
   assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
 
   const preferencesPath = '/api/v1/planner/preferences';
-  const preferences = { interests: ['Art'], vibes: ['Culture'] };
+  const preferences = { interests: ['Art'], vibes: ['Culture'], travelMode: 'standard' };
+  await request(owner, 'PUT', preferencesPath, 400, { ...preferences, travelMode: 'jetpack' });
   await request(owner, 'PUT', preferencesPath, 200, preferences);
   assert.deepEqual((await request(await signIn(users[0]), 'GET', preferencesPath, 200)).preferences, preferences);
   assert.equal((await request(other, 'GET', preferencesPath, 200)).preferences, null);
@@ -572,6 +573,15 @@ try {
   assert.deepEqual(boundedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-budget-window']);
   const travelDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
   assert.deepEqual(travelDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-first', 'http-itinerary-travel-second']);
+  const walking = { ...preferences, travelMode: 'walk' };
+  await request(owner, 'PUT', preferencesPath, 200, walking);
+  const walkingDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
+  assert.deepEqual(walkingDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-first']);
+  assert.match(walkingDraft.plan, /straight-line estimates \(Walking\)/);
+  assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
+    budgetId: travelDraft.approvalBudgetId, operationId: travelDraft.approvalId, items: travelDraft.itinerary.items,
+  }, ownerBinding)).code, 'itinerary_stale');
+  await request(owner, 'PUT', preferencesPath, 200, preferences);
   try {
     await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.3 } });
     assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
@@ -640,13 +650,16 @@ try {
     const allowed = { ...proposed, startsAt: new Date(hour - 35 * 60_000).toISOString(),
       endsAt: new Date(hour - 10 * 60_000).toISOString() };
     assert.equal((await request(owner, 'PATCH', anchorPath, 200, allowed, ownerBinding)).slot.revision, 1);
-    const safeManual = { ...manual, lng: 10, startsAt: new Date(hour + 65 * 60_000).toISOString(),
-      endsAt: new Date(hour + 75 * 60_000).toISOString() };
+    const safeManual = { ...manual, lng: 10.01, startsAt: new Date(hour + 70 * 60_000).toISOString(),
+      endsAt: new Date(hour + 80 * 60_000).toISOString() };
+    await request(owner, 'PUT', preferencesPath, 200, walking);
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, safeManual, ownerBinding)).code, 'slot_travel_conflict');
+    await request(owner, 'PUT', preferencesPath, 200, preferences);
     const savedManual = (await request(owner, 'POST', '/api/v1/planner/slots', 201, safeManual, ownerBinding)).slot;
     manualVenueSlotId = savedManual.id;
-    assert.deepEqual([savedManual.lat, savedManual.lng], [50, 10]);
+    assert.deepEqual([savedManual.lat, savedManual.lng], [50, 10.01]);
     assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 200, safeManual, ownerBinding)).slot.id, manualVenueSlotId);
-    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, { ...safeManual, lng: 10.01 }, ownerBinding)).code, 'slot_key_conflict');
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, { ...safeManual, lng: 10 }, ownerBinding)).code, 'slot_key_conflict');
     const editManual = { ...proposed, operationId: crypto.randomUUID(), title: safeManual.title,
       startsAt: new Date(hour - 45 * 60_000).toISOString(), endsAt: new Date(hour - 40 * 60_000).toISOString() };
     assert.equal((await request(owner, 'PATCH', '/api/v1/planner/slots/' + manualVenueSlotId, 409, editManual, ownerBinding)).code,

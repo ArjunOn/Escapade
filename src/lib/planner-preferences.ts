@@ -1,4 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
+import { lockAvailability } from "./owned-availability.ts";
+import { defaultTravelMode, isTravelMode } from "./planner-travel-mode.ts";
+
+const preferenceFields = { interests: true, vibes: true, travelMode: true } as const;
 
 function tags(value: unknown) {
   if (!Array.isArray(value) || value.length > 24) return null;
@@ -15,23 +19,31 @@ function tags(value: unknown) {
 
 export function parsePlannerPreferences(input: unknown) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
-  const { interests, vibes } = input as Record<string, unknown>;
+  const { interests, vibes, travelMode } = input as Record<string, unknown>;
   const cleanInterests = tags(interests);
   const cleanVibes = tags(vibes);
-  return cleanInterests && cleanVibes ? { interests: cleanInterests, vibes: cleanVibes } : null;
+  if (!cleanInterests || !cleanVibes || (travelMode !== undefined && !isTravelMode(travelMode))) return null;
+  return { interests: cleanInterests, vibes: cleanVibes, ...(isTravelMode(travelMode) && { travelMode }) };
 }
 
 export function readPlannerPreferences(db: Pick<PrismaClient, "plannerPreference">, userId: string) {
-  return db.plannerPreference.findUnique({ where: { userId }, select: { interests: true, vibes: true } });
+  return db.plannerPreference.findUnique({ where: { userId }, select: preferenceFields });
+}
+
+export async function readTravelMode(db: Pick<PrismaClient, "plannerPreference">, userId: string) {
+  const row = await db.plannerPreference.findUnique({ where: { userId }, select: { travelMode: true } });
+  return row?.travelMode ?? defaultTravelMode;
 }
 
 export function savePlannerPreferences(
-  db: Pick<PrismaClient, "plannerPreference">,
+  db: Pick<PrismaClient, "$transaction">,
   userId: string,
   preferences: NonNullable<ReturnType<typeof parsePlannerPreferences>>,
 ) {
-  return db.plannerPreference.upsert({
-    where: { userId }, create: { userId, ...preferences }, update: preferences,
-    select: { interests: true, vibes: true },
+  return db.$transaction(async tx => {
+    await lockAvailability(tx, userId);
+    return tx.plannerPreference.upsert({
+      where: { userId }, create: { userId, ...preferences }, update: preferences, select: preferenceFields,
+    });
   });
 }

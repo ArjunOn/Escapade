@@ -1886,6 +1886,22 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'manual venue queue cleared after sync');
     console.log('Verified Chromium manual venue entry and offline replay.');
 
+    const travelMode = 'document.querySelector(\'section[aria-label="Synced interests"] select\')';
+    await until(() => evaluate(`(${travelMode})?.value === "standard"`), 'default travel estimate loaded');
+    async function saveTravelMode(mode) {
+      await evaluate(`(() => {
+        const select = ${travelMode};
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, ${JSON.stringify(mode)});
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await clickButton('Save preferences');
+      await until(() => evaluate('document.body.textContent.includes("Synced preferences saved.")'), 'travel estimate saved');
+    }
+    await saveTravelMode('bicycle');
+    await openPlannerAs(0);
+    await until(() => evaluate(`(${travelMode})?.value === "bicycle"`), 'cycling preference persists after navigation');
+    await saveTravelMode('standard');
+
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
       method: "POST", headers: { "Content-Type": "application/json" },

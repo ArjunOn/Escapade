@@ -1,4 +1,5 @@
 import { formatLedgerAmount, usdInputToMinor } from "./budget-display.ts";
+import { defaultTravelMode, travelModes, travelTimeMs, type TravelMode } from "./planner-travel-mode.ts";
 
 type Event = {
   id?: string;
@@ -20,14 +21,13 @@ function eventLocation(event: Pick<Event, "lat" | "lng" | "isVirtual">) {
     typeof lng === "number" && Number.isFinite(lng) && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
 
-function estimatedTravelMs(first: NonNullable<ReturnType<typeof eventLocation>>, second: typeof first) {
+function estimatedTravelMs(first: NonNullable<ReturnType<typeof eventLocation>>, second: typeof first, mode: TravelMode) {
   const radians = Math.PI / 180;
   const haversine = Math.sin((first.lat - second.lat) * radians / 2) ** 2 +
     Math.cos(first.lat * radians) * Math.cos(second.lat * radians) *
       Math.sin((first.lng - second.lng) * radians / 2) ** 2;
   const miles = 2 * 3958.8 * Math.asin(Math.sqrt(Math.min(1, haversine)));
-  if (miles <= 0.1) return 0;
-  return (10 + Math.ceil(miles / 25 * 60)) * 60_000;
+  return travelTimeMs(miles, mode);
 }
 
 function interval(start: Date | string, end: Date | string) {
@@ -48,15 +48,15 @@ function locatedInterval(stop: TravelStop): LocatedInterval | null {
   return slot && location ? { ...slot, location } : null;
 }
 
-function travelGapTooShort(first: LocatedInterval, second: LocatedInterval) {
-  return Math.max(first.from - second.to, second.from - first.to) < estimatedTravelMs(first.location, second.location);
+function travelGapTooShort(first: LocatedInterval, second: LocatedInterval, mode: TravelMode) {
+  return Math.max(first.from - second.to, second.from - first.to) < estimatedTravelMs(first.location, second.location, mode);
 }
 
-export function hasTravelGapConflict(stop: TravelStop, otherStops: readonly TravelStop[]) {
+export function hasTravelGapConflict(stop: TravelStop, otherStops: readonly TravelStop[], mode = defaultTravelMode) {
   const proposed = locatedInterval(stop);
   return proposed !== null && otherStops.some(other => {
     const current = locatedInterval(other);
-    return current !== null && (proposed.to <= current.from || current.to <= proposed.from) && travelGapTooShort(proposed, current);
+    return current !== null && (proposed.to <= current.from || current.to <= proposed.from) && travelGapTooShort(proposed, current, mode);
   });
 }
 
@@ -72,6 +72,7 @@ export function selectItinerary(
   occupied: readonly { startsAt: string; endsAt: string }[],
   now: Date,
   existingVenues: readonly TravelStop[] = [],
+  mode = defaultTravelMode,
 ) {
   const blocked = occupied.map(slot => interval(slot.startsAt, slot.endsAt)).filter(slot => slot !== null);
   const located = existingVenues.map(locatedInterval).filter(stop => stop !== null);
@@ -84,7 +85,7 @@ export function selectItinerary(
     const slot = interval(event.startDateTime, event.endDateTime);
     if (!slot || slot.from < now.getTime() || blocked.some(other => slot.from < other.to && other.from < slot.to)) continue;
     const location = eventLocation(event);
-    if (location && located.some(other => travelGapTooShort({ ...slot, location }, other))) continue;
+    if (location && located.some(other => travelGapTooShort({ ...slot, location }, other, mode))) continue;
 
     if (typeof event.cost !== "number" || !Number.isFinite(event.cost) || event.cost < 0) continue;
     const cost = Math.max(event.cost, event.costMax ?? event.cost);
@@ -104,7 +105,7 @@ export function selectItinerary(
   return { items, totalMinor: total.toString() };
 }
 
-export function renderItinerary(itinerary: ReturnType<typeof selectItinerary>) {
+export function renderItinerary(itinerary: ReturnType<typeof selectItinerary>, mode = defaultTravelMode) {
   if (!itinerary.items.length) return "No recently checked catalog events fit the available time and budget.";
   const rows = itinerary.items.map(item => {
     const title = item.title.replace(/[\r\n]+/g, " ").replace(/\*/g, "");
@@ -114,5 +115,5 @@ export function renderItinerary(itinerary: ReturnType<typeof selectItinerary>) {
   });
   return "## Suggested itinerary\n\n" + rows.join("\n") +
     "\n\n**Estimated total: " + formatLedgerAmount(itinerary.totalMinor, "USD") + "**" +
-    (itinerary.items.length > 1 ? "\n\nTravel gaps between known venues use straight-line estimates. Check your route before leaving." : "");
+    `\n\nTravel gaps between known venues use straight-line estimates (${travelModes[mode]}). Check your route before leaving.`;
 }

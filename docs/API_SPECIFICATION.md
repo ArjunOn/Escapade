@@ -83,6 +83,8 @@ POST /api/v1/planner/slots optionally accepts customActivityId. The server verif
 
 For an unlinked manual slot, POST can also accept numeric lat and lng together, with the same coordinate bounds as private activities. Coordinates are private to the owner and participate in travel checks. A replay must match the original coordinate pair. Schedule edits retain that pair.
 
+GET and PUT /api/v1/planner/preferences support the account's travelMode setting. PUT accepts standard, walk, or bicycle alongside interests and vibes. Omitting travelMode preserves the saved mode and new accounts use standard. Slot mutations and itinerary approval use the current saved mode for local straight-line estimates. A preference change leaves existing slots in place.
+
 GET /api/v1/planner/slots/{id}/completion reads completion and the private reflection for the verified owner. PUT records completion after the slot has started and replaces the optional reflection (null clears it). Later edits preserve the first completion timestamp. Planner lists include completedAt and omit reflection text. Completed slots cannot be cancelled.
 
 Completion reads and writes accept the `X-Escapade-Subject` header. A mismatch with the authenticated session returns 403. PUT with `{"completeOnly":true}` returns the original completion timestamp on replay and preserves the reflection. The reflection editor sends `previousReflection` with its update. If the saved text changed and differs from the requested text, the server returns 409. Responses containing reflection text use private, no-store caching.

@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import type { TravelStop } from "./deterministic-itinerary.ts";
+import { travelTimeMs, type TravelMode } from "./planner-travel-mode.ts";
 
 export function readPlannerOccupancy(db: Pick<PrismaClient, "plannerSlot">, userId: string, from: Date, to: Date) {
   return db.plannerSlot.findMany({
@@ -9,9 +10,10 @@ export function readPlannerOccupancy(db: Pick<PrismaClient, "plannerSlot">, user
   });
 }
 
-export function readPlannerTravelStops(db: Pick<PrismaClient, "$queryRaw">, userId: string, from: Date, to: Date, includeSlotId?: string) {
-  // The maximum straight-line trip at the local estimator's speed is under 21 days.
-  const marginMs = 21 * 86_400_000;
+export function readPlannerTravelStops(
+  db: Pick<PrismaClient, "$queryRaw">, userId: string, from: Date, to: Date, mode: TravelMode, includeSlotId?: string,
+) {
+  const marginMs = travelTimeMs(12_438, mode);
   const earliest = new Date(from.getTime() - marginMs);
   const latest = new Date(to.getTime() + marginMs);
   return db.$queryRaw<(TravelStop & { slotId: string })[]>`

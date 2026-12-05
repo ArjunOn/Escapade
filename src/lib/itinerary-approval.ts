@@ -6,6 +6,7 @@ import { fitsOwnedAvailability, lockAvailability, readAvailability } from "./own
 import { selectItinerary } from "./deterministic-itinerary.ts";
 import { eventSourceStatus } from "./event-source.ts";
 import { readPlannerTravelStops } from "./planner-occupancy.ts";
+import { readTravelMode } from "./planner-preferences.ts";
 
 type ApprovedItem = { eventId: string; title: string; startsAt: string; endsAt: string; amountMinor: string };
 
@@ -99,10 +100,11 @@ export async function applyItinerary(
         where: { id: { in: items.map(item => item.eventId) }, status: "active",
           startDateTime: { gte: budget.startsAt }, endDateTime: { lte: budget.endsAt } },
       });
-      const travelStops = await readPlannerTravelStops(tx, userId, new Date(items[0].startsAt), new Date(items.at(-1)!.endsAt));
+      const travelMode = await readTravelMode(tx, userId);
+      const travelStops = await readPlannerTravelStops(tx, userId, new Date(items[0].startsAt), new Date(items.at(-1)!.endsAt), travelMode);
       const fresh = selectItinerary(catalog.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent" &&
         fitsOwnedAvailability(event.startDateTime, event.endDateTime, availability)),
-        summary.remainingMinor, [], now, travelStops);
+        summary.remainingMinor, [], now, travelStops, travelMode);
       const unchanged = fresh.items.length === items.length && items.every((item, index) => {
         const current = fresh.items[index];
         return current.eventId === item.eventId && current.title === item.title &&
