@@ -1573,3 +1573,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The private screen shares the API's server-side operator check. It uses the session-bound API to list reports, paginate and acknowledge after confirmation, without requiring consumer onboarding.
 - All 92 unit tests, scoped lint, production build with TypeScript, HTTP, Chromium and disposable PostgreSQL migration and restore passed. HTTP verified that a non-operator gets the not-found content without the queue and that the responses are uncached. Chromium exercised opening the queue, canceling acknowledgment, confirming it and seeing the report leave the queue. Early runs uncovered incorrect status and metadata assumptions for Next.js streamed not-found responses. The final test checks rendered denial and absence of the screen.
+
+## M5 group report escalation and resolution
+
+- Operators can move a pending report into an escalation queue and resolve it after follow-up. The report retains both the escalating operator and the resolver. Stale actions cannot bypass the queue state. Unresolved escalations remain outside reviewed-report retention. Existing records retain their state after migration 46.
+- Scoped lint, production build with TypeScript, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP tested retries, conflicting transitions and different operators. Chromium exercised confirmation and movement through both queues. Unit tests were not rerun for this workflow change. External follow-up and group or account enforcement remain open.

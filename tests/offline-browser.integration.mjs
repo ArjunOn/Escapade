@@ -1585,10 +1585,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       document.querySelector("#group-report-heading")?.parentElement.textContent.includes("Spam")`), 'operator review queue displays pending report');
     await clickButton('Acknowledge report');
     await clickButton('Cancel');
-    await clickButton('Acknowledge report');
-    await clickButton('Confirm acknowledgment');
-    await until(() => evaluate(`document.body?.textContent.includes("Report acknowledged.") &&
-      document.body.textContent.includes("No pending reports on this page.")`), 'confirmed report leaves the queue');
+    await clickButton('Escalate report');
+    await clickButton('Confirm escalation');
+    await until(() => evaluate(`document.body?.textContent.includes("Report escalated.") &&
+      document.body.textContent.includes("No pending reports on this page.")`), 'escalated report leaves the pending queue');
+    await clickButton('Escalated reports');
+    await clickButton('Resolve escalation');
+    await clickButton('Confirm resolution');
+    await until(() => evaluate(`document.body?.textContent.includes("Escalation resolved.") &&
+      document.body.textContent.includes("No escalated reports on this page.")`), 'resolved report leaves the escalation queue');
     await openPlannerAs(0);
     console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));

@@ -20,9 +20,12 @@ async function handle(request: NextRequest) {
 
     if (request.method === "GET") {
       const after = request.nextUrl.searchParams.get("after");
+      const queue = request.nextUrl.searchParams.get("queue");
       if (after !== null && !reportId.test(after)) return error("invalid_cursor", 400);
+      if (queue !== null && queue !== "escalated") return error("invalid_queue", 400);
       const rows = await db.planningGroupReport.findMany({
-        where: { reviewedAt: null, ...(after !== null && { id: { gt: after } }) },
+        where: { reviewedAt: null, escalatedAt: queue === "escalated" ? { not: null } : null,
+          ...(after !== null && { id: { gt: after } }) },
         select: { id: true, groupId: true, category: true, createdAt: true },
         orderBy: { id: "asc" }, take: pageSize + 1,
       });
@@ -34,15 +37,25 @@ async function handle(request: NextRequest) {
     if (payload.outcome === "too_large") return error("request_too_large", 413);
     if (payload.outcome !== "ready" || typeof payload.body?.id !== "string" ||
         !reportId.test(payload.body.id) || payload.body.confirmed !== true) return error("invalid_review", 400);
-    const id = payload.body.id;
+    const { id, action } = payload.body;
+    if (action !== undefined && action !== "escalate" && action !== "resolve_escalation") {
+      return error("invalid_review", 400);
+    }
+    const escalating = action === "escalate";
+    const resolving = action === "resolve_escalation";
+    const actor = user.id.toLowerCase();
     const written = await db.planningGroupReport.updateMany({
-      where: { id, reviewedAt: null },
-      data: { reviewedAt: new Date(), reviewedBySubject: user.id },
+      where: { id, reviewedAt: null, escalatedAt: resolving ? { not: null } : null },
+      data: escalating ? { escalatedAt: new Date(), escalatedBySubject: actor }
+        : { reviewedAt: new Date(), reviewedBySubject: actor },
     });
     if (!written.count) {
-      const existing = await db.planningGroupReport.findUnique({ where: { id }, select: { reviewedBySubject: true } });
+      const existing = await db.planningGroupReport.findUnique({ where: { id },
+        select: { reviewedBySubject: true, escalatedBySubject: true } });
       if (!existing) return error("report_not_found", 404);
-      if (existing.reviewedBySubject !== user.id.toLowerCase()) return error("report_already_reviewed", 409);
+      const sameAction = escalating ? existing.escalatedBySubject === actor
+        : existing.reviewedBySubject === actor && Boolean(existing.escalatedBySubject) === resolving;
+      if (!sameAction) return error("report_state_changed", 409);
     }
     return new NextResponse(null, { status: 204, headers });
   } catch {
