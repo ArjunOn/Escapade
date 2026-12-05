@@ -405,7 +405,7 @@ try {
         catalogEvent('printmaking', hour + 60_000),
         { ...catalogEvent('rare archive stale', hour + 120_000), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
         { ...catalogEvent('rare archive unknown', hour + 180_000), sourceCheckedAt: null },
-        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118 },
+        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118, currency: 'JPY', cost: 1250 },
         { ...catalogEvent('saved inactive', hour), status: 'inactive' },
         { ...catalogEvent('zero coordinates', hour), lat: 0, lng: 0 },
         { ...catalogEvent('outside circle one', hour - 120_000), lat: 0.4, lng: 0.4 },

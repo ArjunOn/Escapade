@@ -1552,6 +1552,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await press('Enter', 'Enter', 13);
     await until(() => evaluate('document.activeElement.getAttribute("aria-label") === "Close listing"'), 'listing dialog initial focus');
     assert.ok(await accessibleNode('dialog', 'Add to My Week'));
+    assert.equal(await evaluate(`(() => {
+      const dialog = document.querySelector("dialog[open]");
+      const cost = [...dialog.querySelectorAll("input")].find(input => input.labels[0]?.textContent.includes("Cost ($)"));
+      const help = document.getElementById(cost.getAttribute("aria-describedby"));
+      const localSave = [...dialog.querySelectorAll("button")].find(button => button.textContent.includes("Add to this browser"));
+      return cost.value === "" && help.textContent.includes("JPY") && localSave.disabled;
+    })()`), true);
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('dialog[open] select, dialog[open] input')]
       .map(field => field.labels[0]?.textContent.trim())`), ['Date', 'Start time', 'Cost ($)', 'Duration (minutes)']);
     await evaluate(`${addListing}.focus()`);

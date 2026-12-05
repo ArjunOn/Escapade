@@ -1353,3 +1353,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Dashboard, Discover, Saved Events, and event details use the listed currency for price display. Free listings, unavailable prices, ranges, and upper-bound-only prices have distinct labels. The change affects display and leaves exact ledger and reservation arithmetic untouched.
 - All 82 unit tests and TypeScript passed. Scoped lint reported three existing warnings and no errors. The formatter test covers JPY, USD, EUR, free and missing prices, and malformed ranges. Chromium and PostgreSQL were not rerun for this display change.
+
+## M1/M8 explicit USD amount for foreign catalog listings
+
+- Browser-only planner entry no longer copies a non-USD list price into the USD cost field. It identifies the listed currency and requires an explicit USD amount. Synced schedule saves remain available without attaching a budget commitment.
+- Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium verified that the synthetic JPY listing leaves the USD field blank and disables browser-only save until entered. Its offline and online synced saves still produced one slot without a budget link.

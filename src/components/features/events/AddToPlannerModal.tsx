@@ -41,6 +41,8 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
   const dateId = useId();
   const timeId = useId();
   const costId = useId();
+  const costHelpId = useId();
+  const needsUsdEstimate = !event.isFree && (event.currency ?? "USD") !== "USD";
 
   useEffect(() => {
     const element = dialog.current;
@@ -61,7 +63,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
     ? Math.ceil((Date.parse(event.endDateTime) - Date.parse(event.startDateTime)) / 60_000)
     : 0;
   const [durationMinutes, setDurationMinutes] = useState(catalogMinutes > 0 ? catalogMinutes : DEFAULT_ACTIVITY_MINUTES);
-  const [cost, setCost] = useState(String(event.cost ?? 0));
+  const [cost, setCost] = useState(needsUsdEstimate ? "" : String(event.isFree ? 0 : event.cost ?? 0));
   const [added, setAdded] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
@@ -105,6 +107,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
   }
 
   const handleAdd = () => {
+    if (needsUsdEstimate && !cost.trim()) return;
     const costVal = cost.trim() === "" ? 0 : Number(cost);
     const category = guessCategoryFromEvent(event);
 
@@ -194,9 +197,13 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--color-text-muted)]">$</span>
-                <input id={costId} type="number" min={0} value={cost} onChange={e => setCost(e.target.value)}
+                <input id={costId} type="number" min={0} step="0.01" value={cost}
+                  aria-describedby={needsUsdEstimate ? costHelpId : undefined} onChange={e => setCost(e.target.value)}
                   className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
               </div>
+              {needsUsdEstimate && <p id={costHelpId} className="text-xs text-[var(--color-text-secondary)]">
+                Enter your own USD amount for this listing. The listed price is in {event.currency}.
+              </p>}
             </div>
           </div>
 
@@ -219,7 +226,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
               className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
               Cancel
             </button>
-            <button type="button" onClick={handleAdd} disabled={added || syncing}
+            <button type="button" onClick={handleAdd} disabled={added || syncing || (needsUsdEstimate && !cost.trim())}
               className="btn-primary flex-1 gap-2 rounded-xl">
               {added ? <><Check className="w-4 h-4" /> Added!</> : <><Plus className="w-4 h-4" /> Add to this browser</>}
             </button>
