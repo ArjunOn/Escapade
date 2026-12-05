@@ -91,6 +91,7 @@ export interface MissionHistory {
   totalSpent: number;
   savingsGoal: number;
   activitiesCount: number;
+  archivedActivities?: Activity[];
   date: string; // ISO Date for sorting
 }
 
@@ -143,7 +144,7 @@ export interface AppState {
   resetStore: () => void;
 
   initializeEvent: (event: { title: string, category: Category, cost: number, date: string, time: string, location: string, id: string }) => void;
-  completeMission: () => void;
+  completeMission: (weekStart: Date, nextWeekStart: Date) => boolean;
   syncStore: () => void;
 
   // Availability

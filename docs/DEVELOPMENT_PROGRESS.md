@@ -1368,3 +1368,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Opening the dashboard no longer removes expenses whose descriptions start with Mission when their activities are absent. Mission initialization records an estimate on the activity without adding spending. Explicit legacy bookings retain the existing linked-expense behavior.
 - All 83 unit tests, scoped lint, and TypeScript passed. The first run exposed a regression in explicit legacy bookings, so that caller contract was restored before the passing run. Chromium and PostgreSQL were not rerun for this browser-store change.
+
+## M1/M4 browser week archive preserves records
+
+- Complete Week archives activities from the displayed browser week only. It keeps other weeks, expense records, and journal entries, and totals only expenses in the archived date range. Insights shows the saved activity details and continues to display earlier summary-only history.
+- All 84 unit tests, scoped lint, and TypeScript passed. The store test verifies week boundaries, retained records, and a repeated archive without new activities. Insights had one existing lint warning. Chromium and PostgreSQL were not rerun for this change.

@@ -81,7 +81,7 @@ export default function InsightsPage() {
     return Object.entries(map).map(([name, value]) => ({ name, value }));
   }, [activities]);
 
-  const isEmpty = activities.length === 0 && expenses.length === 0;
+  const isEmpty = activities.length === 0 && expenses.length === 0 && history.length === 0;
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -225,11 +225,21 @@ export default function InsightsPage() {
             <div className="card p-5 space-y-3">
               <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Mission History</h2>
               <div className="space-y-2 max-h-48 overflow-y-auto">
-                {history.slice(0, 6).map(h => (
+                {history.map(h => (
                   <div key={h.id} className="flex items-center justify-between py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)]">
                     <div>
                       <p className="text-sm font-medium text-[var(--color-text-primary)]">{h.weekLabel}</p>
                       <p className="text-xs text-[var(--color-text-secondary)]">{h.activitiesCount} activities</p>
+                      {h.archivedActivities?.length ? (
+                        <details className="mt-1 text-xs">
+                          <summary>Archived activities</summary>
+                          <ul className="space-y-1 pt-1">
+                            {h.archivedActivities.map(activity => (
+                              <li key={activity.id}>{activity.title} · {activity.date} · {activity.startTime}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : null}
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-semibold text-[var(--color-text-primary)]">${h.totalSpent}</p>

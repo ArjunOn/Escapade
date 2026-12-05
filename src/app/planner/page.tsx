@@ -181,9 +181,9 @@ export default function PlannerPage() {
           {activitiesInWeek.length > 0 && (
             <button
               onClick={() => {
-                if (confirm("Archive this week and clear activities? This saves to your history.")) {
-                  completeMission();
-                  toast("Week archived to history! 🎉");
+                if (confirm("Archive this week’s browser activities? Expenses and journal entries stay in place.") &&
+                    completeMission(weekStart, addDays(weekStart, 7))) {
+                  toast("Week archived to history.");
                 }
               }}
               className="flex items-center gap-1.5 text-sm rounded-full px-4 py-2 ml-1 border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">

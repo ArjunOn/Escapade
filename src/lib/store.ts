@@ -1,5 +1,6 @@
 "use client";
 
+import { parseISO } from "date-fns";
 import { sumUsd } from "./usd-budget.ts";
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -338,41 +339,39 @@ export const useAppStore = create<AppState>()(
                 });
             },
 
-            completeMission: () => {
-                const subject = get().currentSubject;
-                if (!subject) return;
-
+            completeMission: (weekStart, nextWeekStart) => {
                 const state = get();
-                const totalSpent = sumUsd(state.expenses.map(e => e.amount));
-                const mission = {
-                    id: crypto.randomUUID(),
-                    weekLabel: `Week of ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
-                    totalSpent,
-                    savingsGoal: state.weeklySavingsGoal,
-                    activitiesCount: state.activities.length,
-                    date: new Date().toISOString()
+                const subject = state.currentSubject;
+                if (!subject || !(weekStart < nextWeekStart)) return false;
+                const inWeek = (date: string) => {
+                    const day = parseISO(date);
+                    return day >= weekStart && day < nextWeekStart;
                 };
+                const archivedActivities = state.activities.filter(activity => inWeek(activity.date));
+                if (!archivedActivities.length) return false;
+                const activities = state.activities.filter(activity => !inWeek(activity.date));
+                const initializedEventIds = state.initializedEventIds.filter(id =>
+                    activities.some(activity => activity.originalEventId === id));
+                const history = [{
+                    id: crypto.randomUUID(),
+                    weekLabel: `Week of ${weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+                    totalSpent: sumUsd(state.expenses.filter(expense => inWeek(expense.date)).map(expense => expense.amount)),
+                    savingsGoal: state.weeklySavingsGoal,
+                    activitiesCount: archivedActivities.length,
+                    archivedActivities,
+                    date: new Date().toISOString(),
+                }, ...state.history];
 
-                const nextHistory = [mission, ...(state.history || [])];
-
-                set((state) => ({
-                    history: nextHistory,
-                    activities: [],
-                    expenses: [],
-                    journalEntries: [],
-                    initializedEventIds: [],
+                set({
+                    history,
+                    activities,
+                    initializedEventIds,
                     accounts: {
                         ...state.accounts,
-                        [subject]: {
-                            ...state.accounts[subject],
-                            history: nextHistory,
-                            activities: [],
-                            expenses: [],
-                            journalEntries: [],
-                            initializedEventIds: []
-                        }
-                    }
-                }));
+                        [subject]: { ...state.accounts[subject], history, activities, initializedEventIds },
+                    },
+                });
+                return true;
             },
 
             syncStore: () => {

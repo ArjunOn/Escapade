@@ -31,3 +31,26 @@ test('browser planner reconciliation preserves expenses and planning a mission a
     else delete globalThis.localStorage;
   }
 });
+
+test('archiving a browser week preserves other activities, expenses, and journal entries', async () => {
+  const { useAppStore } = await import('../src/lib/store.ts');
+  const subject = 'archive-fixture';
+  const activity = date => ({ id: date, title: 'Walk', date, startTime: '10:00', cost: 0, originalEventId: date });
+  const activities = ['2026-11-29', '2026-11-30', '2026-12-06', '2026-12-07'].map(activity);
+  const expenses = [{ date: '2026-12-06T23:59:00', amount: 25 }, { date: '2026-12-07T00:00:00', amount: 99 }];
+  const journalEntries = [{ id: 'saved-journal', content: 'Synthetic note' }];
+  const account = { activities, expenses, journalEntries, history: [], initializedEventIds: activities.map(entry => entry.id) };
+  useAppStore.setState({ ...account, currentSubject: subject, accounts: { [subject]: account } });
+  const from = new Date(2026, 10, 30);
+  const to = new Date(2026, 11, 7);
+  assert.equal(useAppStore.getState().completeMission(from, to), true);
+  assert.equal(useAppStore.getState().completeMission(from, to), false);
+  const stored = useAppStore.getState().accounts[subject];
+  assert.deepEqual(stored.activities, [activities[0], activities[3]]);
+  assert.deepEqual(stored.initializedEventIds, [activities[0].id, activities[3].id]);
+  assert.deepEqual(stored.expenses, expenses);
+  assert.deepEqual(stored.journalEntries, journalEntries);
+  assert.equal(stored.history.length, 1);
+  assert.equal(stored.history[0].totalSpent, 25);
+  assert.deepEqual(stored.history[0].archivedActivities, [activities[1], activities[2]]);
+});
