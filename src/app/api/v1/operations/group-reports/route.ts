@@ -1,24 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
+import { groupReportReviewEnabled, isGroupReportOperator } from "@/lib/group-report-operators";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
-const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const reportId = /^[a-z0-9]{1,100}$/;
 const pageSize = 25;
 
 async function handle(request: NextRequest) {
   const error = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
-  if (process.env.ESCAPADE_GROUP_REPORT_REVIEW_ENABLED !== "true") return error("not_found", 404);
+  if (!groupReportReviewEnabled()) return error("not_found", 404);
   try {
-    const operators = (process.env.ESCAPADE_GROUP_REPORT_REVIEW_SUBJECTS ?? "")
-      .split(",").map(subject => subject.trim().toLowerCase()).filter(subject => uuid.test(subject));
     const client = await createServerSupabaseClient();
     const { data: { user }, error: authError } = await client.auth.getUser();
     if (!user || authError) return error("unauthorized", 401);
     if (request.headers.get("X-Escapade-Subject") !== user.id) return error("session_changed", 403);
-    if (!operators.includes(user.id.toLowerCase())) return error("not_found", 404);
+    if (!isGroupReportOperator(user.id)) return error("not_found", 404);
 
     if (request.method === "GET") {
       const after = request.nextUrl.searchParams.get("after");

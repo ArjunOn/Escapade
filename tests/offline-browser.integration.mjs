@@ -223,13 +223,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
 
     const onboarded = new Set();
     let navigation = 0;
-    async function openPlannerAs(index) {
-      for (const part of fixture.cookies[index].split('; ')) {
+    async function setFixtureSession(cookie) {
+      for (const part of cookie.split('; ')) {
         const separator = part.indexOf('=');
         const result = await send('Network.setCookie', { url: origin, name: part.slice(0, separator),
           value: decodeURIComponent(part.slice(separator + 1)), path: '/' });
         assert.equal(result.success, true);
       }
+    }
+    async function openPlannerAs(index) {
+      await setFixtureSession(fixture.cookies[index]);
       if (!onboarded.has(index)) {
         await send('Page.navigate', { url: origin + '/onboarding' });
         await until(() => evaluate('location.pathname === "/onboarding" && document.body.textContent.includes("Step 1 of 4")'),
@@ -1576,6 +1579,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Confirm withdraw activity');
       await until(() => evaluate(`${groupPanel}.textContent.includes("Shared activity withdrawn.")`), 'editor withdrew their publication');
     });
+    await setFixtureSession(fixture.reviewCookie);
+    await send('Page.navigate', { url: origin + '/operations/group-reports' });
+    await until(() => evaluate(`document.querySelector("#group-report-heading")?.textContent === "Group report review" &&
+      document.querySelector("#group-report-heading")?.parentElement.textContent.includes("Spam")`), 'operator review queue displays pending report');
+    await clickButton('Acknowledge report');
+    await clickButton('Cancel');
+    await clickButton('Acknowledge report');
+    await clickButton('Confirm acknowledgment');
+    await until(() => evaluate(`document.body?.textContent.includes("Report acknowledged.") &&
+      document.body.textContent.includes("No pending reports on this page.")`), 'confirmed report leaves the queue');
     await openPlannerAs(0);
     console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));

@@ -983,6 +983,18 @@ try {
   await request('', 'GET', reviewPath, 401);
   await request(owner, 'GET', reviewPath, 404, undefined, ownerSubject);
   await request(owner, 'GET', reviewPath, 403, undefined, reviewerSubject);
+  for (const [cookie, isOperator] of [[owner, false], [reviewer, true]]) {
+    const page = await fetch(origin + '/operations/group-reports', { headers: { Cookie: cookie },
+      signal: AbortSignal.timeout(15000) });
+    // Next can stream a not-found response after it has already sent HTTP 200.
+    assert.ok(isOperator ? page.status === 200 : [200, 404].includes(page.status));
+    assert.match(page.headers.get('cache-control'), /no-store/);
+    const document = await page.text();
+    if (!isOperator) {
+      assert.match(document, /This page could not be found/);
+      assert.doesNotMatch(document, /Group report review/);
+    }
+  }
   const { reports, nextCursor } = await request(reviewer, 'GET', reviewPath, 200, undefined, reviewerSubject);
   assert.equal(reports.length, 1);
   assert.equal(nextCursor, null);
@@ -1222,6 +1234,7 @@ try {
     }
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
+      reviewCookie: reviewer,
       recoveryEmail: recoveryUser.email,
       verifyRecoveryPassword: async () => {
         for (const [password, status] of [['fixture-password', 401], ['SyntheticRecovery123!', 200]]) {
