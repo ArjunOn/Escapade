@@ -1333,3 +1333,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Dashboard nearby discovery follows the current profile coordinates. Requests are scoped to the current account, coordinates, and refresh action. Superseded requests are aborted, and the Refresh nearby events control has an accessible name.
 - Scoped lint finished with three existing warnings. TypeScript and the full disposable verifier passed, including production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium verified that the refresh control issues a coordinate-scoped request.
+
+## M1 dashboard discovery failure and retry
+
+- The dashboard distinguishes an unavailable nearby catalog from a successful search with no matches. It offers a retry after a failure and directs empty searches to Discover for broader filters.
+- Scoped lint passed with three existing warnings. The local production build, two-account HTTP, Chromium, and disposable PostgreSQL migration, schema parity, and restore passed. Chromium verified a synthetic 503 followed by a successful empty response after retry. The verifier was rerun after the first session became unavailable.

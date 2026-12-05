@@ -15,7 +15,6 @@ import {
   Sparkles, RefreshCw
 } from "lucide-react";
 import { LoginModal } from "@/components/features/auth/LoginModal";
-import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { format, isToday, isTomorrow, isThisWeek, parseISO } from "date-fns";
 
@@ -187,14 +186,15 @@ export default function Dashboard() {
   const { user, loading: authLoading } = useAuth();
   const { userProfile, expenses, weeklySavingsGoal, activities, syncStore, currentSubject, availabilityWindows } = useAppStore();
   const router = useRouter();
-  const { toast } = useToast();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [nearbyResult, setNearbyResult] = useState<{ key: string; events: CatalogEvent[] } | null>(null);
+  const [nearbyResult, setNearbyResult] = useState<{ key: string; events: CatalogEvent[] | null } | null>(null);
   const [nearbyRefresh, setNearbyRefresh] = useState(0);
   const userLat = userProfile?.lat ?? DEFAULT_LAT;
   const userLng = userProfile?.lng ?? DEFAULT_LNG;
   const nearbyKey = user && userProfile ? JSON.stringify([user.id, userLat, userLng, nearbyRefresh]) : null;
-  const nearbyEvents = nearbyResult?.key === nearbyKey ? nearbyResult.events : [];
+  const currentNearby = nearbyResult?.key === nearbyKey ? nearbyResult : null;
+  const nearbyEvents = currentNearby?.events ?? [];
+  const nearbyUnavailable = currentNearby?.events === null;
   const eventsLoading = nearbyKey !== null && nearbyResult?.key !== nearbyKey;
   const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
   const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
@@ -216,17 +216,16 @@ export default function Dashboard() {
       try {
         const params = new URLSearchParams({ lat: String(userLat), lng: String(userLng), days: "14", limit: "6" });
         const res = await fetch("/api/events?" + params, { signal: controller.signal });
-        const events: CatalogEvent[] = res.ok ? (await res.json()).events ?? [] : [];
+        const events = res.ok ? (await res.json())?.events : null;
         if (controller.signal.aborted) return;
-        setNearbyResult({ key, events });
-        if (res.ok && events.length === 0) toast("No events in DB yet — go to Discover and click Sync Events", "info");
+        setNearbyResult({ key, events: Array.isArray(events) ? events : null });
       } catch {
-        if (!controller.signal.aborted) setNearbyResult({ key, events: [] });
+        if (!controller.signal.aborted) setNearbyResult({ key, events: null });
       }
     }
     void fetchNearby(nearbyKey);
     return () => controller.abort();
-  }, [nearbyKey, toast, userLat, userLng]);
+  }, [nearbyKey, userLat, userLng]);
 
   // Fetch + score personalised recommendations
   const fetchRecommendations = useCallback(async (signal: AbortSignal) => {
@@ -292,7 +291,7 @@ export default function Dashboard() {
           sub="upcoming this week" color="#e91e63" />
         <StatCard icon={TrendingUp} label="Spent so far" value={`$${totalSpent.toFixed(0)}`}
           sub={`${budgetPct.toFixed(0)}% of budget`} color="#f57c00" />
-        <StatCard icon={Zap} label="Events nearby" value={eventsLoading ? "..." : String(nearbyEvents.length)}
+        <StatCard icon={Zap} label="Events nearby" value={eventsLoading ? "..." : nearbyUnavailable ? "—" : String(nearbyEvents.length)}
           sub="in the next 14 days" color="#34a853" />
       </div>
 
@@ -381,6 +380,13 @@ export default function Dashboard() {
                 <div key={i} className="card p-4 h-24 animate-pulse bg-[var(--color-bg-alt)]" />
               ))}
             </div>
+          ) : nearbyUnavailable ? (
+            <div className="card p-6 text-center">
+              <p role="status" className="text-sm text-[var(--color-text-secondary)]">Nearby events couldn’t be loaded.</p>
+              <button type="button" className="btn-secondary mt-3" onClick={() => setNearbyRefresh(value => value + 1)}>
+                Try again
+              </button>
+            </div>
           ) : nearbyEvents.length > 0 ? (
             <div className="space-y-2">
               {nearbyEvents.slice(0,6).map(ev => (
@@ -396,9 +402,9 @@ export default function Dashboard() {
           ) : (
             <div className="card p-8 text-center">
               <Compass className="w-8 h-8 text-[var(--color-text-muted)] mx-auto mb-3" />
-              <p className="text-sm font-medium text-[var(--color-text-primary)] mb-1">No events in the database yet</p>
+              <p className="text-sm font-medium text-[var(--color-text-primary)] mb-1">No nearby events found</p>
               <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-                Go to <a href="/discover" className="text-[var(--color-primary)] font-medium underline">Discover</a> and click <strong>Sync Events</strong> to pull real events from Eventbrite and Ticketmaster near you.
+                Try a wider area or different dates in Discover.
               </p>
               <a href="/discover" className="btn-primary rounded-full px-5 py-2 text-sm inline-flex items-center gap-2">
                 <Compass className="w-4 h-4" /> Go to Discover

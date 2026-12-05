@@ -258,11 +258,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
           await evaluate(`(() => {
             const send = window.fetch.bind(window);
             window.nearbyRefreshes = [];
+            window.nearbyFixtureFail = true;
             window.fetch = async (input, options) => {
               const url = new URL(input, location.origin);
               if (url.pathname === "/api/events" && url.searchParams.get("limit") === "6") {
                 window.nearbyRefreshes.push(url.searchParams.get("lat") + "," + url.searchParams.get("lng"));
-                return Response.json({ events: [] });
+                return window.nearbyFixtureFail
+                  ? new Response(null, { status: 503 }) : Response.json({ events: [] });
               }
               return send(input, options);
             };
@@ -274,6 +276,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
             return true;
           })()`), 'refresh nearby events control');
           await until(() => evaluate('window.nearbyRefreshes.length > 0'), 'dashboard requests nearby events after refresh');
+          await until(() => evaluate('document.body.textContent.includes("Nearby events couldn’t be loaded.")'), 'dashboard discovery unavailable');
+          const refreshesBeforeRetry = await evaluate('window.nearbyFixtureFail = false; window.nearbyRefreshes.length');
+          await clickButton('Try again');
+          await until(() => evaluate('document.body.textContent.includes("No nearby events found")'), 'dashboard discovery empty after retry');
+          assert.equal(await evaluate('window.nearbyRefreshes.length'), refreshesBeforeRetry + 1);
           assert.match(await evaluate('window.nearbyRefreshes.at(-1)'), /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/);
         }
         onboarded.add(index);
