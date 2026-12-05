@@ -1,3 +1,5 @@
+import { parseISO } from "date-fns";
+
 const hundred = BigInt(100);
 const zero = BigInt(0);
 
@@ -37,13 +39,19 @@ export function summarizeUsdBudget(limit: number, expenses: readonly { amount: n
 
 export function summarizePlannerBudget(
   limit: number,
-  expenses: readonly { id: string; amount: number }[],
+  expenses: readonly { id: string; amount: number; date?: string }[],
   activities: readonly { cost: number; expenseId?: string }[],
+  range?: { from: Date; to: Date },
 ) {
   const recordedExpenses = new Set(expenses.map(({ id }) => id));
   const outstanding = sumCents(activities.filter(({ expenseId }) =>
     expenseId === undefined || !recordedExpenses.has(expenseId)).map(({ cost }) => cost));
-  const balance = legacyCents(limit) - sumCents(expenses.map(({ amount }) => amount)) - outstanding;
+  const spending = range ? expenses.filter(expense => {
+    if (!expense.date) return false;
+    const date = parseISO(expense.date);
+    return date >= range.from && date < range.to;
+  }) : expenses;
+  const balance = legacyCents(limit) - sumCents(spending.map(({ amount }) => amount)) - outstanding;
   return {
     outstanding: Number(outstanding) / 100,
     remaining: Number(balance > zero ? balance : zero) / 100,

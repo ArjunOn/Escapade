@@ -84,6 +84,7 @@ export default function PlannerPage() {
   const weekStartsOn = useSyncExternalStore<Weekday>(subscribePlannerPresentation, readWeekStart, () => 1);
   const [weekDate, setWeekDate] = useState(() => new Date());
   const weekStart = useMemo(() => startOfWeek(weekDate, { weekStartsOn }), [weekDate, weekStartsOn]);
+  const nextWeekStart = useMemo(() => addDays(weekStart, 7), [weekStart]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
   const forecastRequest = useRef<AbortController | null>(null);
@@ -126,12 +127,12 @@ export default function PlannerPage() {
   const activitiesInWeek = useMemo(() =>
     activities.filter(a => {
       const d = parseISO(a.date);
-      return d >= weekStart && d <= addDays(weekStart, 6);
-    }), [activities, weekStart]);
+      return d >= weekStart && d < nextWeekStart;
+    }), [activities, weekStart, nextWeekStart]);
 
   const { outstanding, remaining, overBudget } = useMemo(
-    () => summarizePlannerBudget(weeklySavingsGoal, expenses, activitiesInWeek),
-    [weeklySavingsGoal, expenses, activitiesInWeek],
+    () => summarizePlannerBudget(weeklySavingsGoal, expenses, activitiesInWeek, { from: weekStart, to: nextWeekStart }),
+    [weeklySavingsGoal, expenses, activitiesInWeek, weekStart, nextWeekStart],
   );
 
   const submit = () => {
@@ -182,7 +183,7 @@ export default function PlannerPage() {
             <button
               onClick={() => {
                 if (confirm("Archive this week’s browser activities? Expenses and journal entries stay in place.") &&
-                    completeMission(weekStart, addDays(weekStart, 7))) {
+                    completeMission(weekStart, nextWeekStart)) {
                   toast("Week archived to history.");
                 }
               }}
@@ -387,9 +388,9 @@ export default function PlannerPage() {
       )}
 
       {user && <Suspense fallback={null}><SyncedPlannerSlots key={user.id + weekStart.toISOString()}
-        subject={user.id} from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} /></Suspense>}
+        subject={user.id} from={weekStart.toISOString()} to={nextWeekStart.toISOString()} /></Suspense>}
       {user && <PrivatePlanningGroups key={user.id} subject={user.id}
-        from={weekStart.toISOString()} to={addDays(weekStart, 7).toISOString()} />}
+        from={weekStart.toISOString()} to={nextWeekStart.toISOString()} />}
       {user && <PlannerReservations key={user.id} subject={user.id} />}
       {user && <SyncedAvailability key={user.id} />}
       {user && <SyncedPreferences key={user.id} />}

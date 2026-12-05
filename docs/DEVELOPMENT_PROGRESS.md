@@ -1383,3 +1383,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Re-archiving the same displayed week adds newly archived activities to its existing history record. The record keeps its identity and original savings goal, and recalculates the week's expense total without counting the week twice. Older records without a week date remain readable.
 - All 84 unit tests, scoped lint, and TypeScript passed. The store regression test verifies the stable record, merged activities, and unchanged expenses. Chromium and PostgreSQL were not rerun for this follow-up.
+
+## M1/M4 displayed-week browser budget
+
+- The browser planner subtracts expenses dated within the displayed week. A linked payment from a different week still counts as evidence that an activity was paid, so its estimate does not become outstanding again. The planner uses the same week boundaries for the displayed activities and archive action.
+- All 85 unit tests, scoped lint, and TypeScript passed. The new test covers both week boundaries, a linked earlier payment, and an unpaid estimate. Chromium and PostgreSQL were not rerun for this change.
