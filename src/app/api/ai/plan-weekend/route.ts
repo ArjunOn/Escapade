@@ -1,5 +1,5 @@
 import { catalogUsdUpperPrice, formatCatalogPrice } from "@/lib/catalog-price";
-import { parsePlannerConversation, requestedUsdCap } from "@/lib/ai-planner-input";
+import { parsePlannerConversation, readPlannerRequest, requestedUsdCap } from "@/lib/ai-planner-input";
 import { availabilityIntervals } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
@@ -166,7 +166,10 @@ const INTENT_INSTRUCTIONS: Record<Intent, string> = {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => null);
+    const payload = await readPlannerRequest(request.body);
+    if (payload.outcome === "too_large") return NextResponse.json({ error: "Planner request is too large" }, { status: 413 });
+    if (payload.outcome === "invalid") return NextResponse.json({ error: "Invalid planner conversation" }, { status: 400 });
+    const { body } = payload;
     const conversation = parsePlannerConversation(body);
     if (!conversation) return NextResponse.json({ error: "Invalid planner conversation" }, { status: 400 });
     const { message, preferences: userPrefs, vibes, conversationHistory } = conversation;

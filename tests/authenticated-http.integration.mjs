@@ -540,6 +540,7 @@ try {
 
   await request(owner, 'POST', draftPath, 400, { ...signedDraft, conversationHistory: [{ role: 'system', content: 'fixture' }] });
   await request(owner, 'POST', draftPath, 400, { message: 'x'.repeat(2001) });
+  await request(owner, 'POST', draftPath, 413, { ...signedDraft, extra: 'x'.repeat(256 * 1024) });
   assert.deepEqual(await request(other, 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });
   assert.deepEqual(await request('', 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });
   assert.deepEqual(await request(owner, 'POST', draftPath, 403, { message: 'Hello' }, { 'X-Escapade-Subject': '' }),

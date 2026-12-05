@@ -1488,3 +1488,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Recognized USD amounts in the prompt can lower an itinerary draft’s available budget. The comparison uses cents, and strict phrases such as under exclude the stated amount. The same cap filters recommendation candidates.
 - All 88 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified a USD 7.24 cap excludes a USD 7.25 event. The first build caught BigInt literal syntax incompatible with the project’s target; the corrected run passed. Chromium was not rerun.
+
+## M2 AI request body size limit
+
+- The AI endpoint reads at most 256 KiB before JSON parsing and returns HTTP 413 when the streamed body exceeds that limit. Malformed JSON or invalid UTF-8 returns HTTP 400.
+- All 89 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. The unit fixture checks split UTF-8 and malformed JSON. HTTP verifies an oversized body is rejected even when its message is valid. Chromium was not rerun.
