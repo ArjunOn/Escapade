@@ -1423,3 +1423,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The goal page supplies the value it displayed when submitting a manual check-in. The API updates only when that progress and active state still match. A stale request refreshes the page’s goal data and asks the user to review the saved value before retrying.
 - All 85 unit tests, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified cross-account denial, invalid comparison input, stale rejection, and an update with the refreshed value. Scoped lint reported one existing warning. Chromium was not rerun for this change.
+
+## M1 browser verification of stale goal progress recovery
+
+- Chromium verified that a stale goal card showing one check-in refreshes to the independently saved value of two after rejection. An explicit retry then saves and displays three.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed.

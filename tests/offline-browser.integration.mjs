@@ -1183,6 +1183,24 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate(`${templateGoalCard}.textContent.includes("0 / 100 dollars")`), true);
     await evaluate(`${increaseGoal}.click()`);
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars")`), 'retry shows the saved goal progress');
+    assert.equal(await evaluate(`(async () => {
+      const response = await fetch("/api/goals");
+      const { goals } = await response.json();
+      const goal = goals.find(entry => entry.title === "Save $100 for a weekend plan");
+      return fetch("/api/goals/" + encodeURIComponent(goal.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentValue: 2, expectedCurrentValue: 1, status: "active" }),
+      }).then(result => result.status);
+    })()`), 200);
+    assert.equal(await evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars")`), true);
+    await evaluate(`${increaseGoal}.click()`);
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("2 / 100 dollars") &&
+      document.querySelector("[role=alert]")?.textContent.includes("Goal progress changed.")`),
+      'stale goal update refreshes the saved progress');
+    await evaluate(`${increaseGoal}.click()`);
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("3 / 100 dollars")`),
+      'check-in after review advances the refreshed goal');
 
     await evaluate(`(() => {
       const send = window.fetch.bind(window);
