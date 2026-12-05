@@ -1343,3 +1343,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard save control now updates the same account-scoped browser store as Discover and Saved Events. It exposes a named pressed state and waits for the browser store to match the signed-in account.
 - Scoped lint passed with two existing warnings. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that saving and removing a synthetic listing both update the rendered control and the persisted account record.
+
+## M1 keyboard navigation to dashboard event details
+
+- Nearby and recommended dashboard events link to their Escapade details. The details page has a named back link. Provider navigation stays on the details page behind its existing URL checks.
+- Scoped lint passed with two existing warnings. The production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that pressing Enter on a nearby event opens its details in the same tab.

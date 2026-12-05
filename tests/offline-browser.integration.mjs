@@ -296,6 +296,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
           await evaluate(`(${saveControl}).click()`);
           await until(() => evaluate(`(${saveControl})?.getAttribute("aria-pressed") === "false" && !(${persisted})`),
             'dashboard listing removed from the account catalog');
+          const detailsPath = '/events/' + encodeURIComponent(listing.id);
+          await evaluate(`document.querySelector('a[href=' + JSON.stringify(${JSON.stringify(detailsPath)}) + ']').focus()`);
+          await press('Enter', 'Enter', 13);
+          await until(() => evaluate(`location.pathname === ${JSON.stringify(detailsPath)} &&
+            document.querySelector("h1")?.textContent.includes(${JSON.stringify(listing.title)})`), 'keyboard opens dashboard event details');
+
         }
         onboarded.add(index);
       }

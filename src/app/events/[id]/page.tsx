@@ -46,7 +46,7 @@ export default async function EventPage({ params }: Props) {
     <div className="min-h-screen bg-[var(--color-bg)]">
       {/* Minimal header */}
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)] px-4 py-3 flex items-center gap-3">
-        <Link href="/discover" className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
+        <Link href="/discover" aria-label="Back to Discover" className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
           <ArrowLeft className="w-5 h-5 text-[var(--color-text-secondary)]" />
         </Link>
         <div className="flex items-center gap-2">

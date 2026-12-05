@@ -83,7 +83,6 @@ function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () 
     <div
       className="event-card card card-interactive p-3.5 flex gap-3.5"
       style={{ "--event-color": color } as React.CSSProperties}
-      onClick={() => event.url && window.open(event.url, "_blank")}
     >
       {event.imageUrl ? (
         <img
@@ -101,7 +100,9 @@ function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () 
       )}
       <div className="flex-1 min-w-0">
         <h4 className="text-sm font-semibold text-[var(--color-text-primary)] truncate leading-snug">
-          {event.title}
+          <Link href={"/events/" + encodeURIComponent(event.id)} className="hover:underline">
+            {event.title}
+          </Link>
         </h4>
         <div className="flex items-center gap-1 mt-1 text-[11px] text-[var(--color-text-secondary)]">
           <Clock className="w-3 h-3 flex-shrink-0" />
@@ -337,9 +338,8 @@ export default function Dashboard() {
             {scoredEvents.map((ev) => {
               const color = getCategoryColor(ev.category);
               return (
-                <div key={ev.id}
-                  onClick={() => ev.url && window.open(ev.url, "_blank")}
-                  className="card card-interactive p-3 space-y-2 cursor-pointer"
+                <Link key={ev.id} href={"/events/" + encodeURIComponent(ev.id)} aria-label={ev.title}
+                  className="block card card-interactive p-3 space-y-2"
                   style={{ "--event-color": color } as React.CSSProperties}>
                   <div className="flex items-start justify-between gap-2">
                     <span className={cn("event-chip text-[10px]", getCategoryChipClass(ev.category))}>
@@ -355,7 +355,7 @@ export default function Dashboard() {
                     <Clock className="w-3 h-3 flex-shrink-0" />
                     <span>{format(ev.startDateTime instanceof Date ? ev.startDateTime : new Date(ev.startDateTime), "EEE, MMM d")}</span>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
