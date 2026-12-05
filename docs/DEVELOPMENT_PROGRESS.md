@@ -1558,3 +1558,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The PostgreSQL verifier now checks report row-level security with a restricted role granted direct table privileges. The role cannot read, insert, update, or delete report rows. The fixture also verifies group deletion clears the report's group reference and reporter deletion removes the report.
 - The database verifier passed on both the migrated and restored copies. The fixture rolls back its data and role changes after each run. HTTP and Chromium were not rerun for this fixture-only change. Deployed application and operator role permissions remain unverified.
+
+## M5 operator queue and report acknowledgment
+
+- A separately gated operator API lists pending reports without reporter identifiers. Verified allowlisted operators can acknowledge a report, recording the first reviewer and timestamp. Identical retries by that reviewer are safe. Acknowledgment applies no group or account enforcement. Migration 45 leaves existing reports pending.
+- All 92 unit tests, scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration, replay and restore passed. HTTP verified disabled, anonymous, mismatch and non-operator denial, minimized queue output, confirmed concurrent retry, competing reviewer denial, and removal from the pending queue. Chromium was not rerun. Hosted roles, enforcement and escalation procedures, and retention policy remain open.

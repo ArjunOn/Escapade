@@ -166,11 +166,14 @@ model PlanningGroupReport {
   userId String
   category PlanningGroupReportCategory
   createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  reviewedBySubject String? @db.Uuid
   group PlanningGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([groupId, userId, category])
   @@index([userId, id])
+  @@index([reviewedAt, id])
 }
 
 enum PlanningGroupReportCategory {

@@ -23,6 +23,11 @@ const recoveryUser = { ...users[0], id: '00000000-0000-4000-8000-000000000031',
   email: 'recovery-fixture@example.test' };
 const recoveryToken = 'synthetic-recovery-token';
 byToken.set(recoveryToken, recoveryUser);
+const reviewOperators = [41, 42].map(number => ({
+  ...users[0], id: '00000000-0000-4000-8000-' + String(number).padStart(12, '0'),
+  email: 'review-fixture-' + number + '@example.test',
+}));
+reviewOperators.forEach((user, index) => byToken.set('synthetic-review-token-' + index, user));
 let recoveryPassword = 'fixture-password';
 let recoveryChallenge;
 let authUserRequests = 0;
@@ -127,6 +132,8 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORTS_ENABLED: 'true',
+  ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: 'true',
+  ESCAPADE_GROUP_REPORT_REVIEW_SUBJECTS: reviewOperators.map(user => user.id).join(','),
   NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
   ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
@@ -176,11 +183,12 @@ async function stopApp() {
 
 async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED,
   groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED,
-  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin) {
+  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin, review = env.ESCAPADE_GROUP_REPORT_REVIEW_ENABLED) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
     env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport,
       ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations,
       ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes,
+      ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: review,
       ...(localModelOrigin && { ESCAPADE_LOCAL_AI_ENABLED: 'true', OLLAMA_BASE_URL: localModelOrigin }) },
     stdio: 'inherit', windowsHide: true,
   });
@@ -220,10 +228,11 @@ try {
   let readinessDatabaseCreated = false;
   const transportPath = '/api/v1/integrations/availability';
   try {
-    await startApp(missingDatabase.toString(), 'false', 'false', 'false');
+    await startApp(missingDatabase.toString(), 'false', 'false', 'false', undefined, undefined, 'false');
     await request('', 'POST', '/api/v1/reservations', 404, {});
     await request('', 'GET', '/api/v1/planning-groups', 404);
     await request('', 'POST', '/api/v1/planning-groups/reports', 404, {});
+    await request('', 'GET', '/api/v1/operations/group-reports', 404);
     await request('', 'POST', transportPath, 404, {});
     await verifyHealth(503, 'unhealthy');
     // PostgreSQL cannot bind an identifier. This name contains only a fixed prefix and random hex.
@@ -967,6 +976,28 @@ try {
   assert.equal(ownReports.length, 1);
   assert.equal(ownReports[0].category, 'PRIVACY');
   assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).groups.reports, []);
+  const reviewPath = '/api/v1/operations/group-reports';
+  const [reviewer, secondReviewer] = await Promise.all(reviewOperators.map(signIn));
+  const reviewerSubject = { 'X-Escapade-Subject': reviewOperators[0].id };
+  const secondReviewerSubject = { 'X-Escapade-Subject': reviewOperators[1].id };
+  await request('', 'GET', reviewPath, 401);
+  await request(owner, 'GET', reviewPath, 404, undefined, ownerSubject);
+  await request(owner, 'GET', reviewPath, 403, undefined, reviewerSubject);
+  const { reports, nextCursor } = await request(reviewer, 'GET', reviewPath, 200, undefined, reviewerSubject);
+  assert.equal(reports.length, 1);
+  assert.equal(nextCursor, null);
+  const [queuedReport] = reports;
+  assert.deepEqual(Object.keys(queuedReport).sort(), ['category', 'createdAt', 'groupId', 'id']);
+  assert.equal(queuedReport.groupId, invite.groupId);
+  const acknowledge = { id: queuedReport.id, confirmed: true };
+  await request(other, 'PATCH', reviewPath, 404, acknowledge, inviteeSubject);
+  await request(reviewer, 'PATCH', reviewPath, 400, { id: queuedReport.id }, reviewerSubject);
+  await Promise.all([1, 2].map(() => request(reviewer, 'PATCH', reviewPath, 204, acknowledge, reviewerSubject)));
+  await request(secondReviewer, 'PATCH', reviewPath, 409, acknowledge, secondReviewerSubject);
+  assert.deepEqual(await request(reviewer, 'GET', reviewPath, 200, undefined, reviewerSubject), { reports: [], nextCursor: null });
+  const reviewed = await fixtureDb.planningGroupReport.findUniqueOrThrow({ where: { id: queuedReport.id } });
+  assert.equal(reviewed.reviewedBySubject, reviewOperators[0].id);
+  assert.ok(reviewed.reviewedAt);
   const memberPage = await request(other, 'GET', groupPath, 200, undefined, inviteeSubject);
   assert.deepEqual(memberPage.groups, [{ id: membership.groupId, name: groupDraft.name, role: 'VIEWER' }]);
   const groupItinerary = groupPath + '/itinerary';
