@@ -1428,3 +1428,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified that a stale goal card showing one check-in refreshes to the independently saved value of two after rejection. An explicit retry then saves and displays three.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed.
+
+## Browser portability of archived planner weeks
+
+- Chromium verified the browser download contains archived activity detail, the week date and spending total, the unarchived activity, an earlier expense, and the retained journal entry. The same fixture checks that another account and legacy credentials are excluded.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. The existing exporter already carried these records.

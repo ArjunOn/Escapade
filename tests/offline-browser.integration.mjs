@@ -1781,6 +1781,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }), 'browser archive downloaded');
     const browserArchive = JSON.parse(browserFile);
     assert.equal(browserArchive.local.profile.email, emails[0]);
+    const exportedWeek = browserArchive.local.history.find(entry => entry.archivedActivities?.some(activity => activity.id === 'archive-this-week'));
+    assert.ok(exportedWeek, 'browser export preserves selected-week activity details');
+    assert.match(exportedWeek.weekStartDate, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(exportedWeek.totalSpent, 12.34);
+    assert.ok(browserArchive.local.activities.some(activity => activity.id === 'keep-later-week'));
+    assert.ok(!browserArchive.local.activities.some(activity => activity.id === 'archive-this-week'));
+    assert.ok(browserArchive.local.expenses.some(expense => expense.id === 'keep-previous-expense'));
+    assert.ok(browserArchive.local.journalEntries.some(entry => entry.id === 'keep-planner-journal'));
     assert.deepEqual(browserArchive.legacy.map(record => record.profile.email), [emails[0]]);
     assert.deepEqual(browserArchive.pendingChanges.map(row => row.operationId), [discarded[0].operationId]);
     assert.ok(!('subject' in browserArchive.pendingChanges[0]));

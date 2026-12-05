@@ -116,6 +116,10 @@ Retained itinerary drafts appear in the archive with their owned budget referenc
 
 For oversized archives, use `?part=1` and follow `pagination.nextPart` until it is null. Each numbered attachment contains up to 1,000 records per collection. Responses with another part also provide `X-Escapade-Next-Part`. Each request uses its own consistent snapshot, so edits or eligibility changes between parts can affect the exported records.
 
+## Browser data download
+
+Download data stored in this browser exports browser-held records for the active verified account. The download includes current activities, archived week records and their saved activity details, expenses, journal entries, and pending planner operations. Matching legacy records are included when their stored email matches the account’s verified email. The synced personal data download is a separate server export.
+
 ## Account deletion request
 
 GET, POST and DELETE /api/v1/account/deletion-request require a verified session and matching X-Escapade-Subject header. GET returns the owner's pending request or null. POST requires a UUID id and confirmed set to true. An identical pending request returns HTTP 200 after the first HTTP 201. A different ID while a request is pending, or replay of a cancelled ID, returns HTTP 409. DELETE accepts the request id and returns HTTP 204 for an owned request, including an already cancelled one. Responses are private and uncached.
