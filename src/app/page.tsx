@@ -127,6 +127,9 @@ function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () 
       </div>
       {onSave && (
         <button
+          type="button"
+          aria-label={"Save " + event.title}
+          aria-pressed={saved}
           onClick={e => { e.stopPropagation(); onSave(); }}
           className={cn(
             "self-start p-1.5 rounded-full transition-all",
@@ -184,7 +187,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 // ─── Main Dashboard ────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const { user, loading: authLoading } = useAuth();
-  const { userProfile, expenses, weeklySavingsGoal, activities, syncStore, currentSubject, availabilityWindows } = useAppStore();
+  const { userProfile, expenses, weeklySavingsGoal, activities, syncStore, currentSubject, availabilityWindows, savedEventIds, toggleSavedEvent } = useAppStore();
   const router = useRouter();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [nearbyResult, setNearbyResult] = useState<{ key: string; events: CatalogEvent[] | null } | null>(null);
@@ -198,7 +201,7 @@ export default function Dashboard() {
   const eventsLoading = nearbyKey !== null && nearbyResult?.key !== nearbyKey;
   const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
   const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const canSaveEvents = currentSubject === user?.id;
 
   useEffect(() => { if (currentSubject) syncStore(); }, [currentSubject, syncStore]);
 
@@ -391,12 +394,8 @@ export default function Dashboard() {
             <div className="space-y-2">
               {nearbyEvents.slice(0,6).map(ev => (
                 <EventCard key={ev.id} event={ev}
-                  saved={savedIds.has(ev.id)}
-                  onSave={() => setSavedIds(p => {
-                    const n = new Set(p);
-                    n.has(ev.id) ? n.delete(ev.id) : n.add(ev.id);
-                    return n;
-                  })} />
+                  saved={canSaveEvents && savedEventIds.includes(ev.id)}
+                  onSave={canSaveEvents ? () => toggleSavedEvent(ev.id) : undefined} />
               ))}
             </div>
           ) : (

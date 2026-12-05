@@ -264,7 +264,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
               if (url.pathname === "/api/events" && url.searchParams.get("limit") === "6") {
                 window.nearbyRefreshes.push(url.searchParams.get("lat") + "," + url.searchParams.get("lng"));
                 return window.nearbyFixtureFail
-                  ? new Response(null, { status: 503 }) : Response.json({ events: [] });
+                  ? new Response(null, { status: 503 }) : Response.json({ events: window.nearbyFixtureEvents ?? [] });
               }
               return send(input, options);
             };
@@ -282,6 +282,20 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
           await until(() => evaluate('document.body.textContent.includes("No nearby events found")'), 'dashboard discovery empty after retry');
           assert.equal(await evaluate('window.nearbyRefreshes.length'), refreshesBeforeRetry + 1);
           assert.match(await evaluate('window.nearbyRefreshes.at(-1)'), /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/);
+          const listing = fixture.savedListing;
+          const saveControl = `[...document.querySelectorAll('button[aria-pressed]')]
+            .find(button => button.getAttribute('aria-label') === ${JSON.stringify('Save ' + listing.title)})`;
+          await evaluate(`window.nearbyFixtureEvents = [${JSON.stringify(listing)}];
+            document.querySelector('button[aria-label="Refresh nearby events"]').click()`);
+          await until(() => evaluate(`(${saveControl})?.getAttribute("aria-pressed") === "false"`), 'dashboard listing can be saved');
+          const persisted = `JSON.parse(localStorage.getItem("escapade-v2-auth-storage"))
+            .state.accounts[${JSON.stringify(fixture.users[0].id)}].savedEventIds.includes(${JSON.stringify(listing.id)})`;
+          await evaluate(`(${saveControl}).click()`);
+          await until(() => evaluate(`(${saveControl})?.getAttribute("aria-pressed") === "true" && ${persisted}`),
+            'dashboard listing saved in the account catalog');
+          await evaluate(`(${saveControl}).click()`);
+          await until(() => evaluate(`(${saveControl})?.getAttribute("aria-pressed") === "false" && !(${persisted})`),
+            'dashboard listing removed from the account catalog');
         }
         onboarded.add(index);
       }

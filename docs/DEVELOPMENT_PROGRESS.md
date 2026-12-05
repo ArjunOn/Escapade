@@ -1338,3 +1338,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard distinguishes an unavailable nearby catalog from a successful search with no matches. It offers a retry after a failure and directs empty searches to Discover for broader filters.
 - Scoped lint passed with three existing warnings. The local production build, two-account HTTP, Chromium, and disposable PostgreSQL migration, schema parity, and restore passed. Chromium verified a synthetic 503 followed by a successful empty response after retry. The verifier was rerun after the first session became unavailable.
+
+## M1 dashboard saved-event persistence
+
+- The dashboard save control now updates the same account-scoped browser store as Discover and Saved Events. It exposes a named pressed state and waits for the browser store to match the signed-in account.
+- Scoped lint passed with two existing warnings. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that saving and removing a synthetic listing both update the rendered control and the persisted account record.
