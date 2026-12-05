@@ -1378,3 +1378,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified the Complete Week confirmation, movement of the displayed week’s activity into history, retention of the other week’s activity, expense and journal entry, and expansion of the archived activity in Insights.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. The fixture used only synthetic records.
+
+## M1/M4 repeated browser week archive
+
+- Re-archiving the same displayed week adds newly archived activities to its existing history record. The record keeps its identity and original savings goal, and recalculates the week's expense total without counting the week twice. Older records without a week date remain readable.
+- All 84 unit tests, scoped lint, and TypeScript passed. The store regression test verifies the stable record, merged activities, and unchanged expenses. Chromium and PostgreSQL were not rerun for this follow-up.

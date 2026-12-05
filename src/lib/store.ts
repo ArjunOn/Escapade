@@ -1,6 +1,6 @@
 "use client";
 
-import { parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { sumUsd } from "./usd-budget.ts";
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -352,15 +352,21 @@ export const useAppStore = create<AppState>()(
                 const activities = state.activities.filter(activity => !inWeek(activity.date));
                 const initializedEventIds = state.initializedEventIds.filter(id =>
                     activities.some(activity => activity.originalEventId === id));
-                const history = [{
-                    id: crypto.randomUUID(),
+                const weekStartDate = format(weekStart, "yyyy-MM-dd");
+                const previous = state.history.find(entry => entry.weekStartDate === weekStartDate);
+                const archive = [...(previous?.archivedActivities ?? []), ...archivedActivities];
+                const record = {
+                    id: previous?.id ?? crypto.randomUUID(),
+                    weekStartDate,
                     weekLabel: `Week of ${weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
                     totalSpent: sumUsd(state.expenses.filter(expense => inWeek(expense.date)).map(expense => expense.amount)),
-                    savingsGoal: state.weeklySavingsGoal,
-                    activitiesCount: archivedActivities.length,
-                    archivedActivities,
-                    date: new Date().toISOString(),
-                }, ...state.history];
+                    savingsGoal: previous?.savingsGoal ?? state.weeklySavingsGoal,
+                    activitiesCount: archive.length,
+                    archivedActivities: archive,
+                    date: previous?.date ?? new Date().toISOString(),
+                };
+                const history = previous ? state.history.map(entry => entry.id === previous.id ? record : entry)
+                    : [record, ...state.history];
 
                 set({
                     history,

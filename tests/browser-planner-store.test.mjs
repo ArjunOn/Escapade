@@ -53,4 +53,15 @@ test('archiving a browser week preserves other activities, expenses, and journal
   assert.equal(stored.history.length, 1);
   assert.equal(stored.history[0].totalSpent, 25);
   assert.deepEqual(stored.history[0].archivedActivities, [activities[1], activities[2]]);
+  assert.equal(stored.history[0].weekStartDate, '2026-11-30');
+  const additional = { ...activity('2026-12-01'), title: 'Added after archiving' };
+  assert.equal(useAppStore.getState().addActivity(additional), null);
+  assert.equal(useAppStore.getState().completeMission(from, to), true);
+  const updated = useAppStore.getState().accounts[subject];
+  assert.equal(updated.history.length, 1);
+  assert.equal(updated.history[0].id, stored.history[0].id);
+  assert.equal(updated.history[0].activitiesCount, 3);
+  assert.equal(updated.history[0].totalSpent, 25);
+  assert.deepEqual(updated.history[0].archivedActivities, [activities[1], activities[2], additional]);
+  assert.deepEqual(updated.expenses, expenses);
 });

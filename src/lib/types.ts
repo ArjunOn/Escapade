@@ -91,6 +91,7 @@ export interface MissionHistory {
   totalSpent: number;
   savingsGoal: number;
   activitiesCount: number;
+  weekStartDate?: string;
   archivedActivities?: Activity[];
   date: string; // ISO Date for sorting
 }
