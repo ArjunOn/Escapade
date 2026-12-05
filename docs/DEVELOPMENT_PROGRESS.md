@@ -1503,3 +1503,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The production HTTP fixture ran the enabled route against a synthetic loopback model. It received zero requests for missing consent, missing account binding, anonymous use, a mismatched account, and deterministic drafts. The verified opt-in sent the expected user message and returned the model output. A synthetic HTTP 503 triggered the mock fallback.
 - Scoped lint, production build with TypeScript, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. A live model and the enabled browser journey remain unverified.
+
+## M2 browser verification of per-message local-model consent
+
+- Chromium verified that the consent control starts unchecked and resets after sending. The browser sent opt-in values of false, true, and false across three requests. The browser fixture used the mock backend, and the enabled HTTP fixture exercised the synthetic loopback model independently.
+- Scoped lint and the full local verifier with Chromium passed, including production build, two-account HTTP, and disposable PostgreSQL migration and restore. Live-model quality and deployment remain unverified.

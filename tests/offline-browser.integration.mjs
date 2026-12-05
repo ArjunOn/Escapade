@@ -1780,13 +1780,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const send = window.fetch.bind(window);
       window.aiPlanningInput = null;
       window.aiCatalogFetches = 0;
+      window.aiLocalModelChoices = [];
       window.fetch = (url, options) => {
         if (String(url).startsWith("/api/events?")) window.aiCatalogFetches++;
         if (url === "/api/ai/plan-weekend" && options?.method === "POST") {
           const input = JSON.parse(options.body);
+          window.aiLocalModelChoices.push(input.useLocalModel);
           window.aiPlanningInput = {
             occupiedCount: input.occupied.length,
-            intervalFields: Object.keys(input.occupied[0]).sort(),
+            intervalFields: Object.keys(input.occupied[0] ?? {}).sort(),
             includesActivityDetails: Object.hasOwn(input, "currentActivities"),
             includesCatalog: Object.hasOwn(input, "nearbyEvents"),
             ownerBound: options.headers["X-Escapade-Subject"] === ${JSON.stringify(accountIds[0])},
@@ -1804,6 +1806,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(aiPlanningInput.includesCatalog, false);
     assert.equal(aiPlanningInput.ownerBound, true);
     assert.equal(await evaluate('window.aiCatalogFetches'), 0);
+    const consent = '[...document.querySelectorAll("label")].find(label => label.textContent.includes("Use the server’s local model"))?.querySelector("input")';
+    await until(() => evaluate(`(${consent})?.disabled === false`), 'local-model consent is available after the draft');
+    assert.equal(await evaluate(`(${consent}).checked`), false);
+    await evaluate(`(${consent}).click()`);
+    assert.equal(await evaluate(`(${consent}).checked`), true);
+    for (const message of ['Hello from the opted-in browser fixture', 'Hello from the next browser message']) {
+      await evaluate('document.querySelector(\'input[placeholder^="Ask me to plan"]\').focus()');
+      await send('Input.insertText', { text: message });
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await until(() => evaluate(`(${consent})?.disabled === false && document.body.textContent.includes(${JSON.stringify(message)})`),
+        'planner message sent and consent control ready');
+      assert.equal(await evaluate(`(${consent}).checked`), false);
+    }
+    assert.deepEqual(await evaluate('window.aiLocalModelChoices'), [false, true, false]);
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
       method: "POST", headers: { "Content-Type": "application/json" },

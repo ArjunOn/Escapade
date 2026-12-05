@@ -120,7 +120,8 @@ const consumerHashes = JSON.stringify({
   'fixture-consumer': createHash('sha256').update(consumerToken).digest('hex'),
   'foreign-consumer': createHash('sha256').update(foreignConsumerToken).digest('hex'),
 });
-const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_ENABLED: 'false', NEXT_PUBLIC_ESCAPADE_LOCAL_AI_ENABLED: 'false',
+const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_ENABLED: 'false',
+  NEXT_PUBLIC_ESCAPADE_LOCAL_AI_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
   CRON_SECRET: 'synthetic-ingestion-token',
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
