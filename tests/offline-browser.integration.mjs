@@ -1764,6 +1764,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/journal' });
     await until(() => evaluate('document.querySelector("h1")?.textContent === "Journal"'), 'second account journal loaded');
     assert.equal(await evaluate('document.body.textContent.includes("Keep this entry after archiving")'), false);
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate('document.body?.textContent.includes("Browser budget this week")'), 'second account browser budget loaded');
+    assert.equal(await evaluate('document.body.textContent.includes("Synthetic previous-week expense")'), false);
+    await send('Page.navigate', { url: origin + '/insights' });
+    await until(() => evaluate('document.querySelector("h1")?.textContent === "Insights"'), 'second account insights loaded');
+    assert.equal(await evaluate('document.body.textContent.includes("Mission History")'), false);
     await openPlannerAs(0);
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {

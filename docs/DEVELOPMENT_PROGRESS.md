@@ -1448,3 +1448,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The journal waits for the browser store to match the signed-in account before showing entries. Account changes remount the journal editor and clear unsaved form state.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that a synthetic journal entry appears for its owner and is absent under the second account.
+
+## M0/M1 Budget and Insights browser account isolation
+
+- Budget and Insights show browser-held account data only after the store matches the signed-in session. Account switches reset the Budget form.
+- Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium confirmed the second account did not display the first account’s historical expense or archived week. Scoped lint passed with two existing warnings.

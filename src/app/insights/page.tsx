@@ -40,7 +40,14 @@ const CAT_COLORS = [
 ];
 
 export default function InsightsPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const subject = useAppStore(state => state.currentSubject);
+  if (loading || (user && user.id !== subject)) return <p role="status">Loading insights…</p>;
+  if (!user) return <p>Sign in to view your insights.</p>;
+  return <AccountInsights key={user.id} />;
+}
+
+function AccountInsights() {
   const { activities, expenses, history, weeklySavingsGoal, savedEventIds } = useAppStore();
 
   const completionRate = useMemo(() => {
@@ -89,7 +96,7 @@ export default function InsightsPage() {
         <h1 className="page-header">Insights</h1>
         <p className="page-subtitle">Your activity and spending trends</p>
       </div>
-      {user && <SyncedProgress key={user.id} />}
+      <SyncedProgress />
 
       {/* Stat tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

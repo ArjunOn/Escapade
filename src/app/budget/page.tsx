@@ -22,9 +22,16 @@ const CATEGORIES: Category[] = ["Events","Relaxation","Social","Outdoor","Sports
 import { useToast } from "@/components/ui/Toast";
 
 export default function BudgetPage() {
+  const { user, loading } = useAuth();
+  const subject = useAppStore(state => state.currentSubject);
+  if (loading || (user && user.id !== subject)) return <p role="status">Loading budget…</p>;
+  if (!user) return <p>Sign in to view your budget.</p>;
+  return <AccountBudget key={user.id} subject={user.id} />;
+}
+
+function AccountBudget({ subject }: { subject: string }) {
   const { expenses, weeklySavingsGoal, setWeeklySavingsGoal, addExpense, removeExpense } = useAppStore();
   const { toast } = useToast();
-  const { user } = useAuth();
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(weeklySavingsGoal || 0));
   const [showAdd, setShowAdd] = useState(false);
@@ -59,7 +66,7 @@ export default function BudgetPage() {
   return (
     <div className="space-y-5 max-w-3xl">
       <h1 className="page-header">Budget</h1>
-      {user && <SyncedBudgetPanel key={user.id} subject={user.id} />}
+      <SyncedBudgetPanel subject={subject} />
 
       {/* Budget Overview Card */}
       <div className="card p-5 space-y-4">
