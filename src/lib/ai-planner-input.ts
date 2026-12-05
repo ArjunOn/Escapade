@@ -1,34 +1,12 @@
 import { usdInputToMinor } from "./budget-display.ts";
+import { readBoundedJson } from "./bounded-json.ts";
 
 export const maxPlannerMessageLength = 2000;
 export const maxPlannerRequestBytes = 256 * 1024;
 
-export async function readPlannerRequest(body: Request["body"]) {
-  if (!body) return { outcome: "invalid" } as const;
-  const reader = body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let json = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxPlannerRequestBytes) {
-        void reader.cancel().catch(() => undefined);
-        return { outcome: "too_large" } as const;
-      }
-      json += decoder.decode(value, { stream: true });
-    }
-    return { outcome: "ready", body: JSON.parse(json + decoder.decode()) } as const;
-  } catch {
-    void reader.cancel().catch(() => undefined);
-    return { outcome: "invalid" } as const;
-  } finally {
-    reader.releaseLock();
-  }
+export function readPlannerRequest(body: Request["body"]) {
+  return readBoundedJson(body, maxPlannerRequestBytes);
 }
-
 
 type PlannerMessage = { role: "user" | "assistant"; content: string };
 

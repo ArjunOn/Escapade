@@ -1508,3 +1508,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified that the consent control starts unchecked and resets after sending. The browser sent opt-in values of false, true, and false across three requests. The browser fixture used the mock backend, and the enabled HTTP fixture exercised the synthetic loopback model independently.
 - Scoped lint and the full local verifier with Chromium passed, including production build, two-account HTTP, and disposable PostgreSQL migration and restore. Live-model quality and deployment remain unverified.
+
+## M2 bounded local-model response body
+
+- The existing streaming JSON limit logic now protects both the planner input and the local model output. The adapter cancels oversized response streams at 128 KiB and falls back to the mock. The 8,000-character model message limit still applies.
+- All 90 unit tests, scoped lint, TypeScript, production build, two-account HTTP with the synthetic model, and disposable PostgreSQL migration and restore passed. The regression verifies stream cancellation and fallback. Chromium was not rerun for this server change.

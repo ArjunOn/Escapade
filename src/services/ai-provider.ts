@@ -1,4 +1,5 @@
 import type { AIProvider, AIGenerateRequest, AIGenerateResponse, WeekendContext } from '@/lib/types/ai'
+import { readBoundedJson } from '../lib/bounded-json.ts'
 
 async function generateWithOpenAI(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -117,9 +118,13 @@ async function generateWithOllama(request: AIGenerateRequest): Promise<AIGenerat
       options: { temperature: request.temperature || 0.7, num_predict: request.maxTokens || 1000 },
     }),
   })
-  if (!response.ok) throw new Error(`Ollama API error: ${response.statusText}`)
-  const data = await response.json()
-  const content = data?.message?.content
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined)
+    throw new Error('Local planner model request failed')
+  }
+  const payload = await readBoundedJson(response.body, 128 * 1024)
+  if (payload.outcome !== 'ready') throw new Error('Invalid local planner response body')
+  const content = payload.body?.message?.content
   if (typeof content !== 'string' || !content.trim() || content.length > 8000) throw new Error('Invalid local planner response')
   return { content, provider: 'ollama' }
 }

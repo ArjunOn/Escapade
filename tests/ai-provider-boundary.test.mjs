@@ -40,6 +40,16 @@ test('local model selection requires an explicit server flag and stays on the co
     assert.equal(String(url), 'http://127.0.0.1:11435/api/chat');
     assert.equal(options.redirect, 'error');
     assert.ok(options.signal instanceof AbortSignal);
+    let cancelled = false;
+    fetchMock.mock.mockImplementationOnce(async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"padding":"'));
+        controller.enqueue(new Uint8Array(128 * 1024).fill(65));
+      },
+      cancel() { cancelled = true; },
+    })));
+    assert.equal((await generateAIResponse(request, 'ollama')).provider, 'mock');
+    assert.equal(cancelled, true);
   } finally {
     if (flag === undefined) delete process.env.ESCAPADE_LOCAL_AI_ENABLED;
     else process.env.ESCAPADE_LOCAL_AI_ENABLED = flag;
