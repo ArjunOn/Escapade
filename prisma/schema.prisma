@@ -499,6 +499,8 @@ model PlannerSlot {
   customActivity Activity? @relation(fields: [customActivityId], references: [id], onDelete: SetNull)
   catalogEventId String?
   catalogEvent ExternalEvent? @relation(fields: [catalogEventId], references: [id], onDelete: SetNull)
+  lat Float?
+  lng Float?
   cancelledAt DateTime? @db.Timestamptz(3)
   completedAt DateTime? @db.Timestamptz(3)
   reflection String?

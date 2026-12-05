@@ -1533,3 +1533,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified the venue form rejects one coordinate without the other, saves latitude zero with a negative longitude, reloads the exact pair from the owner's activities, and omits the saved activity from the second account's list.
 - Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore. The API specification now documents the coordinate pair and travel-conflict response.
+
+## M3/M7 manual planner venues and offline replay
+
+- Manual synced slots accept a private coordinate pair, including through the account-bound offline queue. Travel validation covers creation and schedule edits. Coordinates remain fixed through ordinary schedule edits and appear in the owner archive. Migration 41 adds nullable columns with no backfill and can remain in place during an application rollback.
+- All 92 unit tests, scoped lint, production build with TypeScript, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP checked invalid and conflicting coordinates, idempotent retries, and insufficient travel gaps. Chromium verified the coordinate pair survives IndexedDB replay and persists on the server. The first browser run exposed a pending archive fixture that could replay before export; the successful rerun explicitly held its sync request.

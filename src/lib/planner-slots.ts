@@ -4,6 +4,7 @@ import { runPlannerMutation, type PlannerReplayCredential } from "./planner-sync
 import { lockAvailability } from "./owned-availability.ts";
 import { hasTravelGapConflict } from "./deterministic-itinerary.ts";
 import { readPlannerTravelStops } from "./planner-occupancy.ts";
+import { parseVenueCoordinates } from "./venue-coordinates.ts";
 
 function parseInstant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
@@ -13,19 +14,22 @@ function parseInstant(value: unknown) {
 
 export function parsePlannerSlot(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const { operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId } = value as Record<string, unknown>;
+  const { operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId, lat, lng } = value as Record<string, unknown>;
   if (typeof operationId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(operationId) ||
       typeof title !== "string" || !title.trim() || title.trim().length > 160 ||
       typeof timeZone !== "string" || !/^[A-Za-z][A-Za-z0-9_+/\-]{0,79}$/.test(timeZone)) return null;
   if (customActivityId !== undefined && (typeof customActivityId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(customActivityId))) return null;
   if (catalogEventId !== undefined && (customActivityId !== undefined || typeof catalogEventId !== "string" ||
       !/^[A-Za-z0-9_-]{1,100}$/.test(catalogEventId))) return null;
+  const coordinates = parseVenueCoordinates(lat, lng);
+  if (!coordinates || (coordinates.lat !== null && (customActivityId || catalogEventId))) return null;
   const start = parseInstant(startsAt);
   const end = parseInstant(endsAt);
   if (!start || !end || start >= end) return null;
   try {
     const canonicalZone = new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
     return { operationId, title: title.trim(), startsAt: start, endsAt: end, timeZone: canonicalZone,
+      ...coordinates,
       customActivityId: typeof customActivityId === "string" ? customActivityId : null,
       catalogEventId: typeof catalogEventId === "string" ? catalogEventId : null };
   } catch {
@@ -41,9 +45,9 @@ export async function createPlannerSlot(
 ) {
   try {
     const result = await runPlannerMutation(db, userId, credential, async tx => {
-      const { operationId, startsAt, endsAt, timeZone, customActivityId, catalogEventId } = input;
+      const { operationId, startsAt, endsAt, timeZone, customActivityId, catalogEventId, lat = null, lng = null } = input;
       let title = input.title;
-      let venue: { lat: number; lng: number } | null = null;
+      let venue = lat !== null && lng !== null ? { lat, lng } : null;
       if (customActivityId) {
         const activity = await tx.activity.findFirst({
           where: { id: customActivityId, userId, operationId: { not: null } }, select: { title: true, lat: true, lng: true },
@@ -75,8 +79,8 @@ export async function createPlannerSlot(
         }
       }
       const inserted = existing ? 0 : await tx.$executeRaw`
-        INSERT INTO "PlannerSlot" (id, "userId", "operationId", title, "startsAt", "endsAt", "timeZone", "customActivityId", "catalogEventId")
-        VALUES (${randomUUID()}, ${userId}, ${operationId}, ${title}, ${startsAt}, ${endsAt}, ${timeZone}, ${customActivityId}, ${catalogEventId})
+        INSERT INTO "PlannerSlot" (id, "userId", "operationId", title, "startsAt", "endsAt", "timeZone", "customActivityId", "catalogEventId", lat, lng)
+        VALUES (${randomUUID()}, ${userId}, ${operationId}, ${title}, ${startsAt}, ${endsAt}, ${timeZone}, ${customActivityId}, ${catalogEventId}, ${lat}, ${lng})
         ON CONFLICT ("userId", "operationId") DO NOTHING
       `;
       const slot = existing ?? await tx.plannerSlot.findUniqueOrThrow({
@@ -85,7 +89,7 @@ export async function createPlannerSlot(
       });
       if (slot.cancelledAt) return { outcome: "cancelled" } as const;
       if (slot.catalogEventId !== catalogEventId || slot.customActivityId !== customActivityId || slot.title !== title || slot.startsAt.getTime() !== startsAt.getTime() ||
-          slot.endsAt.getTime() !== endsAt.getTime() || slot.timeZone !== timeZone) {
+          slot.endsAt.getTime() !== endsAt.getTime() || slot.timeZone !== timeZone || slot.lat !== lat || slot.lng !== lng) {
         return { outcome: "conflict" } as const;
       }
       return { outcome: "saved", created: inserted === 1, slot } as const;
@@ -111,7 +115,8 @@ export function parsePlannerRange(search: URLSearchParams) {
 
 export function parsePlannerSlotEdit(value: unknown) {
   const schedule = parsePlannerSlot(value);
-  if (!schedule || !value || typeof value !== "object" || "customActivityId" in value || "catalogEventId" in value) return null;
+  if (!schedule || !value || typeof value !== "object" ||
+      "customActivityId" in value || "catalogEventId" in value || "lat" in value || "lng" in value) return null;
   const expectedRevision = (value as { expectedRevision?: unknown }).expectedRevision;
   if (typeof expectedRevision !== "number" || !Number.isInteger(expectedRevision) ||
       expectedRevision < 0 || expectedRevision >= 2_147_483_647) return null;

@@ -16,13 +16,14 @@ export function readPlannerTravelStops(db: Pick<PrismaClient, "$queryRaw">, user
   const latest = new Date(to.getTime() + marginMs);
   return db.$queryRaw<(TravelStop & { slotId: string })[]>`
     SELECT slot.id AS "slotId", slot."startsAt", slot."endsAt",
-      COALESCE(event.lat, activity.lat) AS lat, COALESCE(event.lng, activity.lng) AS lng, false AS "isVirtual"
+      COALESCE(slot.lat, event.lat, activity.lat) AS lat, COALESCE(slot.lng, event.lng, activity.lng) AS lng, false AS "isVirtual"
     FROM "PlannerSlot" slot
     LEFT JOIN "ExternalEvent" event ON event.id = slot."catalogEventId"
     LEFT JOIN "Activity" activity ON activity.id = slot."customActivityId" AND activity."userId" = slot."userId"
     WHERE slot."userId" = ${userId} AND slot."cancelledAt" IS NULL
       AND (slot.id = ${includeSlotId ?? null} OR (slot."startsAt" < ${latest} AND slot."endsAt" > ${earliest}))
       AND ((NOT event."isVirtual" AND event.lat IS NOT NULL AND event.lng IS NOT NULL)
-        OR (activity.lat IS NOT NULL AND activity.lng IS NOT NULL))
+        OR (activity.lat IS NOT NULL AND activity.lng IS NOT NULL)
+        OR (slot.lat IS NOT NULL AND slot.lng IS NOT NULL))
   `;
 }

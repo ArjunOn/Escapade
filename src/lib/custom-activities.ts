@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { parseVenueCoordinates } from "./venue-coordinates.ts";
 
 export function parseCustomActivity(input: unknown) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
@@ -10,11 +11,10 @@ export function parseCustomActivity(input: unknown) {
       typeof costMinor !== "string" || !/^(?:0|[1-9]\d{0,18})$/.test(costMinor)) return null;
   const cost = BigInt(costMinor);
   if (cost > BigInt("9223372036854775807")) return null;
-  if ((lat != null || lng != null) &&
-      (typeof lat !== "number" || !Number.isFinite(lat) || Math.abs(lat) > 90 ||
-       typeof lng !== "number" || !Number.isFinite(lng) || Math.abs(lng) > 180)) return null;
+  const coordinates = parseVenueCoordinates(lat, lng);
+  if (!coordinates) return null;
   return { operationId, title: title.trim(), category: category.trim(),
-    lat: typeof lat === "number" ? lat : null, lng: typeof lng === "number" ? lng : null,
+    ...coordinates,
     description: typeof description === "string" ? description.trim() || null : null, costMinor: cost };
 }
 

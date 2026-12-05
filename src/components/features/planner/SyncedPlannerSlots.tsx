@@ -45,6 +45,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [reflection, setReflection] = useState<{ id: string; completed: boolean } | null>(null);
   const [cancelId, setCancelId] = useState("");
   const [title, setTitle] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("09:00");
   const [timeZone, setTimeZone] = useState("UTC");
@@ -240,7 +242,12 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     }
     const elapsed = keepDuration ? Date.parse(editing.endsAt) - Date.parse(editing.startsAt) : minutes * 60_000;
     const endsAt = new Date(Date.parse(startsAt) + elapsed).toISOString();
-    const data = { title: chosenTitle, startsAt, endsAt, timeZone: timeZone.trim(), customActivityId: custom?.id };
+    if (!custom && Boolean(latitude) !== Boolean(longitude)) {
+      setError("Enter both venue coordinates or leave both blank.");
+      return;
+    }
+    const data = { title: chosenTitle, startsAt, endsAt, timeZone: timeZone.trim(), customActivityId: custom?.id,
+      ...(!custom && latitude && { lat: Number(latitude), lng: Number(longitude) }) };
     const entry: QueuedPlannerSlot = { ...data, subject, operationId: crypto.randomUUID() };
     setBusy(true); setError(""); setNotice("");
     try {
@@ -256,6 +263,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       setQueue(await pendingPlannerSlots(subject));
       setTitle("");
       setCustomId("");
+      setLatitude(""); setLongitude("");
       setNotice("Activity queued for sync.");
       void syncQueue();
     } catch { setError("Could not queue this activity on this device."); }
@@ -267,6 +275,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     try {
       const fields = plannerConflictFields(entry);
       setTitle(entry.title); setCustomId(entry.customActivityId ?? "");
+      setLatitude(entry.lat === undefined ? "" : String(entry.lat));
+      setLongitude(entry.lng === undefined ? "" : String(entry.lng));
       setDate(fields.date); setTime(fields.time); setDuration(fields.duration);
       setTimeZone(entry.timeZone); setOccurrence(new Date(Math.floor(Date.parse(entry.startsAt) / 60_000) * 60_000).toISOString());
       setEditing(entry); setError(""); setNotice("");
@@ -465,6 +475,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
             </select>
           </label>}
           <label className="text-sm">Title<input className={field} required={!customId} disabled={Boolean(customId)} maxLength={160} value={custom?.title ?? title} onChange={e => setTitle(e.target.value)} /></label>
+          {!customId && <>
+            <label className="text-sm">Private venue latitude (optional)<input className={field} type="number" min={-90} max={90} step="any" value={latitude} onChange={e => setLatitude(e.target.value)} /></label>
+            <label className="text-sm">Private venue longitude (optional)<input className={field} type="number" min={-180} max={180} step="any" value={longitude} onChange={e => setLongitude(e.target.value)} /></label>
+          </>}
           <label className="text-sm">Date<input className={field} type="date" required value={date} onChange={e => { setDate(e.target.value); setOccurrence(""); }} /></label>
           <label className="text-sm">Start time<input className={field} type="time" required value={time} onChange={e => { setTime(e.target.value); setOccurrence(""); }} /></label>
           <label className="text-sm">Duration (minutes)<input className={field} required type={editing ? "text" : "number"} inputMode="decimal" min={1} max={1440} step={1} value={duration} onChange={e => setDuration(e.target.value)} /></label>
@@ -483,7 +497,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         </fieldset>
         <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Queue revised activity" : "Save synced activity"}</button>
         {editing && <button type="button" disabled={busy} className="btn-secondary ml-2" onClick={() => {
-          setEditing(null); setTitle(""); setCustomId(""); setOccurrence("");
+          setEditing(null); setTitle(""); setCustomId(""); setOccurrence(""); setLatitude(""); setLongitude("");
         }}>Stop revising</button>}
       </form>
     </section>

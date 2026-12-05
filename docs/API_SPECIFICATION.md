@@ -81,6 +81,8 @@ GET /api/v1/activities lists private custom catalog entries for the verified acc
 
 POST /api/v1/planner/slots optionally accepts customActivityId. The server verifies that the private catalog activity belongs to the slot owner and uses the stored title. The slot stores the durable reference. An unknown or foreign activity returns 404. A linked activity with venue coordinates participates in the local straight-line travel checks, which can reject an insufficient gap with HTTP 409 and code slot_travel_conflict.
 
+For an unlinked manual slot, POST can also accept numeric lat and lng together, with the same coordinate bounds as private activities. Coordinates are private to the owner and participate in travel checks. A replay must match the original coordinate pair. Schedule edits retain that pair.
+
 GET /api/v1/planner/slots/{id}/completion reads completion and the private reflection for the verified owner. PUT records completion after the slot has started and replaces the optional reflection (null clears it). Later edits preserve the first completion timestamp. Planner lists include completedAt and omit reflection text. Completed slots cannot be cancelled.
 
 Completion reads and writes accept the `X-Escapade-Subject` header. A mismatch with the authenticated session returns 403. PUT with `{"completeOnly":true}` returns the original completion timestamp on replay and preserves the reflection. The reflection editor sends `previousReflection` with its update. If the saved text changed and differs from the requested text, the server returns 409. Responses containing reflection text use private, no-store caching.

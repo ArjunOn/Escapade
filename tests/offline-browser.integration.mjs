@@ -1858,6 +1858,34 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     console.log('Verified Chromium private venue creation and account isolation.');
 
+    const manualVenueTitle = 'Synthetic offline manual venue';
+    const manualVenueDay = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+    await evaluate(field('Title') + '.focus()');
+    await send('Input.insertText', { text: manualVenueTitle });
+    for (const [label, value] of [['Date', manualVenueDay], ['Private venue latitude (optional)', '0'],
+      ['Private venue longitude (optional)', '-83.0458']]) {
+      await evaluate(`(() => {
+        const input = ${field(label)};
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    }
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots'] });
+    await clickButton('Save synced activity');
+    const pendingVenue = await until(async () => (await queue()).find(entry => entry.title === manualVenueTitle),
+      'manual venue stored in offline queue');
+    assert.deepEqual([pendingVenue.lat, pendingVenue.lng], [0, -83.0458]);
+    assert.deepEqual(await fixture.verify(manualVenueTitle, manualVenueDay), []);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await openPlannerAs(0);
+    const syncedVenue = await until(async () => (await fixture.verify(manualVenueTitle, manualVenueDay))[0],
+      'manual venue synced from offline queue');
+    assert.deepEqual([syncedVenue.lat, syncedVenue.lng], [0, -83.0458]);
+    await until(async () => !(await queue()).some(entry => entry.operationId === pendingVenue.operationId),
+      'manual venue queue cleared after sync');
+    console.log('Verified Chromium manual venue entry and offline replay.');
+
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -1879,6 +1907,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       envelope.state.legacyAccounts[emails[0]].userProfile.password = "synthetic-legacy-credential";
       localStorage.setItem(name, JSON.stringify(envelope));
     })()`);
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await seedPending([discarded[0]]);
     await openPlannerAs(0);
     await clickButton('Download data stored in this browser');

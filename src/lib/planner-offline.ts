@@ -7,6 +7,8 @@ export type QueuedPlannerSlot = {
   timeZone: string;
   customActivityId?: string;
   catalogEventId?: string;
+  lat?: number;
+  lng?: number;
 };
 
 type QueuedSlotAction = {
@@ -140,10 +142,10 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, lifecycle
     }
     return "pending";
   }
-  const { subject, operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId } = entry;
+  const { subject, operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId, lat, lng } = entry;
   const response = await fetch("/api/v1/planner/slots", {
     method: "POST", headers: { "Content-Type": "application/json", "X-Escapade-Planner-Replay": "1" }, signal,
-    body: JSON.stringify({ expectedSubject: subject, operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId }),
+    body: JSON.stringify({ expectedSubject: subject, operationId, title, startsAt, endsAt, timeZone, customActivityId, catalogEventId, lat, lng }),
   });
   if (response.ok) return "saved";
   if (response.status === 403 && (await response.json().catch(() => null))?.code === "sync_device_required") return "device_required";

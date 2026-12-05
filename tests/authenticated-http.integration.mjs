@@ -582,6 +582,7 @@ try {
   }
   let travelAnchorId;
   let privateVenueId;
+  let manualVenueSlotId;
   const nextVenueId = crypto.randomUUID();
   try {
     await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.01 } });
@@ -627,13 +628,31 @@ try {
     assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, {
       ...anchor, startsAt: proposed.startsAt, endsAt: proposed.endsAt, operationId: crypto.randomUUID(),
     }, ownerBinding)).code, 'slot_travel_conflict');
+    const manual = {
+      timeZone: 'UTC', title: 'Manual venue fixture', operationId: crypto.randomUUID(), lat: 50, lng: 10.3,
+      startsAt: proposed.startsAt, endsAt: proposed.endsAt,
+    };
+    await request(owner, 'POST', '/api/v1/planner/slots', 400, { ...manual, lng: null }, ownerBinding);
+    await request(owner, 'POST', '/api/v1/planner/slots', 400, { ...manual, customActivityId: privateVenueId }, ownerBinding);
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, manual, ownerBinding)).code, 'slot_travel_conflict');
     assert.equal((await request(owner, 'PATCH', anchorPath, 409, proposed, ownerBinding)).code, 'slot_travel_conflict');
     assert.equal((await fixtureDb.plannerSlot.findUniqueOrThrow({ where: { id: travelAnchorId } })).revision, 0);
     const allowed = { ...proposed, startsAt: new Date(hour - 35 * 60_000).toISOString(),
       endsAt: new Date(hour - 10 * 60_000).toISOString() };
     assert.equal((await request(owner, 'PATCH', anchorPath, 200, allowed, ownerBinding)).slot.revision, 1);
+    const safeManual = { ...manual, lng: 10, startsAt: new Date(hour + 65 * 60_000).toISOString(),
+      endsAt: new Date(hour + 75 * 60_000).toISOString() };
+    const savedManual = (await request(owner, 'POST', '/api/v1/planner/slots', 201, safeManual, ownerBinding)).slot;
+    manualVenueSlotId = savedManual.id;
+    assert.deepEqual([savedManual.lat, savedManual.lng], [50, 10]);
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 200, safeManual, ownerBinding)).slot.id, manualVenueSlotId);
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, { ...safeManual, lng: 10.01 }, ownerBinding)).code, 'slot_key_conflict');
+    const editManual = { ...proposed, operationId: crypto.randomUUID(), title: safeManual.title,
+      startsAt: new Date(hour - 45 * 60_000).toISOString(), endsAt: new Date(hour - 40 * 60_000).toISOString() };
+    assert.equal((await request(owner, 'PATCH', '/api/v1/planner/slots/' + manualVenueSlotId, 409, editManual, ownerBinding)).code,
+      'slot_travel_conflict');
   } finally {
-    const slots = [travelAnchorId, nextVenueId].filter(Boolean);
+    const slots = [travelAnchorId, nextVenueId, manualVenueSlotId].filter(Boolean);
     await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: { in: slots } } });
     await fixtureDb.plannerSlot.deleteMany({ where: { id: { in: slots } } });
     if (privateVenueId) await fixtureDb.activity.delete({ where: { id: privateVenueId } });
