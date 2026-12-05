@@ -67,7 +67,7 @@ export async function readGroupExpenseShare(
       where: { id: allocationId, groupId },
       select: {
         participantCount: true,
-        _count: { select: { shares: { where: { user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } } } } },
+        _count: { select: { shares: { where: { user: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true, authUserId: { not: null } } } } } },
         shares: { where: { userId: actorId }, select: { amountMinor: true } },
         sourceExpense: { select: { period: { select: { currency: true } } } },
       },
@@ -90,7 +90,7 @@ export async function listGroupExpenseShares(
         groupId, ...(after && { id: { gt: after } }),
         shares: {
           some: { userId: actorId },
-          every: { user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } },
+          every: { user: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true, authUserId: { not: null } } },
         },
       },
       take: limit + 1,

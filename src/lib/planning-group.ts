@@ -8,7 +8,7 @@ export async function lockEligibleGroupAccounts(db: Pick<PrismaClient, "$queryRa
   const accounts = [...new Set(ids)];
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT id FROM "User"
-    WHERE id IN (${Prisma.join(accounts)}) AND "authUserId" IS NOT NULL AND "privatePlanningGroupAllowed"
+    WHERE id IN (${Prisma.join(accounts)}) AND "authUserId" IS NOT NULL AND "privatePlanningGroupAllowed" AND "adultEligibilityVerified"
     ORDER BY id FOR SHARE
   `;
   return rows.length === accounts.length;
@@ -35,7 +35,7 @@ export async function createPrivatePlanningGroup(
 export async function listPrivatePlanningGroups(
   db: Pick<PrismaClient, "$transaction">, actorId: string, after?: string, asOf = new Date(),
 ) {
-  const eligible = { authUserId: { not: null }, privatePlanningGroupAllowed: true } as const;
+  const eligible = { authUserId: { not: null }, privatePlanningGroupAllowed: true, adultEligibilityVerified: true } as const;
   const membership = {
     userId: actorId,
     user: eligible,

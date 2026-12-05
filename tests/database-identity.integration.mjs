@@ -95,7 +95,7 @@ try {
   await assert.rejects(db.goal.delete({ where: otherOwner }), { code: 'P2025' });
   assert.equal((await db.goal.findUnique({ where: { id: 'goal-a', userId: owner.id } })).title, 'Synthetic goal');
   const setGroupEligibility = (id, allowed) => db.$executeRaw`
-    UPDATE "User" SET "privatePlanningGroupAllowed" = ${allowed} WHERE id = ${id}
+    UPDATE "User" SET "privatePlanningGroupAllowed" = ${allowed}, "adultEligibilityVerified" = true WHERE id = ${id}
   `;
   const operationId = 'fixture-private-group';
   const groupName = 'Synthetic planning group';
@@ -317,7 +317,7 @@ try {
   await db.marketplaceInventory.update({ where: { id: inventory.id }, data: { active: true } });
   assert.deepEqual(await createInventoryHold(db, inventory.id, owner.id, operation, now), { outcome: 'unavailable' });
   assert.deepEqual(await createInventoryHold(db, inventory.id, 'test-b', operation, now), { outcome: 'unavailable' });
-  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = true WHERE id IN (${owner.id}, ${first.id})`;
+  await db.$executeRaw`UPDATE "User" SET "marketplaceReservationAllowed" = true, "adultEligibilityVerified" = true WHERE id IN (${owner.id}, ${first.id})`;
   const competitors = [owner.id, first.id];
   const outcomes = await Promise.all(competitors.map(actor => createInventoryHold(db, inventory.id, actor, operation, now)));
   assert.deepEqual(outcomes.map(result => result.outcome).sort(), ['capacity', 'held']);

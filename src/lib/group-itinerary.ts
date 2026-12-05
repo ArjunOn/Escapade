@@ -11,7 +11,7 @@ export async function listGroupItinerary(
     if (!group || !await hasPlanningGroupPermission(tx, groupId, actorId, "read")) return null;
     const items = await tx.groupItineraryItem.findMany({
       where: { groupId, startsAt: { lt: to }, endsAt: { gt: from },
-        sourceSlot: { cancelledAt: null, user: { privatePlanningGroupAllowed: true, authUserId: { not: null } } } },
+        sourceSlot: { cancelledAt: null, user: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true, authUserId: { not: null } } } },
       take, orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       select: { ...sharedFields, sourceSlot: { select: { userId: true } } },
     });

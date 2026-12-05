@@ -15,7 +15,7 @@ export async function GET() {
 
     const profile = await prisma.user.findUnique({
       where: { authUserId: user.id },
-      omit: { authUserId: true, marketplaceReservationAllowed: true, privatePlanningGroupAllowed: true },
+      omit: { authUserId: true, marketplaceReservationAllowed: true, privatePlanningGroupAllowed: true, adultEligibilityVerified: true },
       include: {
         weekends: {
           orderBy: { startDate: 'desc' },
@@ -56,7 +56,7 @@ export async function PATCH(request: NextRequest) {
 
     const updated = await prisma.user.update({
       where: { authUserId: user.id },
-      omit: { authUserId: true, marketplaceReservationAllowed: true, privatePlanningGroupAllowed: true },
+      omit: { authUserId: true, marketplaceReservationAllowed: true, privatePlanningGroupAllowed: true, adultEligibilityVerified: true },
       data: input,
     })
 

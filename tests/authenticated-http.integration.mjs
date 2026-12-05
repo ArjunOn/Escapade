@@ -796,7 +796,7 @@ try {
   assert.equal(archive.slots.find(row => row.id === approvedSlots[0].id).catalogEventId, 'http-itinerary-available');
   assert.equal(archive.budgets.find(row => row.id === created.budget.id).limitMinor, '10000');
   assert.equal(archive.expenses.find(row => row.commitmentId === linked.commitment.id).amountMinor, '1199');
-  assert.doesNotMatch(JSON.stringify(archive), /"authUserId"|"tokenHash"|"operationId"|"privatePlanningGroupAllowed"/);
+  assert.doesNotMatch(JSON.stringify(archive), /"authUserId"|"tokenHash"|"operationId"|"privatePlanningGroupAllowed"|"adultEligibilityVerified"/);
   const otherArchive = await request(other, 'GET', accountExport, 200, undefined, { 'X-Escapade-Subject': users[1].id });
   assert.equal(otherArchive.profile.email, users[1].email);
   assert.equal(otherArchive.slots.length, 0);
@@ -829,6 +829,10 @@ try {
   const holdRequest = { inventoryId: inventory.id, operationId: crypto.randomUUID(), quantity: 1 };
   await request(owner, 'POST', reservationPath, 404, holdRequest, ownerSubject);
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true } });
+  const profile = (await request(owner, 'PATCH', '/api/user/profile', 200, { name: 'Fixture owner', adultEligibilityVerified: true })).profile;
+  assert.ok(!('adultEligibilityVerified' in profile));
+  await request(owner, 'POST', reservationPath, 404, holdRequest, ownerSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true, adultEligibilityVerified: true } });
   const { hold } = await request(owner, 'POST', reservationPath, 201, holdRequest, ownerSubject);
   assert.equal(hold.quoteTotalMinor, '9007199254740993');
   const readReservations = async (cookie, subject, suffix = '') =>
@@ -843,6 +847,10 @@ try {
   assert.deepEqual(await request(owner, 'POST', reservationPath, 200, holdRequest, ownerSubject), { hold });
   const confirmation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true,
     quote: { currency: 'JPY', totalMinor: hold.quoteTotalMinor } };
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { adultEligibilityVerified: false } });
+  assert.equal((await readReservations(owner, ownerSubject)).canHold, false);
+  await request(owner, 'PUT', reservationPath, 404, confirmation, ownerSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { adultEligibilityVerified: true } });
   await request(owner, 'PUT', reservationPath, 400, { ...confirmation, confirmed: false }, ownerSubject);
   await request(owner, 'PUT', reservationPath, 409, { ...confirmation, quote: { ...confirmation.quote, totalMinor: '1' } }, ownerSubject);
   const reservation = await request(owner, 'PUT', reservationPath, 201, confirmation, ownerSubject);
@@ -850,7 +858,7 @@ try {
   assert.deepEqual(await request(owner, 'PUT', reservationPath, 200, confirmation, ownerSubject), reservation);
   const cancellation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true, action: 'cancel' };
   await request(other, 'DELETE', reservationPath, 404, cancellation, { 'X-Escapade-Subject': users[1].id });
-  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false, adultEligibilityVerified: false } });
   await request(owner, 'DELETE', reservationPath, 204, cancellation, ownerSubject);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'cancelled');
   const reservationArchive = await request(owner, 'GET', accountExport, 200, undefined, ownerSubject);
@@ -869,7 +877,7 @@ try {
   });
   try {
     const pagingOwner = await fixtureDb.user.update({
-      where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true }, select: { id: true },
+      where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true, adultEligibilityVerified: true }, select: { id: true },
     });
     const foreignOwner = await fixtureDb.user.findUniqueOrThrow({
       where: { authUserId: users[1].id }, select: { id: true },
@@ -911,7 +919,9 @@ try {
   await request('', 'GET', groupPath, 401);
   await request(other, 'GET', groupPath, 403, undefined, ownerSubject);
   await request(owner, 'POST', groupPath, 409, groupDraft, ownerSubject);
-  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true } });
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: false } });
+  await request(owner, 'POST', groupPath, 409, groupDraft, ownerSubject);
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true } });
   const privateGroup = await request(owner, 'POST', groupPath, 200, groupDraft, ownerSubject);
   assert.deepEqual(await request(owner, 'POST', groupPath, 200, groupDraft, ownerSubject), privateGroup);
   assert.equal(privateGroup.group.name, groupDraft.name);
@@ -921,7 +931,7 @@ try {
   assert.deepEqual(await request(other, 'GET', groupPath, 200, undefined, { 'X-Escapade-Subject': users[1].id }),
     { groups: [], nextCursor: null, canCreate: false });
   const invitee = await fixtureDb.user.update({
-    where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true }, select: { id: true },
+    where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true }, select: { id: true },
   });
   const inviteeSubject = { 'X-Escapade-Subject': users[1].id };
   const invite = { groupId: privateGroup.group.id, memberSubject: users[1].id, role: 'VIEWER' };
@@ -980,7 +990,7 @@ try {
   await request(other, 'DELETE', groupExpenses, 404, allocationWithdrawal, inviteeSubject);
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
   await request(owner, 'DELETE', groupExpenses, 204, allocationWithdrawal, ownerSubject);
-  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true } });
+  await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true } });
   assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [], nextCursor: null });
   assert.equal((await fixtureDb.budgetExpense.findUniqueOrThrow({ where: { id: paid.expense.id } })).amountMinor, 1199n);
   await request(owner, 'POST', groupExpenses, 409, split, ownerSubject);
@@ -989,7 +999,7 @@ try {
   await request(owner, 'POST', groupExpenses, 409, split, ownerSubject);
   assert.notEqual(replacementAllocation.allocationId, allocated.allocationId);
   await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
-  await fixtureDb.user.update({ where: { id: invitee.id }, data: { privatePlanningGroupAllowed: false } });
+  await fixtureDb.user.update({ where: { id: invitee.id }, data: { adultEligibilityVerified: false } });
   assert.deepEqual(await request(owner, "GET", shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);
@@ -1205,7 +1215,7 @@ try {
         });
       },
       withReservationEligibility: async check => {
-        await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true } });
+        await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true, adultEligibilityVerified: true } });
         try {
           await check(inventory.id);
         } finally {
@@ -1214,7 +1224,7 @@ try {
       },
       withPrivateGroupEligibility: async check => {
         const authUserIds = users.map(user => user.id);
-        await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: true } });
+        await fixtureDb.user.updateMany({ where: { authUserId: { in: authUserIds } }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true } });
         try {
           await check();
         } finally {

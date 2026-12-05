@@ -21,7 +21,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true, travelMode: true } } },
     });
     if (!profile) return { outcome: "missing" } as const;
-    const eligible = { privatePlanningGroupAllowed: true, authUserId: { not: null } } as const;
+    const eligible = { privatePlanningGroupAllowed: true, adultEligibilityVerified: true, authUserId: { not: null } } as const;
     const readableGroup: Prisma.PlanningGroupWhereInput = {
       owner: eligible,
       OR: [{ ownerId: userId }, { members: { some: { ...owned, state: "ACTIVE", user: eligible } } }],

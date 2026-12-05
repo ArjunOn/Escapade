@@ -28,7 +28,7 @@ async function handle(request: NextRequest) {
       const page = actor ? await listPrivatePlanningGroups(db, actor.id, after ?? undefined)
         : { groups: [], nextCursor: null };
       const eligible = actor && await db.user.findFirst({
-        where: { id: actor.id, authUserId: user.id, privatePlanningGroupAllowed: true }, select: { id: true },
+        where: { id: actor.id, authUserId: user.id, privatePlanningGroupAllowed: true, adultEligibilityVerified: true }, select: { id: true },
       });
       return NextResponse.json({ ...page, canCreate: Boolean(eligible) }, { headers });
     }

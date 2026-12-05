@@ -23,7 +23,7 @@ async function lockInventory(tx: Prisma.TransactionClient, inventoryId: string) 
 async function canReserveInventory(tx: Prisma.TransactionClient, actorId: string) {
   const [allowed] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "User"
-    WHERE id = ${actorId} AND "authUserId" IS NOT NULL AND "marketplaceReservationAllowed"
+    WHERE id = ${actorId} AND "authUserId" IS NOT NULL AND "marketplaceReservationAllowed" AND "adultEligibilityVerified"
     FOR SHARE
   `;
   return Boolean(allowed);

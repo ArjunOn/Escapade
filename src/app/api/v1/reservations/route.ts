@@ -28,7 +28,7 @@ async function handle(request: Request) {
       const [page, eligible] = await Promise.all([
         listOwnedReservations(db, actor.id, after ?? undefined),
         db.user.findFirst({
-          where: { id: actor.id, authUserId: user.id, marketplaceReservationAllowed: true }, select: { id: true },
+          where: { id: actor.id, authUserId: user.id, marketplaceReservationAllowed: true, adultEligibilityVerified: true }, select: { id: true },
         }),
       ]);
       return NextResponse.json({ ...page, canHold: Boolean(eligible) }, { headers });

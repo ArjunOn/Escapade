@@ -31,6 +31,7 @@ model User {
   plannerMemoryAllowed Boolean @default(false)
   marketplaceReservationAllowed Boolean @default(false)
   privatePlanningGroupAllowed Boolean @default(false)
+  adultEligibilityVerified Boolean @default(false)
   plannerMemories PlannerMemory[]
   itineraryDrafts ItineraryDraft[]
   budgetLogs   BudgetLog[]
