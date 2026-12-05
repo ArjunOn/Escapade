@@ -1,3 +1,5 @@
+import { format } from "date-fns";
+
 export const DEFAULT_ACTIVITY_MINUTES = 60;
 
 type ScheduledActivity = {
@@ -30,4 +32,16 @@ export function validateActivitySlot(candidate: ScheduledActivity, existing: Sch
   }
 
   return null;
+}
+
+export function listUpcomingActivities<T extends ScheduledActivity & { completed: boolean }>(
+  activities: readonly T[], week: { from: Date; to: Date }, now: Date,
+) {
+  const asWallTime = (date: Date) => Date.parse(format(date, "yyyy-MM-dd'T'HH:mm:ss") + "Z");
+  const from = Math.max(asWallTime(week.from), asWallTime(now));
+  const to = asWallTime(week.to);
+  return activities.flatMap(activity => {
+    const scheduled = activity.completed ? null : interval(activity);
+    return scheduled && scheduled.start >= from && scheduled.start < to ? [{ activity, start: scheduled.start }] : [];
+  }).sort((first, second) => first.start - second.start).map(({ activity }) => activity);
 }

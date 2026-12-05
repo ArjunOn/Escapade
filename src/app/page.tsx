@@ -1,6 +1,7 @@
 "use client";
 
 import { formatCatalogPrice } from "@/lib/catalog-price";
+import { listUpcomingActivities } from "@/lib/planner-schedule";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import type { ScoredEvent } from "@/lib/recommendation-engine";
@@ -263,8 +264,7 @@ export default function Dashboard() {
   }, [user, userProfile, fetchRecommendations]);
 
   const budgetPct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
-  const upcomingActivities = useMemo(() =>
-    activities.filter(a => !a.completed).slice(0, 5), [activities]);
+  const upcomingActivities = listUpcomingActivities(activities, currentWeek, new Date());
 
   if (authLoading) return (
     <div className="flex items-center justify-center h-64">
@@ -295,7 +295,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={DollarSign} label="Budget remaining" value={`$${budgetRemaining.toFixed(0)}`}
           sub={`of $${weeklySavingsGoal} this week`} color="#1a73e8" />
-        <StatCard icon={Calendar} label="Planned activities" value={String(upcomingActivities.length)}
+        <StatCard icon={Calendar} label="Browser activities" value={String(upcomingActivities.length)}
           sub="upcoming this week" color="#e91e63" />
         <StatCard icon={TrendingUp} label="Spent so far" value={`$${totalSpent.toFixed(0)}`}
           sub={`${budgetPct.toFixed(0)}% of budget`} color="#f57c00" />
@@ -427,7 +427,7 @@ export default function Dashboard() {
           <div className="card overflow-hidden">
             {upcomingActivities.length > 0 ? (
               <div className="divide-y divide-[var(--color-border-light)]">
-                {upcomingActivities.map(act => (
+                {upcomingActivities.slice(0, 5).map(act => (
                   <div key={act.id} className="px-1 py-0.5">
                     <ActivityRow activity={act} />
                   </div>

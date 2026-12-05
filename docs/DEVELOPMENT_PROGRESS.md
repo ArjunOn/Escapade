@@ -1433,3 +1433,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified the browser download contains archived activity detail, the week date and spending total, the unarchived activity, an earlier expense, and the retained journal entry. The same fixture checks that another account and legacy credentials are excluded.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. The existing exporter already carried these records.
+
+## M1 dashboard browser schedule for the current week
+
+- The dashboard counts upcoming unfinished browser activities in the current planner week and shows the first five in chronological order. The full count and the preview share the same date range and exclude past and invalid activities.
+- All 86 unit tests and TypeScript passed. Scoped lint reported two existing warnings. The new schedule test covers order, a completed activity, past and out-of-week times, and an invalid date. Chromium and PostgreSQL were not rerun.
