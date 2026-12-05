@@ -55,7 +55,14 @@ export function PrivateActivities() {
       setError("Enter a valid USD cost.");
       return;
     }
-    const data = { title: values.get("title"), category: values.get("category"), description: values.get("description"), costMinor };
+    const latitude = String(values.get("latitude") ?? "").trim();
+    const longitude = String(values.get("longitude") ?? "").trim();
+    if (Boolean(latitude) !== Boolean(longitude)) {
+      setError("Enter both venue coordinates or leave both blank.");
+      return;
+    }
+    const data = { title: values.get("title"), category: values.get("category"), description: values.get("description"), costMinor,
+      ...(latitude && { lat: Number(latitude), lng: Number(longitude) }) };
     const payload = JSON.stringify(data);
     const operationId = retry.current?.payload === payload ? retry.current.id : crypto.randomUUID();
     retry.current = { payload, id: operationId };
@@ -65,7 +72,7 @@ export function PrivateActivities() {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, operationId }),
       });
       if (!response.ok) {
-        setError(response.status === 400 ? "Check the title, category and cost." : "Could not save the activity. Retry with the same details.");
+        setError(response.status === 400 ? "Check the activity details and venue coordinates." : "Could not save the activity. Retry with the same details.");
         return;
       }
       form.reset(); retry.current = null;
@@ -108,6 +115,8 @@ export function PrivateActivities() {
         <label className="text-sm">Category<input name="category" required maxLength={80} className={input} /></label>
         <label className="text-sm">Description<textarea name="description" maxLength={2000} className={input} /></label>
         <label className="text-sm">Estimated cost (USD)<input name="cost" inputMode="decimal" className={input} /></label>
+        <label className="text-sm">Private venue latitude (optional)<input name="latitude" type="number" min={-90} max={90} step="any" className={input} /></label>
+        <label className="text-sm">Private venue longitude (optional)<input name="longitude" type="number" min={-180} max={180} step="any" className={input} /></label>
       </fieldset>
       <button type="submit" disabled={busy || loading} className="btn-primary">{busy ? "Working…" : "Save activity"}</button>
     </form>

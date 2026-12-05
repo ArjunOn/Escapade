@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import { runPlannerMutation, type PlannerReplayCredential } from "./planner-sync-device.ts";
 import { lockAvailability } from "./owned-availability.ts";
 import { hasTravelGapConflict } from "./deterministic-itinerary.ts";
-import { readCatalogTravelStops } from "./planner-occupancy.ts";
+import { readPlannerTravelStops } from "./planner-occupancy.ts";
 
 function parseInstant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
@@ -43,17 +43,23 @@ export async function createPlannerSlot(
     const result = await runPlannerMutation(db, userId, credential, async tx => {
       const { operationId, startsAt, endsAt, timeZone, customActivityId, catalogEventId } = input;
       let title = input.title;
+      let venue: { lat: number; lng: number } | null = null;
       if (customActivityId) {
         const activity = await tx.activity.findFirst({
-          where: { id: customActivityId, userId, operationId: { not: null } }, select: { title: true },
+          where: { id: customActivityId, userId, operationId: { not: null } }, select: { title: true, lat: true, lng: true },
         });
         if (!activity) return { outcome: "activity_missing" } as const;
         title = activity.title;
+        if (activity.lat !== null && activity.lng !== null) venue = { lat: activity.lat, lng: activity.lng };
       }
-      if (catalogEventId) await lockAvailability(tx, userId);
-      const existing = catalogEventId ? await tx.plannerSlot.findUnique({
+      if (catalogEventId || venue) await lockAvailability(tx, userId);
+      const existing = catalogEventId || venue ? await tx.plannerSlot.findUnique({
         where: { userId_operationId: { userId, operationId } }, omit: { userId: true, reflection: true },
       }) : null;
+      if (venue && !existing && hasTravelGapConflict({ ...venue, startsAt, endsAt, isVirtual: false },
+        await readPlannerTravelStops(tx, userId, startsAt, endsAt))) {
+        return { outcome: "travel_conflict" } as const;
+      }
       if (catalogEventId && !existing) {
         const [event] = await tx.$queryRaw<{
           title: string; startDateTime: Date; endDateTime: Date | null; lat: number | null; lng: number | null; isVirtual: boolean;
@@ -64,7 +70,7 @@ export async function createPlannerSlot(
         if (!event) return { outcome: "catalog_missing" } as const;
         if (event.title.trim() !== title || +event.startDateTime !== +startsAt || !event.endDateTime ||
             +event.endDateTime !== +endsAt || startsAt < new Date()) return { outcome: "catalog_changed" } as const;
-        if (hasTravelGapConflict({ ...event, startsAt, endsAt }, await readCatalogTravelStops(tx, userId, startsAt, endsAt))) {
+        if (hasTravelGapConflict({ ...event, startsAt, endsAt }, await readPlannerTravelStops(tx, userId, startsAt, endsAt))) {
           return { outcome: "travel_conflict" } as const;
         }
       }
@@ -139,7 +145,7 @@ export async function revisePlannerSlot(
         select: { id: true },
       });
       if (outside) return { outcome: "outside_budget" } as const;
-      const stops = await readCatalogTravelStops(tx, userId, startsAt, endsAt, id);
+      const stops = await readPlannerTravelStops(tx, userId, startsAt, endsAt, id);
       const current = stops.find(stop => stop.slotId === id);
       if (current && hasTravelGapConflict({ ...current, startsAt, endsAt }, stops.filter(stop => stop.slotId !== id))) {
         return { outcome: "travel_conflict" } as const;

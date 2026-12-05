@@ -580,19 +580,27 @@ try {
   } finally {
     await fixtureDb.$disconnect();
   }
-  const travelAnchorId = crypto.randomUUID();
+  let travelAnchorId;
+  let privateVenueId;
   const nextVenueId = crypto.randomUUID();
   try {
     await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.01 } });
     const account = await fixtureDb.user.findUniqueOrThrow({ where: { authUserId: users[0].id } });
-    await fixtureDb.plannerSlot.create({ data: {
-      id: travelAnchorId, userId: account.id, title: 'Travel fixture anchor', operationId: crypto.randomUUID(),
-      catalogEventId: 'http-itinerary-travel-too-far',
-      startsAt: new Date(hour - 30 * 60_000), endsAt: new Date(hour - 5 * 60_000), timeZone: 'UTC',
-      commitments: { create: {
-        id: 'itinerary_' + travelAnchorId + '_http-itinerary-travel-too-far', periodId: created.budget.id, amountMinor: 0,
-      } },
-    } });
+    const activityPath = '/api/v1/activities';
+    const privateVenue = { operationId: crypto.randomUUID(), title: 'Travel fixture anchor',
+      category: 'Fixture', costMinor: '0', lat: 50, lng: 10.3 };
+    await request(owner, 'POST', activityPath, 400, { ...privateVenue, lng: null });
+    const savedVenue = (await request(owner, 'POST', activityPath, 201, privateVenue)).activity;
+    privateVenueId = savedVenue.id;
+    assert.equal(savedVenue.lng, 10.3);
+    assert.equal((await request(owner, 'POST', activityPath, 200, privateVenue)).activity.id, privateVenueId);
+    await request(owner, 'POST', activityPath, 409, { ...privateVenue, lng: 11 });
+    assert.ok(!(await request(other, 'GET', activityPath, 200)).activities.some(row => row.id === privateVenueId));
+    const anchor = { customActivityId: privateVenueId, operationId: crypto.randomUUID(), title: privateVenue.title,
+      startsAt: new Date(hour - 30 * 60_000).toISOString(), endsAt: new Date(hour - 5 * 60_000).toISOString(), timeZone: 'UTC' };
+    await request(other, 'POST', '/api/v1/planner/slots', 404, anchor);
+    travelAnchorId = (await request(owner, 'POST', '/api/v1/planner/slots', 201, anchor, ownerBinding)).slot.id;
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 200, anchor, ownerBinding)).slot.id, travelAnchorId);
     const anchoredDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
     assert.deepEqual(anchoredDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-too-far']);
     const travelListing = catalogEvent('travel first', hour, 10);
@@ -616,14 +624,19 @@ try {
       startsAt: new Date(hour + 20 * 60_000).toISOString(), endsAt: new Date(hour + 40 * 60_000).toISOString(),
     };
     const anchorPath = '/api/v1/planner/slots/' + travelAnchorId;
+    assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, {
+      ...anchor, startsAt: proposed.startsAt, endsAt: proposed.endsAt, operationId: crypto.randomUUID(),
+    }, ownerBinding)).code, 'slot_travel_conflict');
     assert.equal((await request(owner, 'PATCH', anchorPath, 409, proposed, ownerBinding)).code, 'slot_travel_conflict');
     assert.equal((await fixtureDb.plannerSlot.findUniqueOrThrow({ where: { id: travelAnchorId } })).revision, 0);
     const allowed = { ...proposed, startsAt: new Date(hour - 35 * 60_000).toISOString(),
       endsAt: new Date(hour - 10 * 60_000).toISOString() };
     assert.equal((await request(owner, 'PATCH', anchorPath, 200, allowed, ownerBinding)).slot.revision, 1);
   } finally {
-    await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: { in: [travelAnchorId, nextVenueId] } } });
-    await fixtureDb.plannerSlot.deleteMany({ where: { id: { in: [travelAnchorId, nextVenueId] } } });
+    const slots = [travelAnchorId, nextVenueId].filter(Boolean);
+    await fixtureDb.budgetCommitment.deleteMany({ where: { plannerSlotId: { in: slots } } });
+    await fixtureDb.plannerSlot.deleteMany({ where: { id: { in: slots } } });
+    if (privateVenueId) await fixtureDb.activity.delete({ where: { id: privateVenueId } });
     await fixtureDb.$disconnect();
   }
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });

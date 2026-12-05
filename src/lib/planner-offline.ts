@@ -159,10 +159,11 @@ export async function submitQueuedPlannerSlot(entry: PlannerOperation, lifecycle
     }
     const details = {
       slot_overlaps: "This time overlaps a synced activity.",
+      slot_travel_conflict: "There is too little estimated travel time between venues.",
       invalid_slot: "The server rejected the activity details.",
       activity_not_found: "The linked private activity is no longer available.",
     } as const;
-    const reason = code === "slot_overlaps" || code === "invalid_slot" || code === "activity_not_found"
+    const reason = code === "slot_overlaps" || code === "slot_travel_conflict" || code === "invalid_slot" || code === "activity_not_found"
       ? details[code] : null;
     return { conflict: reason ?? "The server rejected this request. Check the synced schedule before discarding.",
       canRevise: reason !== null };

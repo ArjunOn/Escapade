@@ -31,7 +31,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
       ownedGroups, memberships, publications, shares, drafts, reservations] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
-        costMinor: true, baseCost: true, createdAt: true } }),
+        costMinor: true, baseCost: true, lat: true, lng: true, createdAt: true } }),
       tx.plannerSlot.findMany({ where: owned, ...page, select: { id: true, title: true, startsAt: true, endsAt: true, timeZone: true,
         customActivityId: true, catalogEventId: true, cancelledAt: true, completedAt: true, reflection: true } }),
       tx.goal.findMany({ where: owned, ...page, select: { id: true, title: true, description: true,

@@ -1523,3 +1523,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Local import previews apply iCalendar THISANDFUTURE timing changes and cancellations by original recurrence identity. Explicit single-instance overrides take precedence, exclusions still suppress occurrences, and all-day ranges preserve calendar dates across clock changes. Reimports retain the original per-occurrence operation IDs.
 - All 92 unit tests, scoped lint, TypeScript, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified both shifted times in a file preview. The first run exposed a Saved Events fixture navigation race, corrected before the successful rerun. External calendar-client interoperability remains open.
+
+## M3 private activity venues
+
+- Private custom activities accept an optional coordinate pair. Account-owned coordinates participate in the existing local travel checks for slot creation and edits, catalog saves, and itinerary drafting and approval. Account export includes the saved pair. Migration 40 is additive and leaves prior activities unlocated. An application rollback can leave the added columns intact to preserve venue data.
+- All 92 unit tests, scoped lint, production build with TypeScript, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP covered incomplete coordinate rejection, replay with identical data, changed-coordinate conflict, cross-account denial, and travel conflicts on create, edit, catalog save and itinerary approval. The browser form was not exercised in this run.

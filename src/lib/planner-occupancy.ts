@@ -9,17 +9,20 @@ export function readPlannerOccupancy(db: Pick<PrismaClient, "plannerSlot">, user
   });
 }
 
-export function readCatalogTravelStops(db: Pick<PrismaClient, "$queryRaw">, userId: string, from: Date, to: Date, includeSlotId?: string) {
+export function readPlannerTravelStops(db: Pick<PrismaClient, "$queryRaw">, userId: string, from: Date, to: Date, includeSlotId?: string) {
   // The maximum straight-line trip at the local estimator's speed is under 21 days.
   const marginMs = 21 * 86_400_000;
   const earliest = new Date(from.getTime() - marginMs);
   const latest = new Date(to.getTime() + marginMs);
   return db.$queryRaw<(TravelStop & { slotId: string })[]>`
-    SELECT slot.id AS "slotId", slot."startsAt", slot."endsAt", event.lat, event.lng, event."isVirtual"
+    SELECT slot.id AS "slotId", slot."startsAt", slot."endsAt",
+      COALESCE(event.lat, activity.lat) AS lat, COALESCE(event.lng, activity.lng) AS lng, false AS "isVirtual"
     FROM "PlannerSlot" slot
-    JOIN "ExternalEvent" event ON event.id = slot."catalogEventId"
+    LEFT JOIN "ExternalEvent" event ON event.id = slot."catalogEventId"
+    LEFT JOIN "Activity" activity ON activity.id = slot."customActivityId" AND activity."userId" = slot."userId"
     WHERE slot."userId" = ${userId} AND slot."cancelledAt" IS NULL
       AND (slot.id = ${includeSlotId ?? null} OR (slot."startsAt" < ${latest} AND slot."endsAt" > ${earliest}))
-      AND NOT event."isVirtual" AND event.lat IS NOT NULL AND event.lng IS NOT NULL
+      AND ((NOT event."isVirtual" AND event.lat IS NOT NULL AND event.lng IS NOT NULL)
+        OR (activity.lat IS NOT NULL AND activity.lng IS NOT NULL))
   `;
 }
