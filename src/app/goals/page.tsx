@@ -281,6 +281,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
   const [goalDraft, setGoalDraft] = useState<GoalTemplate | null>();
+  const [deleteError, setDeleteError] = useState("");
 
   const fetchGoals = useCallback(async () => {
     if (!signedIn) return;
@@ -312,8 +313,14 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
   };
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/goals/${id}`, { method: "DELETE" });
-    setGoals(prev => prev.filter(g => g.id !== id));
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/goals/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error("Goal deletion failed");
+      setGoals(prev => prev.filter(goal => goal.id !== id));
+    } catch {
+      setDeleteError("Could not delete the goal. Try again.");
+    }
   };
 
   const handleCheckIn = async (id: string, delta: number) => {
@@ -355,6 +362,8 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
           <Plus className="w-4 h-4" /> Add Goal
         </button>
       </div>
+
+      {deleteError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{deleteError}</p>}
 
       {/* Stats strip */}
       <div className="grid grid-cols-3 gap-3">

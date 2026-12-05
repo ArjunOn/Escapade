@@ -1408,3 +1408,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Quick-start templates preload the editable goal title, timeframe, category, target, unit, and description. The form stays open and reports a failed creation request.
 - TypeScript, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium opened the savings template and created its USD 100 goal. Earlier verification caught template typing errors and a separate Insights loading race. Both were corrected before the passing run. Scoped lint reported one existing warning.
+
+## M1 goal deletion confirmation and retry
+
+- Goals keeps the item visible when deletion fails and displays a retryable error. A successful deletion or a server response that the item is already absent removes it from the list.
+- The production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium injected HTTP 503, verified that the goal stayed visible, then retried successfully. Scoped lint reported one existing warning.

@@ -1165,6 +1165,24 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Create Goal');
     await until(() => evaluate(`document.querySelector('section[aria-label="Save $100 for a weekend plan"]')?.textContent.includes("0 / 100 dollars")`),
       'goal created from the selected template');
+    await evaluate(`(() => {
+      const send = window.fetch.bind(window);
+      window.fetch = (url, options) => {
+        if (String(url).startsWith("/api/goals/") && options?.method === "DELETE") {
+          window.fetch = send;
+          return Promise.resolve(new Response(null, { status: 503 }));
+        }
+        return send(url, options);
+      };
+    })()`);
+    const deleteTemplateGoal = 'document.querySelector(\'button[aria-label="Delete Save $100 for a weekend plan"]\')';
+    await evaluate(`${deleteTemplateGoal}.click()`);
+    await until(() => evaluate('document.querySelector("[role=alert]")?.textContent.includes("Could not delete the goal")'),
+      'failed deletion reports the error');
+    assert.equal(await evaluate(`Boolean(${deleteTemplateGoal})`), true);
+    await evaluate(`${deleteTemplateGoal}.click()`);
+    await until(() => evaluate(`!${deleteTemplateGoal}`), 'retry removes the goal after the server confirms');
+
     assert.equal(await evaluate(`Boolean(${goal})`), false);
     await send('Page.navigate', { url: origin + '/budget' });
     await until(() => evaluate(`${budgetMetric('Limit')} === "$100.00"`), 'second account budget loaded');
