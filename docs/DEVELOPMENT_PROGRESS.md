@@ -1498,3 +1498,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Added an operator-gated, per-message opt-in for signed-in AI Planner conversations. The local adapter accepts an HTTP loopback origin only, rejects redirects, times out, validates response text, and falls back to the mock. Deterministic itinerary drafting remains independent.
 - All 90 unit tests, scoped lint, TypeScript, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. Tests verified no request when disabled, rejection of a remote origin, and a mocked loopback success. HTTP verified the default-off route. A live model and the enabled browser journey remain unverified. No provider was activated.
+
+## M2 enabled local conversation HTTP verification
+
+- The production HTTP fixture ran the enabled route against a synthetic loopback model. It received zero requests for missing consent, missing account binding, anonymous use, a mismatched account, and deterministic drafts. The verified opt-in sent the expected user message and returned the model output. A synthetic HTTP 503 triggered the mock fallback.
+- Scoped lint, production build with TypeScript, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. A live model and the enabled browser journey remain unverified.

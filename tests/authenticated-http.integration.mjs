@@ -173,11 +173,12 @@ async function stopApp() {
 
 async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED,
   groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED,
-  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES) {
+  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
     env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport,
       ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations,
-      ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes },
+      ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes,
+      ...(localModelOrigin && { ESCAPADE_LOCAL_AI_ENABLED: 'true', OLLAMA_BASE_URL: localModelOrigin }) },
     stdio: 'inherit', windowsHide: true,
   });
   await new Promise((resolve, reject) => {
@@ -1329,6 +1330,48 @@ try {
   });
   await request(owner, 'DELETE', editPath, 204, undefined, observed(1));
   await request(owner, 'DELETE', editPath, 204, undefined, observed(1));
+
+  await stopApp();
+  const modelRequests = [];
+  const localModel = createServer(async (incoming, response) => {
+    const chunks = [];
+    for await (const chunk of incoming) chunks.push(chunk);
+    modelRequests.push({ path: incoming.url, method: incoming.method, body: Buffer.concat(chunks).toString('utf8') });
+    response.setHeader('Content-Type', 'application/json');
+    response.statusCode = modelRequests.length === 1 ? 200 : 503;
+    response.end(JSON.stringify({ message: { content: 'Synthetic local model response' } }));
+  });
+  localModel.listen(0, '127.0.0.1');
+  try {
+    await once(localModel, 'listening');
+    await startApp(undefined, undefined, undefined, undefined, undefined,
+      'http://127.0.0.1:' + localModel.address().port);
+    const boundOwner = { 'X-Escapade-Subject': users[0].id };
+    const conversation = { message: 'Hello local model fixture' };
+    const optedIn = { ...conversation, useLocalModel: true };
+    assert.equal((await request(owner, 'POST', draftPath, 200, conversation, boundOwner)).provider, 'mock');
+    assert.equal((await request(owner, 'POST', draftPath, 200, optedIn)).provider, 'mock');
+    assert.equal((await request('', 'POST', draftPath, 200, optedIn)).provider, 'mock');
+    await request(other, 'POST', draftPath, 403, optedIn, boundOwner);
+    assert.equal((await request(owner, 'POST', draftPath, 200,
+      { ...signedDraft, useLocalModel: true }, boundOwner)).provider, 'deterministic');
+    assert.equal(modelRequests.length, 0);
+
+    const result = await request(owner, 'POST', draftPath, 200, optedIn, boundOwner);
+    assert.equal(result.provider, 'ollama');
+    assert.equal(result.plan, 'Synthetic local model response');
+    assert.equal(modelRequests.length, 1);
+    assert.equal(modelRequests[0].path, '/api/chat');
+    assert.equal(modelRequests[0].method, 'POST');
+    assert.deepEqual(JSON.parse(modelRequests[0].body).messages.at(-1),
+      { role: 'user', content: conversation.message });
+    assert.equal((await request(owner, 'POST', draftPath, 200, optedIn, boundOwner)).provider, 'mock');
+    assert.equal(modelRequests.length, 2);
+  } finally {
+    await stopApp();
+    localModel.closeAllConnections();
+    await new Promise(resolve => localModel.close(resolve));
+  }
 } finally {
   await stopApp();
   auth.closeAllConnections();
