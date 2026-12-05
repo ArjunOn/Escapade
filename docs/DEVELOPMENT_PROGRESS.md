@@ -1483,3 +1483,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The free-event starter prompt routes to free-event discovery even when it mentions the weekend. Explicit itinerary requests retain deterministic planning. The server removes paid listings before ranking free-event results.
 - Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified the real starter phrase returned the synthetic free listing and omitted three paid listings. Chromium was not rerun.
+
+## M2 explicit USD caps in planner requests
+
+- Recognized USD amounts in the prompt can lower an itinerary draft’s available budget. The comparison uses cents, and strict phrases such as under exclude the stated amount. The same cap filters recommendation candidates.
+- All 88 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified a USD 7.24 cap excludes a USD 7.25 event. The first build caught BigInt literal syntax incompatible with the project’s target; the corrected run passed. Chromium was not rerun.

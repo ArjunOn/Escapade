@@ -71,6 +71,8 @@ AI Planner accepts a nonempty message of up to 2,000 characters and up to six hi
 
 AI Planner sends `X-Escapade-Subject` with the session it used to collect browser context. An empty value represents a guest. If the verified session differs, the planner returns HTTP 403 with `session_changed` before using that context.
 
+Explicit USD caps in a planner prompt can lower the available budget. Amounts use decimal dollars without grouping separators, and phrases such as `under $30` exclude that exact amount.
+
 For an eligible signed-in draft, the planner returns an `approvalId` bound to the owner, budget, and original catalog items. Use it as `operationId` within 15 minutes for the initial save. The approval UI lets users omit activities and shows the exact selected total. Initial approval accepts a nonempty, unmodified subset. Retries preserve the same selection and ID. An identical completed request can replay after draft expiry when its saved slots and commitments are still valid. Requests may bind the verified session with `X-Escapade-Subject`.
 
 GET /api/v1/planner/availability returns the verified user's weekly availability. PUT replaces it atomically with a named IANA timeZone and windows containing dayOfWeek (Sunday 0), startHour, and endHour. Hours are half-open, with 24 allowed for midnight. An empty list clears scheduling restrictions. Itinerary drafting and approval check that each event fits within an available window.

@@ -628,6 +628,9 @@ try {
   assert.equal(draft.approvalBudgetId, created.budget.id);
   assert.deepEqual(draft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);
   assert.equal(draft.itinerary.totalMinor, '725');
+  const capped = await request(owner, 'POST', draftPath, 200, { ...planning, message: 'Plan an art itinerary with $7.24' });
+  assert.ok(BigInt(capped.itinerary.totalMinor) <= 724n);
+  assert.ok(capped.itinerary.items.every(item => item.eventId !== 'http-itinerary-available'));
   const archiveDraft = await request(owner, 'POST', draftPath, 200, { ...planning, message: 'Plan a rare archive itinerary' });
   assert.deepEqual(archiveDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);
   await request(owner, 'PUT', memoryPath, 200, { allowed: true });

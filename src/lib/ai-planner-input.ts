@@ -1,3 +1,5 @@
+import { usdInputToMinor } from "./budget-display.ts";
+
 export const maxPlannerMessageLength = 2000;
 
 type PlannerMessage = { role: "user" | "assistant"; content: string };
@@ -27,4 +29,17 @@ export function parsePlannerConversation(input: unknown) {
     conversationHistory.push({ role, content });
   }
   return { message: body.message.trim(), preferences, vibes, conversationHistory };
+}
+
+export function requestedUsdCap(message: string): string | null {
+  let cap: bigint | null = null;
+  for (const match of message.matchAll(/\b(with|under|less than|at most|up to|budget of)\s+\$([0-9]{1,9}(?:\.[0-9]{1,2})?)(?!\w|[.,]\d)/gi)) {
+    const amount = usdInputToMinor(match[2]);
+    if (amount === null) continue;
+    const minor = BigInt(amount);
+    const strict = /^(under|less than)$/i.test(match[1]);
+    const maximum = strict && minor > BigInt(0) ? minor - BigInt(1) : minor;
+    if (cap === null || maximum < cap) cap = maximum;
+  }
+  return cap?.toString() ?? null;
 }

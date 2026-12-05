@@ -1,5 +1,5 @@
 import { catalogUsdUpperPrice, formatCatalogPrice } from "@/lib/catalog-price";
-import { parsePlannerConversation } from "@/lib/ai-planner-input";
+import { parsePlannerConversation, requestedUsdCap } from "@/lib/ai-planner-input";
 import { availabilityIntervals } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
@@ -179,6 +179,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid coordinates" }, { status: 400 });
     }
     const { intent, categoryHint } = detectIntent(message);
+    const explicitUsdCap = requestedUsdCap(message);
     const expectedSubject = request.headers.get("X-Escapade-Subject");
     const session = intent === "planning" || expectedSubject !== null
       ? await (await createServerSupabaseClient()).auth.getUser()
@@ -216,7 +217,9 @@ export async function POST(request: NextRequest) {
       }) : [];
       const occupied = [...localOccupied, ...(constraints?.occupied ?? [])];
       const budget = constraints?.budget;
-      const draftBudgetMinor = itineraryBudgetMinor(budget?.remainingMinor ?? budgetRemaining);
+      const availableMinor = itineraryBudgetMinor(budget?.remainingMinor ?? budgetRemaining);
+      const draftBudgetMinor = explicitUsdCap !== null && BigInt(explicitUsdCap) < BigInt(availableMinor)
+        ? explicitUsdCap : availableMinor;
       const from = new Date(Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime()));
       const to = new Date(Math.min(twoWeeksOut.getTime(), budget?.endsAt.getTime() ?? twoWeeksOut.getTime()));
       const candidates = from < to
@@ -250,14 +253,15 @@ export async function POST(request: NextRequest) {
     } catch {
       allEvents = [];
     }
+    const effectiveBudget = explicitUsdCap === null ? budgetRemaining : Math.min(budgetRemaining, Number(explicitUsdCap) / 100);
     const candidates = allEvents.filter(event => {
       if (intent === "free_events") return event.isFree;
-      if (intent !== "recommendations") return true;
+      if (intent !== "recommendations" && explicitUsdCap === null) return true;
       const price = catalogUsdUpperPrice(event);
-      return price !== null && price <= budgetRemaining;
+      return price !== null && price <= effectiveBudget;
     });
     const relevantEvents = retrieveRelevantEvents(
-      candidates, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
+      candidates, message, userPrefs, vibes, effectiveBudget, categoryHint, 10,
     );
 
     const formatEvent = (e: PlannerEvent) => {
@@ -282,7 +286,7 @@ export async function POST(request: NextRequest) {
 User context:
 - Interests: ${userPrefs.join(", ") || "open to anything"}
 - Weekend vibes: ${vibes.join(", ") || "flexible"}
-- Weekly budget: $${weeklyBudget} | Spent: $${totalSpent} | Remaining: $${budgetRemaining}
+- Weekly budget: $${weeklyBudget} | Spent: $${totalSpent} | Remaining: $${effectiveBudget}
 ${eventsBlock}
 
 Detected query intent: ${intent}
