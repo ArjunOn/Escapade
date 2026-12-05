@@ -28,7 +28,7 @@ const SUGGESTED_GOALS = [
   { title: "Save $100 for a weekend plan", type: "short_term" as const, category: "budget", targetValue: 100, unit: "dollars", description: "Log progress toward your savings target" },
   { title: "Try 5 different event categories", type: "long_term" as const, category: "exploration", targetValue: 5, unit: "categories", description: "Broaden your horizons with new experiences" },
   { title: "Check in to 50 events this year", type: "long_term" as const, category: "events", targetValue: 50, unit: "check-ins", description: "Build a rich history of weekend memories" },
-];
+] as const;
 
 const CAT_INFO = Object.fromEntries(CATEGORIES.map(c => [c.value, c]));
 
@@ -126,26 +126,33 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
 
 // ─── Add Goal Modal ───────────────────────────────────────────────────────────
 
-function AddGoalModal({ onClose, onAdd }: {
+type GoalTemplate = typeof SUGGESTED_GOALS[number];
+
+function AddGoalModal({ template, onClose, onAdd }: {
+  template?: GoalTemplate;
   onClose: () => void;
   onAdd: (data: Omit<Goal, "id" | "currentValue" | "status" | "createdAt">) => Promise<void>;
 }) {
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<"short_term" | "long_term">("short_term");
-  const [category, setCategory] = useState<Goal['category']>("events");
-  const [targetValue, setTargetValue] = useState(4);
-  const [unit, setUnit] = useState("events");
+  const [title, setTitle] = useState<string>(template?.title ?? "");
+  const [type, setType] = useState<"short_term" | "long_term">(template?.type ?? "short_term");
+  const [category, setCategory] = useState<Goal['category']>(template?.category ?? "events");
+  const [targetValue, setTargetValue] = useState<number>(template?.targetValue ?? 4);
+  const [unit, setUnit] = useState<string>(template?.unit ?? "events");
   const [syncedCompletion, setSyncedCompletion] = useState(false);
   const [deadline, setDeadline] = useState("");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState<string>(template?.description ?? "");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const submit = async () => {
     if (!title.trim()) return;
     setSaving(true);
+    setSaveError("");
     try {
       await onAdd({ title, type, category, targetValue, unit, syncedCompletion: unit === "check-ins" && syncedCompletion, deadline: deadline || undefined, description: description || undefined });
       onClose();
+    } catch {
+      setSaveError("Could not create the goal. Try again.");
     } finally {
       setSaving(false);
     }
@@ -245,6 +252,7 @@ function AddGoalModal({ onClose, onAdd }: {
             className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
         </div>
 
+        {saveError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{saveError}</p>}
         <div className="flex gap-2 pt-1">
           <button onClick={onClose}
             className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)] transition-colors">
@@ -272,7 +280,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
   const { activities } = useAppStore();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAdd, setShowAdd] = useState(false);
+  const [goalDraft, setGoalDraft] = useState<GoalTemplate | null>();
 
   const fetchGoals = useCallback(async () => {
     if (!signedIn) return;
@@ -299,7 +307,8 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-    if (res.ok) await fetchGoals();
+    if (!res.ok) throw new Error("Goal creation failed");
+    await fetchGoals();
   };
 
   const handleDelete = async (id: string) => {
@@ -322,10 +331,6 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
     }
   };
 
-  const addFromTemplate = (tpl: typeof SUGGESTED_GOALS[0]) => {
-    setShowAdd(true);
-  };
-
   if (!signedIn) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3">
@@ -345,7 +350,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
           </h1>
           <p className="page-subtitle">Track short-term wins and long-term ambitions</p>
         </div>
-        <button onClick={() => setShowAdd(true)}
+        <button onClick={() => setGoalDraft(null)}
           className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2">
           <Plus className="w-4 h-4" /> Add Goal
         </button>
@@ -418,7 +423,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
                 <Target className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
                 <p className="text-sm font-medium text-[var(--color-text-primary)] mb-1">No active goals yet</p>
                 <p className="text-sm text-[var(--color-text-secondary)] mb-4">Set a goal and track your progress automatically as you check in to events.</p>
-                <button onClick={() => setShowAdd(true)} className="btn-primary rounded-full px-5 py-2 text-sm">
+                <button onClick={() => setGoalDraft(null)} className="btn-primary rounded-full px-5 py-2 text-sm">
                   Create your first goal
                 </button>
               </div>
@@ -430,7 +435,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
                   const cat = CAT_INFO[tpl.category];
                   const CatIcon = cat?.icon ?? Target;
                   return (
-                    <button key={tpl.title} onClick={() => setShowAdd(true)}
+                    <button key={tpl.title} onClick={() => setGoalDraft(tpl)}
                       className="w-full card p-3.5 text-left hover:shadow-md transition-all group flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
                         style={{ background: cat?.color + "18" }}>
@@ -450,8 +455,8 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
         </>
       )}
 
-      {showAdd && (
-        <AddGoalModal onClose={() => setShowAdd(false)} onAdd={handleAdd} />
+      {goalDraft !== undefined && (
+        <AddGoalModal template={goalDraft ?? undefined} onClose={() => setGoalDraft(undefined)} onAdd={handleAdd} />
       )}
     </div>
   );

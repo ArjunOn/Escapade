@@ -1403,3 +1403,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Goals displays saved progress values. Browser spending no longer appears as dollars saved or completes a savings goal. Goals at their target appear in the completed list only.
 - Scoped lint reported three existing warnings and zero errors. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that a new USD 10 savings goal shows zero progress even when browser expenses exceed that amount.
+
+## M1 goal template prefill and create confirmation
+
+- Quick-start templates preload the editable goal title, timeframe, category, target, unit, and description. The form stays open and reports a failed creation request.
+- TypeScript, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium opened the savings template and created its USD 100 goal. Earlier verification caught template typing errors and a separate Insights loading race. Both were corrected before the passing run. Scoped lint reported one existing warning.

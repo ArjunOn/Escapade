@@ -1157,6 +1157,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(1);
     await send('Page.navigate', { url: origin + '/goals' });
     await until(() => evaluate('location.pathname === "/goals" && document.body?.textContent.includes("No active goals yet")'), 'second account goals loaded');
+    await clickButton('Save $100 for a weekend plan');
+    const goalForm = '[...document.querySelectorAll("h2")].find(heading => heading.textContent === "New Goal")?.parentElement.parentElement';
+    assert.equal(await evaluate(`(${goalForm}).querySelector('input[placeholder^="e.g."]').value`), 'Save $100 for a weekend plan');
+    assert.equal(await evaluate(`(${goalForm}).querySelector('input[type="number"]').value`), '100');
+    assert.equal(await evaluate(`(${goalForm}).querySelector("select").value`), 'dollars');
+    await clickButton('Create Goal');
+    await until(() => evaluate(`document.querySelector('section[aria-label="Save $100 for a weekend plan"]')?.textContent.includes("0 / 100 dollars")`),
+      'goal created from the selected template');
     assert.equal(await evaluate(`Boolean(${goal})`), false);
     await send('Page.navigate', { url: origin + '/budget' });
     await until(() => evaluate(`${budgetMetric('Limit')} === "$100.00"`), 'second account budget loaded');
@@ -1675,7 +1683,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.ok(afterArchive.expenses.some(expense => expense.id === 'keep-planner-expense'));
     assert.ok(afterArchive.journalEntries.some(entry => entry.id === 'keep-planner-journal'));
     await send('Page.navigate', { url: origin + '/insights' });
-    await until(() => evaluate('location.pathname === "/insights" && document.body.textContent.includes("Mission History")'),
+    await until(() => evaluate('location.pathname === "/insights" && document.body?.textContent.includes("Mission History")'),
       'browser week history shown in Insights');
     const archivedDetails = '[...document.querySelectorAll("details")].find(item => item.querySelector("summary")?.textContent === "Archived activities")';
     await evaluate(`(${archivedDetails}).querySelector("summary").click()`);
