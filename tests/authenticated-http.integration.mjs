@@ -120,7 +120,7 @@ const consumerHashes = JSON.stringify({
   'fixture-consumer': createHash('sha256').update(consumerToken).digest('hex'),
   'foreign-consumer': createHash('sha256').update(foreignConsumerToken).digest('hex'),
 });
-const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_ENABLED: 'false', NEXT_PUBLIC_ESCAPADE_LOCAL_AI_ENABLED: 'false',
   CRON_SECRET: 'synthetic-ingestion-token',
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
@@ -525,8 +525,9 @@ try {
   const draftPath = '/api/ai/plan-weekend';
   const signedDraft = { message: 'Plan a weekend itinerary' };
   const pricing = await request(owner, 'POST', draftPath, 200, {
-    message: 'How much can I afford?', lat: 60, lng: 60, budgetRemaining: 10.75,
-  });
+    message: 'How much can I afford?', lat: 60, lng: 60, budgetRemaining: 10.75, useLocalModel: true,
+  }, { 'X-Escapade-Subject': users[0].id });
+  assert.equal(pricing.provider, 'mock');
   assert.match(pricing.plan, /\$10\.75 left/);
   assert.match(pricing.plan, /Within budget:\*\*[\s\S]*money exact/);
   assert.match(pricing.plan, /Over budget \(skipping\):\*\*[\s\S]*money high range/);

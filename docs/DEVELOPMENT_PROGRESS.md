@@ -1493,3 +1493,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The AI endpoint reads at most 256 KiB before JSON parsing and returns HTTP 413 when the streamed body exceeds that limit. Malformed JSON or invalid UTF-8 returns HTTP 400.
 - All 89 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. The unit fixture checks split UTF-8 and malformed JSON. HTTP verifies an oversized body is rejected even when its message is valid. Chromium was not rerun.
+
+## M2 default-off local conversation model
+
+- Added an operator-gated, per-message opt-in for signed-in AI Planner conversations. The local adapter accepts an HTTP loopback origin only, rejects redirects, times out, validates response text, and falls back to the mock. Deterministic itinerary drafting remains independent.
+- All 90 unit tests, scoped lint, TypeScript, production build, two-account HTTP, and disposable PostgreSQL migration and restore passed. Tests verified no request when disabled, rejection of a remote origin, and a mocked loopback success. HTTP verified the default-off route. A live model and the enabled browser journey remain unverified. No provider was activated.

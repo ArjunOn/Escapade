@@ -301,6 +301,8 @@ Rules:
 - Keep response under 450 words.
 - Use markdown: **bold** for event names, ## for day headers, - for bullet points.`;
 
+    const useLocalModel = process.env.ESCAPADE_LOCAL_AI_ENABLED === "true" &&
+      body.useLocalModel === true && user !== null && expectedSubject === user.id;
     const response = await generateAIResponse({
       messages: [
         { role: "system", content: systemPrompt },
@@ -309,7 +311,7 @@ Rules:
       ],
       temperature: 0.72,
       maxTokens: 750,
-    });
+    }, useLocalModel ? "ollama" : "mock");
 
     return NextResponse.json({
       success:     true,

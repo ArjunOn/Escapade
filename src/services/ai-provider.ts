@@ -99,8 +99,15 @@ async function generateWithGemini(request: AIGenerateRequest): Promise<AIGenerat
 }
 
 async function generateWithOllama(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  const baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434'
-  const response = await fetch(`${baseUrl}/api/chat`, {
+  if (process.env.ESCAPADE_LOCAL_AI_ENABLED !== 'true') throw new Error('Local planner provider is disabled')
+  const baseUrl = new URL(process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434')
+  if (baseUrl.protocol !== 'http:' || baseUrl.hostname !== '127.0.0.1' ||
+      baseUrl.username || baseUrl.password || baseUrl.pathname !== '/' || baseUrl.search || baseUrl.hash) {
+    throw new Error('Local planner provider must use an HTTP loopback origin')
+  }
+  const response = await fetch(new URL('/api/chat', baseUrl), {
+    redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -112,7 +119,9 @@ async function generateWithOllama(request: AIGenerateRequest): Promise<AIGenerat
   })
   if (!response.ok) throw new Error(`Ollama API error: ${response.statusText}`)
   const data = await response.json()
-  return { content: data.message.content, provider: 'ollama' }
+  const content = data?.message?.content
+  if (typeof content !== 'string' || !content.trim() || content.length > 8000) throw new Error('Invalid local planner response')
+  return { content, provider: 'ollama' }
 }
 
 // ── Contextual mock provider ──────────────────────────────────────────────────
@@ -242,7 +251,7 @@ export async function generateAIResponse(
       default:        return await generateWithMock(request)
     }
   } catch (error) {
-    console.error(`[AI Provider] Error with ${provider}:`, error)
+    console.error(`[AI Provider] Error with ${provider}:`, error instanceof Error ? error.name : 'Unknown error')
     if (provider !== 'mock') {
       console.log('[AI Provider] Falling back to mock')
       return await generateWithMock(request)

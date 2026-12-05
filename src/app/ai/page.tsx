@@ -21,7 +21,7 @@ type DraftApproval = {
   items: { eventId: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[];
 };
 
-interface Message { role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; }
+interface Message { role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; localModel?: boolean; }
 
 function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: string }) {
   const [status, setStatus] = useState<"ready" | "saving" | "saved" | "rejected">("ready");
@@ -192,6 +192,7 @@ function AIChat({ subject }: { subject: string | null }) {
   }]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [useLocalModel, setUseLocalModel] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   const [budgets, setBudgets] = useState<{ id: string; currency: string; startsAt: string; endsAt: string }[]>([]);
@@ -226,6 +227,7 @@ function AIChat({ subject }: { subject: string | null }) {
     const userMsg: Message = { role: "user", content: text, timestamp: new Date() };
     setMessages(m => [...m, userMsg]);
     setInput("");
+    setUseLocalModel(false);
     setLoading(true);
 
     try {
@@ -236,6 +238,7 @@ function AIChat({ subject }: { subject: string | null }) {
         headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject ?? "" },
         body: JSON.stringify({
           message: text,
+          useLocalModel,
           preferences: userProfile?.preferences || [],
           vibes: userProfile?.vibes || [],
           weeklyBudget: weeklySavingsGoal,
@@ -265,7 +268,7 @@ function AIChat({ subject }: { subject: string | null }) {
         const approval = signedIn && data.approvalId && data.approvalBudgetId && data.itinerary?.items?.length
           ? { budgetId: data.approvalBudgetId, operationId: data.approvalId, items: data.itinerary.items }
           : undefined;
-        setMessages(m => [...m, { role: "assistant", content: data.plan || data.message || "Sorry, I couldn't generate a plan.", timestamp: new Date(), approval }]);
+        setMessages(m => [...m, { role: "assistant", content: data.plan || data.message || "Sorry, I couldn't generate a plan.", timestamp: new Date(), approval, localModel: data.provider === "ollama" }]);
       } else {
         setMessages(m => [...m, { role: "assistant", content: "Hmm, something went wrong. Try again in a moment.", timestamp: new Date() }]);
       }
@@ -318,6 +321,7 @@ function AIChat({ subject }: { subject: string | null }) {
                 ? <MarkdownContent content={msg.content} />
                 : <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
               }
+              {msg.localModel && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Local model</p>}
               {subject && msg.approval && <ApproveItinerary draft={msg.approval} subject={subject} />}
               <p className={cn("text-[10px] mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "text-white/60")}>
                 {format(msg.timestamp, "h:mm a")}
@@ -340,6 +344,12 @@ function AIChat({ subject }: { subject: string | null }) {
         <div ref={endRef} />
       </div>
 
+      {signedIn && process.env.NEXT_PUBLIC_ESCAPADE_LOCAL_AI_ENABLED === "true" &&
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={useLocalModel} disabled={loading}
+            onChange={event => setUseLocalModel(event.target.checked)} />
+          Use the server’s local model for this message and recent conversation
+        </label>}
       {/* Starter prompts */}
       {messages.length <= 1 && (
         <div className="flex flex-wrap gap-2 mb-3">

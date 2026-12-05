@@ -20,3 +20,30 @@ test('planning without an authorized provider selection stays in the mock', asyn
     else process.env.AI_PROVIDER = previousProvider;
   }
 });
+
+test('local model selection requires an explicit server flag and stays on the configured loopback', async (t) => {
+  const flag = process.env.ESCAPADE_LOCAL_AI_ENABLED;
+  const base = process.env.OLLAMA_BASE_URL;
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ message: { content: 'Synthetic local response' } }));
+  const request = { messages: [{ role: 'user', content: 'Find events' }] };
+  try {
+    process.env.ESCAPADE_LOCAL_AI_ENABLED = 'false';
+    assert.equal((await generateAIResponse(request, 'ollama')).provider, 'mock');
+    process.env.ESCAPADE_LOCAL_AI_ENABLED = 'true';
+    process.env.OLLAMA_BASE_URL = 'http://example.test:11434';
+    assert.equal((await generateAIResponse(request, 'ollama')).provider, 'mock');
+    assert.equal(fetchMock.mock.callCount(), 0);
+    process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11435';
+    assert.equal((await generateAIResponse(request, 'ollama')).provider, 'ollama');
+    const [url, options] = fetchMock.mock.calls[0].arguments;
+    assert.equal(String(url), 'http://127.0.0.1:11435/api/chat');
+    assert.equal(options.redirect, 'error');
+    assert.ok(options.signal instanceof AbortSignal);
+  } finally {
+    if (flag === undefined) delete process.env.ESCAPADE_LOCAL_AI_ENABLED;
+    else process.env.ESCAPADE_LOCAL_AI_ENABLED = flag;
+    if (base === undefined) delete process.env.OLLAMA_BASE_URL;
+    else process.env.OLLAMA_BASE_URL = base;
+  }
+});
