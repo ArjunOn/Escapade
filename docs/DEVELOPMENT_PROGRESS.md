@@ -1358,3 +1358,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Browser-only planner entry no longer copies a non-USD list price into the USD cost field. It identifies the listed currency and requires an explicit USD amount. Synced schedule saves remain available without attaching a budget commitment.
 - Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium verified that the synthetic JPY listing leaves the USD field blank and disables browser-only save until entered. Its offline and online synced saves still produced one slot without a budget link.
+
+## M1/M4 browser-only catalog estimates and spending
+
+- Adding a listing to the browser-only planner stores the entered cost on the activity as an estimate. The dialog directs users to Budget to record a payment separately.
+- Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium created a browser-only activity with a USD 17.25 estimate and verified that the account's expense records did not change. Existing activity and expense records were preserved.

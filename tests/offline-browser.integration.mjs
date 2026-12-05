@@ -1594,6 +1594,28 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(catalogSlot.endsAt, savedListing.endDateTime);
     assert.equal(catalogSlot.budget, null);
     assert.equal(catalogSlot.operationId, queuedListing.operationId);
+    const beforeLocalSave = (await evaluate(browserState)).accounts[accountIds[0]];
+    await evaluate(`${addListing}.click()`);
+    await until(() => evaluate('Boolean(document.querySelector("dialog[open]"))'), 'browser-only listing dialog opened');
+    await evaluate(`(() => {
+      const modal = document.querySelector("dialog[open]");
+      const date = modal.querySelector("select");
+      date.value = date.options[date.options.length - 1].value;
+      date.dispatchEvent(new Event("change", { bubbles: true }));
+      for (const [selector, value] of [['input[type="time"]', "06:00"], ['input[type="number"]', "17.25"]]) {
+        const field = modal.querySelector(selector);
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    })()`);
+    await clickButton('Add to this browser');
+    await until(() => evaluate('!document.querySelector("dialog")'), 'browser-only listing saved');
+    const afterLocalSave = (await evaluate(browserState)).accounts[accountIds[0]];
+    const localListing = afterLocalSave.activities.find(activity => activity.originalEventId === savedListing.id);
+    assert.equal(localListing.cost, 17.25);
+    assert.equal(localListing.expenseId, undefined);
+    assert.deepEqual(afterLocalSave.expenses, beforeLocalSave.expenses);
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     const removeSaved = 'document.querySelector(\'button[aria-label="Remove Synthetic art itinerary saved far away from saved events"]\')';
     await until(() => evaluate(`Boolean(${removeSaved})`), 'accessible remove action');

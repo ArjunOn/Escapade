@@ -122,7 +122,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
       completed: false,
       location: event.locationName || event.city || undefined,
       originalEventId: event.id,
-    }, event.title);
+    });
 
     if (problem) {
       toast(problem, "error");
@@ -221,6 +221,9 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
             </a>
           )}
 
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Adding to this browser keeps the cost as an estimate. Record payments separately in Budget.
+          </p>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={() => dialog.current?.close()}
               className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
