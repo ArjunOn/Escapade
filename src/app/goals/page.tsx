@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
 import {
@@ -38,7 +38,8 @@ function progressPct(goal: Goal) {
   return Math.min((goal.currentValue / goal.targetValue) * 100, 100);
 }
 
-function GoalCard({ goal, onDelete, onCheckIn }: {
+function GoalCard({ goal, busy, onDelete, onCheckIn }: {
+  busy: boolean;
   goal: Goal;
   onDelete: (id: string) => void;
   onCheckIn: (id: string, delta: number) => void;
@@ -75,7 +76,7 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
               </span>
             )
           }
-          <button aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}
+          <button disabled={busy} aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}
             className="p-1 rounded-full hover:bg-red-50 hover:text-red-500 text-[var(--color-text-muted)] transition-colors">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -108,11 +109,11 @@ function GoalCard({ goal, onDelete, onCheckIn }: {
         {goal.syncedCompletion && <span className="text-xs">Counts synced completions</span>}
         {!done && !goal.syncedCompletion && (
           <div className="flex items-center gap-1 ml-auto">
-            <button onClick={() => onCheckIn(goal.id, -1)}
+            <button disabled={busy} aria-label={`Decrease progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, -1)}
               className="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]">
               −1
             </button>
-            <button onClick={() => onCheckIn(goal.id, 1)}
+            <button disabled={busy} aria-label={`Increase progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, 1)}
               className="px-2 py-1 text-xs rounded-lg font-medium text-white transition-colors"
               style={{ background: cat.color }}>
               +1 {goal.unit.split("-")[0]}
@@ -281,7 +282,9 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
   const [goalDraft, setGoalDraft] = useState<GoalTemplate | null>();
-  const [deleteError, setDeleteError] = useState("");
+  const [mutationError, setMutationError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mutating = useRef(false);
 
   const fetchGoals = useCallback(async () => {
     if (!signedIn) return;
@@ -312,31 +315,34 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
     await fetchGoals();
   };
 
-  const handleDelete = async (id: string) => {
-    setDeleteError("");
+  async function mutateGoal(id: string, delta?: number) {
+    const goal = goals.find(entry => entry.id === id);
+    if (!goal || mutating.current) return;
+    const deleting = delta === undefined;
+    const currentValue = Math.max(0, Math.min(goal.currentValue + (delta ?? 0), goal.targetValue));
+    mutating.current = true;
+    setBusy(true);
+    setMutationError("");
     try {
-      const response = await fetch(`/api/goals/${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!response.ok && response.status !== 404) throw new Error("Goal deletion failed");
-      setGoals(prev => prev.filter(goal => goal.id !== id));
+      const response = await fetch(`/api/goals/${encodeURIComponent(id)}`, deleting ? { method: "DELETE" } : {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentValue, status: currentValue >= goal.targetValue ? "completed" : "active" }),
+      });
+      if (deleting && (response.ok || response.status === 404)) {
+        setGoals(previous => previous.filter(entry => entry.id !== id));
+        return;
+      }
+      if (!response.ok) throw new Error("Goal mutation failed");
+      const { goal: persisted }: { goal: Goal } = await response.json();
+      setGoals(previous => previous.map(entry => entry.id === id ? persisted : entry));
     } catch {
-      setDeleteError("Could not delete the goal. Try again.");
+      setMutationError(deleting ? "Could not delete the goal. Try again." : "Could not update goal progress. Try again.");
+    } finally {
+      mutating.current = false;
+      setBusy(false);
     }
-  };
-
-  const handleCheckIn = async (id: string, delta: number) => {
-    const goal = goals.find(g => g.id === id);
-    if (!goal) return;
-    const newValue = Math.max(0, Math.min(goal.currentValue + delta, goal.targetValue));
-    const newStatus = newValue >= goal.targetValue ? "completed" : "active";
-    const res = await fetch(`/api/goals/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ currentValue: newValue, status: newStatus }),
-    });
-    if (res.ok) {
-      setGoals(prev => prev.map(g => g.id === id ? { ...g, currentValue: newValue, status: newStatus } : g));
-    }
-  };
+  }
 
   if (!signedIn) {
     return (
@@ -363,7 +369,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
         </button>
       </div>
 
-      {deleteError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{deleteError}</p>}
+      {mutationError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{mutationError}</p>}
 
       {/* Stats strip */}
       <div className="grid grid-cols-3 gap-3">
@@ -396,7 +402,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
                 <TrendingUp className="w-4 h-4" /> Short-Term Goals
               </h2>
               {shortTerm.map(g => (
-                <GoalCard key={g.id} goal={g} onDelete={handleDelete} onCheckIn={handleCheckIn} />
+                <GoalCard key={g.id} goal={g} busy={busy} onDelete={mutateGoal} onCheckIn={mutateGoal} />
               ))}
             </section>
           )}
@@ -408,7 +414,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
                 <Flag className="w-4 h-4" /> Long-Term Goals
               </h2>
               {longTerm.map(g => (
-                <GoalCard key={g.id} goal={g} onDelete={handleDelete} onCheckIn={handleCheckIn} />
+                <GoalCard key={g.id} goal={g} busy={busy} onDelete={mutateGoal} onCheckIn={mutateGoal} />
               ))}
             </section>
           )}
@@ -420,7 +426,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
                 <CheckCircle2 className="w-4 h-4" /> Completed 🎉
               </h2>
               {completed.map(g => (
-                <GoalCard key={g.id} goal={g} onDelete={handleDelete} onCheckIn={handleCheckIn} />
+                <GoalCard key={g.id} goal={g} busy={busy} onDelete={mutateGoal} onCheckIn={mutateGoal} />
               ))}
             </section>
           )}

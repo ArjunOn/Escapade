@@ -1168,6 +1168,25 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await evaluate(`(() => {
       const send = window.fetch.bind(window);
       window.fetch = (url, options) => {
+        if (String(url).startsWith("/api/goals/") && options?.method === "PATCH") {
+          window.fetch = send;
+          return Promise.resolve(new Response(null, { status: 503 }));
+        }
+        return send(url, options);
+      };
+    })()`);
+    const increaseGoal = `document.querySelector('button[aria-label="Increase progress for Save $100 for a weekend plan"]')`;
+    const templateGoalCard = `(${increaseGoal}).closest("section")`;
+    await evaluate(`${increaseGoal}.click()`);
+    await until(() => evaluate('document.querySelector("[role=alert]")?.textContent.includes("Could not update goal progress")'),
+      'failed check-in reports the error');
+    assert.equal(await evaluate(`${templateGoalCard}.textContent.includes("0 / 100 dollars")`), true);
+    await evaluate(`${increaseGoal}.click()`);
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars")`), 'retry shows the saved goal progress');
+
+    await evaluate(`(() => {
+      const send = window.fetch.bind(window);
+      window.fetch = (url, options) => {
         if (String(url).startsWith("/api/goals/") && options?.method === "DELETE") {
           window.fetch = send;
           return Promise.resolve(new Response(null, { status: 503 }));

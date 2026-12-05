@@ -1413,3 +1413,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Goals keeps the item visible when deletion fails and displays a retryable error. A successful deletion or a server response that the item is already absent removes it from the list.
 - The production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium injected HTTP 503, verified that the goal stayed visible, then retried successfully. Scoped lint reported one existing warning.
+
+## M1 goal check-in confirmation and retry
+
+- Goal check-ins display the record returned by the server. A failed check-in preserves the displayed value and reports an error. The page accepts one progress or deletion request at a time, and progress controls have descriptive names.
+- TypeScript and the full local verifier passed. Chromium injected HTTP 503 for a check-in, verified that progress stayed at zero, and retried to save progress of one. Scoped lint reported one existing warning.
