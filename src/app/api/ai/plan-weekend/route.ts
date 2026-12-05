@@ -1,3 +1,4 @@
+import { parsePlannerConversation } from "@/lib/ai-planner-input";
 import { availabilityIntervals } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
 import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
@@ -164,11 +165,10 @@ const INTENT_INSTRUCTIONS: Record<Intent, string> = {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-
-    const message: string     = body.message || "";
-    const userPrefs: string[] = body.preferences || [];
-    const vibes: string[]     = body.vibes || [];
+    const body = await request.json().catch(() => null);
+    const conversation = parsePlannerConversation(body);
+    if (!conversation) return NextResponse.json({ error: "Invalid planner conversation" }, { status: 400 });
+    const { message, preferences: userPrefs, vibes, conversationHistory } = conversation;
     const weeklyBudget        = body.weeklyBudget ?? 100;
     const totalSpent          = body.totalSpent   || 0;
     const budgetRemaining     = body.budgetRemaining ?? Math.max(weeklyBudget - totalSpent, 0);
@@ -177,9 +177,6 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
       return NextResponse.json({ error: "Invalid coordinates" }, { status: 400 });
     }
-    const conversationHistory: { role: "user" | "assistant"; content: string }[] =
-      (body.conversationHistory || []).slice(-6);
-
     const { intent, categoryHint } = detectIntent(message);
     const expectedSubject = request.headers.get("X-Escapade-Subject");
     const session = intent === "planning" || expectedSubject !== null

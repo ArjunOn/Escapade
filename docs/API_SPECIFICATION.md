@@ -67,6 +67,8 @@ Each listed planner slot has a budget field. It is null when there is no active 
 
 POST /api/v1/planner/itineraries applies an explicitly approved draft to an owned synced USD budget. Send budgetId, operationId (UUID), and up to six draft items with eventId, title, startsAt, endsAt, and amountMinor. The server reloads current catalog records and the exact budget, and PostgreSQL rechecks overlaps at insertion. The whole set of slots and commitments is saved together or rolled back. An identical retry returns 200 after the first 201. Changed catalog details, insufficient budget, or conflicts return 409.
 
+AI Planner accepts a nonempty message of up to 2,000 characters and up to six history entries with user or assistant roles. User history entries have the same limit, and assistant entries allow up to 8,000 characters. Invalid conversations return HTTP 400.
+
 AI Planner sends `X-Escapade-Subject` with the session it used to collect browser context. An empty value represents a guest. If the verified session differs, the planner returns HTTP 403 with `session_changed` before using that context.
 
 For an eligible signed-in draft, the planner returns an `approvalId` bound to the owner, budget, and original catalog items. Use it as `operationId` within 15 minutes for the initial save. The approval UI lets users omit activities and shows the exact selected total. Initial approval accepts a nonempty, unmodified subset. Retries preserve the same selection and ID. An identical completed request can replay after draft expiry when its saved slots and commitments are still valid. Requests may bind the verified session with `X-Escapade-Subject`.

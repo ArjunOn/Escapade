@@ -1468,3 +1468,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The browser sends occupied intervals without activity titles or prices and no longer fetches or forwards its own event catalog for AI chat. The server retrieves catalog listings for both drafting and general recommendations.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium captured a real planning request and checked the signed-in subject, interval fields, and absence of activity details and browser catalog fetches.
+
+## M2 bounded AI planner conversations
+
+- The AI request parser requires a nonempty message, bounds its length and context lists, and accepts only user or assistant history entries. Invalid conversations return HTTP 400 before provider selection. The browser uses the same message limit.
+- All 87 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP checked rejection of a non-user/non-assistant history role and an oversized prompt. Chromium was not rerun.

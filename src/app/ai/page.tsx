@@ -1,5 +1,6 @@
 "use client";
 
+import { maxPlannerMessageLength } from "@/lib/ai-planner-input";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
@@ -221,7 +222,7 @@ function AIChat({ subject }: { subject: string | null }) {
   const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek));
 
   const send = async (text: string) => {
-    if (!text.trim() || loading) return;
+    if (!text.trim() || text.length > maxPlannerMessageLength || loading) return;
     const userMsg: Message = { role: "user", content: text, timestamp: new Date() };
     setMessages(m => [...m, userMsg]);
     setInput("");
@@ -368,6 +369,7 @@ function AIChat({ subject }: { subject: string | null }) {
           aria-label="Planner message"
           value={input} onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); }}}
+          maxLength={maxPlannerMessageLength}
           placeholder="Ask me to plan your weekend, find events, or check your budget..."
           className="flex-1 px-4 py-3 rounded-2xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-white"
           disabled={loading}

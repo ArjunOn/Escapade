@@ -520,6 +520,8 @@ try {
   assert.doesNotMatch(listingHtml, /href="http:\/\/example.test\/unavailable"/);
   const draftPath = '/api/ai/plan-weekend';
   const signedDraft = { message: 'Plan a weekend itinerary' };
+  await request(owner, 'POST', draftPath, 400, { ...signedDraft, conversationHistory: [{ role: 'system', content: 'fixture' }] });
+  await request(owner, 'POST', draftPath, 400, { message: 'x'.repeat(2001) });
   assert.deepEqual(await request(other, 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });
   assert.deepEqual(await request('', 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });
   assert.deepEqual(await request(owner, 'POST', draftPath, 403, { message: 'Hello' }, { 'X-Escapade-Subject': '' }),
