@@ -1363,3 +1363,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Adding a listing to the browser-only planner stores the entered cost on the activity as an estimate. The dialog directs users to Budget to record a payment separately.
 - Scoped lint and the full local verifier passed, including the production build, two-account HTTP, Chromium, migration replay, schema parity, and restore. Chromium created a browser-only activity with a USD 17.25 estimate and verified that the account's expense records did not change. Existing activity and expense records were preserved.
+
+## M1/M4 preserve recorded expenses during browser planner reconciliation
+
+- Opening the dashboard no longer removes expenses whose descriptions start with Mission when their activities are absent. Mission initialization records an estimate on the activity without adding spending. Explicit legacy bookings retain the existing linked-expense behavior.
+- All 83 unit tests, scoped lint, and TypeScript passed. The first run exposed a regression in explicit legacy bookings, so that caller contract was restored before the passing run. Chromium and PostgreSQL were not rerun for this browser-store change.

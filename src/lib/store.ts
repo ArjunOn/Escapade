@@ -324,7 +324,7 @@ export const useAppStore = create<AppState>()(
                     originalEventId: event.id
                 };
 
-                if (get().addActivity(activity, "Mission: " + event.title)) return;
+                if (get().addActivity(activity)) return;
 
                 set((state) => {
                     const nextIds = [...(state.initializedEventIds || []), event.id];
@@ -382,26 +382,9 @@ export const useAppStore = create<AppState>()(
                 set((state) => {
                     const activeOriginalIds = state.activities.map(a => a.originalEventId).filter(Boolean) as string[];
                     const nextIds = state.initializedEventIds.filter(id => activeOriginalIds.includes(id));
-                    const activeMissionTitles = state.activities.map(a => a.title);
-                    const nextExpenses = state.expenses.filter(exp => {
-                        if (exp.description?.startsWith('Mission: ')) {
-                            const missionTitle = exp.description.replace('Mission: ', '');
-                            return activeMissionTitles.includes(missionTitle);
-                        }
-                        return true;
-                    });
-
                     return {
                         initializedEventIds: nextIds,
-                        expenses: nextExpenses,
-                        accounts: {
-                            ...state.accounts,
-                            [subject]: {
-                                ...state.accounts[subject],
-                                initializedEventIds: nextIds,
-                                expenses: nextExpenses
-                            }
-                        }
+                        accounts: { ...state.accounts, [subject]: { ...state.accounts[subject], initializedEventIds: nextIds } },
                     };
                 });
             },
