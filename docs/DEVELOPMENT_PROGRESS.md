@@ -1398,3 +1398,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Discover and the AI planner's browser budget use the current week. Discover's USD price limit and dashboard recommendation requests now ask the catalog for free listings or paid USD listings whose upper listed price fits. The optional API parameter retains the existing unscoped price query for older callers.
 - Scoped lint passed with one existing warning. The production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The first fixture also matched a globally visible virtual listing. The corrected test uses a dedicated category and checks a free listing, an out-of-budget USD range, and a JPY listing. Chromium was not rerun.
+
+## M1/M4 savings goal progress uses recorded progress
+
+- Goals displays saved progress values. Browser spending no longer appears as dollars saved or completes a savings goal. Goals at their target appear in the completed list only.
+- Scoped lint reported three existing warnings and zero errors. Production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium verified that a new USD 10 savings goal shows zero progress even when browser expenses exceed that amount.

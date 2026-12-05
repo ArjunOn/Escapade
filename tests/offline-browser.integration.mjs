@@ -1688,6 +1688,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return weekly?.textContent.includes("$12.34") && !weekly.textContent.includes("$135.79") &&
         document.body.textContent.includes("Synthetic previous-week expense");
     })()`), 'current browser budget excludes historical transactions while retaining their history');
+    const savingsTitle = 'Synthetic savings goal';
+    assert.equal(await evaluate(`fetch("/api/goals", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: ${JSON.stringify(savingsTitle)}, category: "budget", type: "short_term", targetValue: 10, unit: "dollars" }),
+    }).then(response => response.status)`), 201);
+    await send('Page.navigate', { url: origin + '/goals' });
+    const savingsCard = `[...document.querySelectorAll("section[aria-label]")].find(node => node.getAttribute("aria-label") === ${JSON.stringify(savingsTitle)})`;
+    await until(() => evaluate(`(${savingsCard})?.textContent.includes("0 / 10 dollars")`),
+      'recorded spending does not count as savings progress');
+    assert.equal(await evaluate(`(${savingsCard}).textContent.includes("0%")`), true);
+
 
     await evaluate(`(() => {
       const name = "escapade-v2-auth-storage";

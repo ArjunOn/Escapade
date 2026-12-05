@@ -1,6 +1,5 @@
 "use client";
 
-import { sumUsd } from "@/lib/usd-budget";
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
@@ -26,7 +25,7 @@ const UNITS = ["events", "check-ins", "dollars", "categories", "neighborhoods", 
 
 const SUGGESTED_GOALS = [
   { title: "Attend 4 events this month", type: "short_term" as const, category: "events", targetValue: 4, unit: "events", description: "Explore what your city has to offer" },
-  { title: "Stay under budget this weekend", type: "short_term" as const, category: "budget", targetValue: 100, unit: "dollars", description: "Track spending and hit your weekly goal" },
+  { title: "Save $100 for a weekend plan", type: "short_term" as const, category: "budget", targetValue: 100, unit: "dollars", description: "Log progress toward your savings target" },
   { title: "Try 5 different event categories", type: "long_term" as const, category: "exploration", targetValue: 5, unit: "categories", description: "Broaden your horizons with new experiences" },
   { title: "Check in to 50 events this year", type: "long_term" as const, category: "events", targetValue: 50, unit: "check-ins", description: "Build a rich history of weekend memories" },
 ];
@@ -270,7 +269,7 @@ export default function GoalsPage() {
 }
 
 function AccountGoals({ signedIn }: { signedIn: boolean }) {
-  const { activities, expenses, weeklySavingsGoal } = useAppStore();
+  const { activities } = useAppStore();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -289,23 +288,10 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
 
   useEffect(() => { fetchGoals(); }, [fetchGoals]);
 
-  // Auto-compute progress from local store for display
-  const enrichedGoals = goals.map(g => {
-    if (g.syncedCompletion) return g;
-    if (g.category === "events") {
-      return { ...g, currentValue: Math.min(g.currentValue, g.targetValue) };
-    }
-    if (g.category === "budget" && g.unit === "dollars") {
-      const spent = sumUsd(expenses.map(e => e.amount));
-      // For budget goals: remaining = target - spent (invert for display)
-      return { ...g, currentValue: Math.min(spent, g.targetValue) };
-    }
-    return g;
-  });
-
-  const shortTerm = enrichedGoals.filter(g => g.type === "short_term" && g.status === "active");
-  const longTerm = enrichedGoals.filter(g => g.type === "long_term" && g.status === "active");
-  const completed = enrichedGoals.filter(g => g.status === "completed" || progressPct(g) >= 100);
+  const completed = goals.filter(goal => goal.status === "completed" || progressPct(goal) >= 100);
+  const active = goals.filter(goal => goal.status === "active" && progressPct(goal) < 100);
+  const shortTerm = active.filter(goal => goal.type === "short_term");
+  const longTerm = active.filter(goal => goal.type === "long_term");
 
   const handleAdd = async (data: Omit<Goal, "id" | "currentValue" | "status" | "createdAt">) => {
     const res = await fetch("/api/goals", {
