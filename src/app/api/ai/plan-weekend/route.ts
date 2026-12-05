@@ -250,7 +250,7 @@ export async function POST(request: NextRequest) {
     try {
       allEvents = await findNearbyCatalog({ lat, lng, radius: 30, from: now, to: twoWeeksOut, limit: 150 });
     } catch {
-      allEvents = body.nearbyEvents || [];
+      allEvents = [];
     }
     const relevantEvents = retrieveRelevantEvents(
       allEvents, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
@@ -272,17 +272,12 @@ export async function POST(request: NextRequest) {
       ? `\n\nEvents retrieved (${relevantEvents.length} most relevant of ${allEvents.length} nearby):\n${relevantEvents.map(formatEvent).join("\n")}`
       : `\n\nNo nearby events in DB. Tell the user the catalog has no nearby events, then offer general ideas.`;
 
-    const currentPlanned = (body.currentActivities || [])
-      .map((a: { title: string; date: string; cost: number }) => `- ${a.title} (${a.date}, $${a.cost})`)
-      .join("\n");
-
     const systemPrompt = `You are Escapade's AI weekend planner — warm, knowledgeable, helping users discover real local events.
 
 User context:
 - Interests: ${userPrefs.join(", ") || "open to anything"}
 - Weekend vibes: ${vibes.join(", ") || "flexible"}
 - Weekly budget: $${weeklyBudget} | Spent: $${totalSpent} | Remaining: $${budgetRemaining}
-- Already planned: ${currentPlanned || "nothing yet"}
 ${eventsBlock}
 
 Detected query intent: ${intent}

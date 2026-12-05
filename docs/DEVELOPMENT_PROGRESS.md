@@ -1463,3 +1463,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The AI Planner sends the subject that supplied its browser context. The API rejects a different verified session before using that context. Guest requests identify themselves explicitly, while requests without the header retain the existing API behavior.
 - Scoped lint, production build, synthetic two-account HTTP, and disposable PostgreSQL migration and restore passed. HTTP checked signed-in success, signed-out and switched-account rejection, and explicit guest success. The first fixture referenced a header variable before initialization. The corrected run passed. Chromium was not rerun.
+
+## M2 minimize browser context sent for AI planning
+
+- The browser sends occupied intervals without activity titles or prices and no longer fetches or forwards its own event catalog for AI chat. The server retrieves catalog listings for both drafting and general recommendations.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. Chromium captured a real planning request and checked the signed-in subject, interval fields, and absence of activity details and browser catalog fetches.

@@ -6,7 +6,6 @@ import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 import { PlannerMemorySettings } from "@/components/features/planner/PlannerMemorySettings";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
-import type { CatalogEvent } from "@/lib/types/catalog";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
@@ -229,12 +228,8 @@ function AIChat({ subject }: { subject: string | null }) {
     setLoading(true);
 
     try {
-      // Fetch nearby events for context
       const userLat = userProfile?.lat ?? 42.3314;
       const userLng = userProfile?.lng ?? -83.0458;
-      const evRes = await fetch(`/api/events?lat=${userLat}&lng=${userLng}&days=14&limit=40`);
-      const evData = evRes.ok ? await evRes.json() : { events: [] };
-
       const res = await fetch("/api/ai/plan-weekend", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject ?? "" },
@@ -248,22 +243,6 @@ function AIChat({ subject }: { subject: string | null }) {
           budgetId: budgetId || null,
           lat: userLat,
           lng: userLng,
-          nearbyEvents: (evData.events || []).slice(0, 40).map((e: CatalogEvent) => ({
-            id: e.id,
-            title: e.title,
-            startDateTime: e.startDateTime,
-            cost: e.cost,
-            costMax: e.costMax,
-            currency: e.currency,
-            endDateTime: e.endDateTime,
-            isFree: e.isFree ?? e.cost === 0,
-            locationName: e.locationName,
-            category: e.category,
-            description: e.description || "",
-            url: e.url,
-            lat: e.lat,
-            lng: e.lng,
-          })),
           occupied: activities.flatMap(activity => {
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
             const candidates = localSlotInstants(activity.date, activity.startTime, timeZone);
@@ -274,7 +253,6 @@ function AIChat({ subject }: { subject: string | null }) {
               startsAt: candidates[0], endsAt: new Date(end).toISOString(),
             }] : [];
           }),
-          currentActivities: activities.map(a => ({ title: a.title, date: a.date, cost: a.cost })),
           conversationHistory: messages.slice(-6).map(m => ({ role: m.role, content: m.content })),
         }),
       });

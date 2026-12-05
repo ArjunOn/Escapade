@@ -1774,6 +1774,36 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate('document.querySelector("h1")?.textContent === "AI Planner"'), 'second account AI planner loaded');
     assert.equal(await evaluate('document.body.textContent.includes("0 activities")'), true);
     await openPlannerAs(0);
+    await send('Page.navigate', { url: origin + '/ai' });
+    await until(() => evaluate('document.querySelector("h1")?.textContent === "AI Planner"'), 'owner AI planner loaded');
+    await evaluate(`(() => {
+      const send = window.fetch.bind(window);
+      window.aiPlanningInput = null;
+      window.aiCatalogFetches = 0;
+      window.fetch = (url, options) => {
+        if (String(url).startsWith("/api/events?")) window.aiCatalogFetches++;
+        if (url === "/api/ai/plan-weekend" && options?.method === "POST") {
+          const input = JSON.parse(options.body);
+          window.aiPlanningInput = {
+            occupiedCount: input.occupied.length,
+            intervalFields: Object.keys(input.occupied[0]).sort(),
+            includesActivityDetails: Object.hasOwn(input, "currentActivities"),
+            includesCatalog: Object.hasOwn(input, "nearbyEvents"),
+            ownerBound: options.headers["X-Escapade-Subject"] === ${JSON.stringify(accountIds[0])},
+          };
+        }
+        return send(url, options);
+      };
+    })()`);
+    await clickButton('Plan my perfect Saturday with $50');
+    await until(() => evaluate('Boolean(window.aiPlanningInput)'), 'AI receives minimized planning context');
+    const aiPlanningInput = await evaluate('window.aiPlanningInput');
+    assert.ok(aiPlanningInput.occupiedCount > 0);
+    assert.deepEqual(aiPlanningInput.intervalFields, ['endsAt', 'startsAt']);
+    assert.equal(aiPlanningInput.includesActivityDetails, false);
+    assert.equal(aiPlanningInput.includesCatalog, false);
+    assert.equal(aiPlanningInput.ownerBound, true);
+    assert.equal(await evaluate('window.aiCatalogFetches'), 0);
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
       method: "POST", headers: { "Content-Type": "application/json" },
