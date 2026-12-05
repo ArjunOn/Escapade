@@ -28,7 +28,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     };
     const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations] = await Promise.all([
+      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
         costMinor: true, baseCost: true, lat: true, lng: true, createdAt: true } }),
@@ -78,10 +78,11 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         id: true, inventoryId: true, quantity: true, expiresAt: true, releasedAt: true, confirmedAt: true,
         cancelledAt: true, quoteCurrency: true, quoteTotalMinor: true,
       } }),
+      tx.planningGroupReport.findMany({ where: owned, ...page, select: { groupId: true, category: true, createdAt: true } }),
     ]);
     const collections = [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations];
+      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports];
     const hasMore = collections.some(rows => rows.length > limit);
     if (part === undefined && hasMore) return { outcome: "too_large" } as const;
     for (const rows of collections) if (rows.length > limit) rows.pop();
@@ -90,7 +91,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
       ...(part !== undefined && { pagination: { part, nextPart: hasMore ? part + 1 : null } }),
       privacy: { devices, grants, grantAccesses, deletionRequests },
       legacy: { weekends, plannedActivities, budgetHistory },
-      groups: { ownedGroups, memberships, publications, expenseShares: shares
+      groups: { ownedGroups, memberships, publications, reports: groupReports, expenseShares: shares
         .filter(({ allocation }) => allocation._count.shares === allocation.participantCount)
         .map(({ allocationId, amountMinor, allocation }) => ({
           allocationId, groupId: allocation.groupId, amountMinor: amountMinor.toString(), currency: allocation.sourceExpense.period.currency,

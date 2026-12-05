@@ -1473,6 +1473,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Accept invitation');
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer") &&
         !${groupPanel}.textContent.includes("viewer invitation")`), 'private invitation accepted');
+      await evaluate(`[...${groupPanel}.querySelectorAll("summary")]
+        .find(node => node.textContent === "Report a concern about Browser private group").click()`);
+      await evaluate(`${groupPanel}.querySelector('select[name="category"]').value = "SPAM"`);
+      await clickButton('Submit group report');
+      await until(() => evaluate(`${groupPanel}.querySelector('[role="status"]')?.textContent === "Group report submitted."`),
+        'private group report accepted');
       await openPlannerAs(0);
       await send('Page.navigate', { url: origin + '/budget' });
       await until(() => evaluate(`[...document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? []]

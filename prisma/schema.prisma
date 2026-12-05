@@ -32,6 +32,7 @@ model User {
   marketplaceReservationAllowed Boolean @default(false)
   privatePlanningGroupAllowed Boolean @default(false)
   adultEligibilityVerified Boolean @default(false)
+  planningGroupReports PlanningGroupReport[]
   plannerMemories PlannerMemory[]
   itineraryDrafts ItineraryDraft[]
   budgetLogs   BudgetLog[]
@@ -154,8 +155,30 @@ model PlanningGroup {
   itineraryItems GroupItineraryItem[]
   expenseAllocations GroupExpenseAllocation[]
   expenseOperations GroupExpenseOperation[]
+  reports PlanningGroupReport[]
 
   @@index([ownerId])
+}
+
+model PlanningGroupReport {
+  id String @id @default(cuid())
+  groupId String?
+  userId String
+  category PlanningGroupReportCategory
+  createdAt DateTime @default(now())
+  group PlanningGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId, category])
+  @@index([userId, id])
+}
+
+enum PlanningGroupReportCategory {
+  HARASSMENT
+  UNSAFE_ACTIVITY
+  PRIVACY
+  SPAM
+  OTHER
 }
 
 model GroupExpenseAllocation {

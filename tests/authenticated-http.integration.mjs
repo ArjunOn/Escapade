@@ -126,6 +126,8 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
+  ESCAPADE_GROUP_REPORTS_ENABLED: 'true',
+  NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
   ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
   ESCAPADE_EVENT_INGESTION_SOURCES: '',
@@ -221,6 +223,7 @@ try {
     await startApp(missingDatabase.toString(), 'false', 'false', 'false');
     await request('', 'POST', '/api/v1/reservations', 404, {});
     await request('', 'GET', '/api/v1/planning-groups', 404);
+    await request('', 'POST', '/api/v1/planning-groups/reports', 404, {});
     await request('', 'POST', transportPath, 404, {});
     await verifyHealth(503, 'unhealthy');
     // PostgreSQL cannot bind an identifier. This name contains only a fixed prefix and random hex.
@@ -935,9 +938,15 @@ try {
   });
   const inviteeSubject = { 'X-Escapade-Subject': users[1].id };
   const invite = { groupId: privateGroup.group.id, memberSubject: users[1].id, role: 'VIEWER' };
+  const reportsPath = groupPath + '/reports';
+  const report = { groupId: invite.groupId, category: 'PRIVACY' };
+  await request('', 'POST', reportsPath, 401, report);
+  await request(other, 'POST', reportsPath, 403, report, ownerSubject);
+  await request(other, 'POST', reportsPath, 404, report, inviteeSubject);
   await request(other, 'PUT', groupPath, 404, { ...invite, memberSubject: users[0].id }, inviteeSubject);
   await request(owner, 'PUT', groupPath, 204, invite, ownerSubject);
   const firstInvite = (await request(other, 'GET', groupPath, 200, undefined, inviteeSubject)).groups[0].invitation.id;
+  await request(other, 'POST', reportsPath, 404, report, inviteeSubject);
   await request(owner, 'PUT', groupPath, 204, invite, ownerSubject);
   assert.equal((await request(other, 'GET', groupPath, 200, undefined, inviteeSubject)).groups[0].invitation.id, firstInvite);
   await request(other, 'DELETE', groupPath, 404, { ...invite, confirmed: true }, inviteeSubject);
@@ -950,6 +959,14 @@ try {
   await request(owner, 'PATCH', groupPath, 404, membership, ownerSubject);
   await request(other, 'PATCH', groupPath, 404, { ...membership, invitationId: crypto.randomUUID() }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 204, membership, inviteeSubject);
+  await request(other, 'POST', reportsPath, 400, { ...report, category: 'unknown' }, inviteeSubject);
+  await request(other, 'POST', reportsPath, 413, { ...report, extra: 'x'.repeat(4096) }, inviteeSubject);
+  await Promise.all([1, 2].map(() => request(other, 'POST', reportsPath, 204, report, inviteeSubject)));
+  assert.equal(await fixtureDb.planningGroupReport.count({ where: { groupId: invite.groupId } }), 1);
+  const ownReports = (await request(other, 'GET', accountExport, 200, undefined, inviteeSubject)).groups.reports;
+  assert.equal(ownReports.length, 1);
+  assert.equal(ownReports[0].category, 'PRIVACY');
+  assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).groups.reports, []);
   const memberPage = await request(other, 'GET', groupPath, 200, undefined, inviteeSubject);
   assert.deepEqual(memberPage.groups, [{ id: membership.groupId, name: groupDraft.name, role: 'VIEWER' }]);
   const groupItinerary = groupPath + '/itinerary';
@@ -1000,6 +1017,7 @@ try {
   assert.notEqual(replacementAllocation.allocationId, allocated.allocationId);
   await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
   await fixtureDb.user.update({ where: { id: invitee.id }, data: { adultEligibilityVerified: false } });
+  await request(other, 'POST', reportsPath, 404, report, inviteeSubject);
   assert.deepEqual(await request(owner, "GET", shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
   await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);

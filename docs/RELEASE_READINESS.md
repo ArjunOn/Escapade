@@ -35,6 +35,8 @@ The disposable loopback database supports a retention rehearsal with `node scrip
 | Optional features | Keep external ingestion, weather, AI providers, PS AIA transport, live marketplace and protected-user activation gated until the relevant security, privacy, consent, cost and operational evidence exists. Review build-time public flags as well as runtime configuration. |
 | Operational ownership | Assign responsibility for readiness, support, access and security incidents, rollback, and recovery before inviting a cohort. Establish a review point before expansion. |
 
+Keep group reporting off until the release owner approves the operator review process, response ownership, moderation retention, and the restricted database roles for report access. The migration enables row-level security for the reports table. The local fixture uses the disposable database owner, so role permissions require separate release evidence.
+
 ## Monitor and recover
 
 Probe `GET /api/health` for HTTP 200 and the documented status payload. A 503 indicates the application could not query its configured database. Check authentication, core planner mutations, account isolation, and sync separately with authorized test accounts because the readiness probe checks database connectivity without contacting Auth. Record the candidate version, time, symptom and outcome. Keep user details, credentials, and raw provider payloads out of shared evidence.

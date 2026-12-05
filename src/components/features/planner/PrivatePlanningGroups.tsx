@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { PrivateGroupExpenseShares } from "./PrivateGroupExpenseShares";
 import { PrivateGroupItinerary } from "./PrivateGroupItinerary";
+import { groupReportCategories } from "@/lib/group-report-categories";
 
 type Group = { id: string; name: string; role: "OWNER" | "VIEWER" | "EDITOR";
   invitation?: { id: string; expiresAt: string } };
@@ -77,6 +78,27 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
     }
   }
 
+  async function reportGroup(event: FormEvent<HTMLFormElement>, groupId: string) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const category = new FormData(form).get("category");
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await fetch(endpoint + "/reports", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject },
+        body: JSON.stringify({ groupId, category }),
+      });
+      if (!result.ok) throw new Error();
+      form.reset();
+      setNotice("Group report submitted.");
+    } catch {
+      setError("Could not submit the group report. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = name.trim();
@@ -107,6 +129,18 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
           {openShares === group.id && <PrivateGroupExpenseShares groupId={group.id} subject={subject} />}
           {openItinerary === group.id && <PrivateGroupItinerary key={from + to} groupId={group.id}
             role={group.role} subject={subject} from={from} to={to} />}
+          {process.env.NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED === "true" && <details>
+            <summary>Report a concern about {group.name}</summary>
+            <form className="space-y-2" onSubmit={event => void reportGroup(event, group.id)}>
+              <label className="block text-sm">Reason
+                <select name="category" required defaultValue="" className="ml-2 rounded border px-2 py-1">
+                  <option value="">Choose a reason</option>
+                  {Object.entries(groupReportCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <button type="submit" className="btn-secondary" disabled={busy}>Submit group report</button>
+            </form>
+          </details>}
         </>}
         {group.role === "OWNER" && <details className="space-y-2">
           <summary>Manage {group.name} invitations</summary>
