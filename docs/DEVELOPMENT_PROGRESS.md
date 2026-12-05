@@ -1373,3 +1373,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Complete Week archives activities from the displayed browser week only. It keeps other weeks, expense records, and journal entries, and totals only expenses in the archived date range. Insights shows the saved activity details and continues to display earlier summary-only history.
 - All 84 unit tests, scoped lint, and TypeScript passed. The store test verifies week boundaries, retained records, and a repeated archive without new activities. Insights had one existing lint warning. Chromium and PostgreSQL were not rerun for this change.
+
+## M1/M4 browser week archive end-to-end verification
+
+- Chromium verified the Complete Week confirmation, movement of the displayed week’s activity into history, retention of the other week’s activity, expense and journal entry, and expansion of the archived activity in Insights.
+- Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration replay, schema parity, and restore passed. The fixture used only synthetic records.

@@ -1637,6 +1637,48 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await evaluate(`(() => {
       const name = "escapade-v2-auth-storage";
       const envelope = JSON.parse(localStorage.getItem(name));
+      const account = envelope.state.accounts[${JSON.stringify(accountIds[0])}];
+      const today = new Date();
+      const later = new Date(today);
+      later.setDate(later.getDate() + 14);
+      account.activities.push(...[
+        ["archive-this-week", "Synthetic activity to archive", today],
+        ["keep-later-week", "Synthetic activity to retain", later],
+      ].map(([id, title, date]) => ({
+        id, title, category: "Events", date: date.toLocaleDateString("en-CA"), startTime: "07:00",
+        durationMinutes: 30, cost: 0, completed: false,
+      })));
+      account.expenses.push({ id: "keep-planner-expense", amount: 12.34, category: "Events",
+        description: "Synthetic retained expense", date: today.toISOString() });
+      account.journalEntries.push({ id: "keep-planner-journal", title: "Synthetic retained note",
+        content: "Keep this entry after archiving", date: today.toISOString() });
+      localStorage.setItem(name, JSON.stringify(envelope));
+    })()`);
+    await openPlannerAs(0);
+    await evaluate(`window.confirm = message => {
+      window.weekArchivePrompt = message;
+      return true;
+    }`);
+    await clickButton('Complete Week');
+    await until(() => evaluate('document.body.textContent.includes("Week archived to history.")'), 'week archive confirmed');
+    assert.match(await evaluate('window.weekArchivePrompt'), /Expenses and journal entries stay in place/);
+    const afterArchive = (await evaluate(browserState)).accounts[accountIds[0]];
+    assert.ok(afterArchive.history[0].archivedActivities.some(activity => activity.id === 'archive-this-week'));
+    assert.ok(!afterArchive.activities.some(activity => activity.id === 'archive-this-week'));
+    assert.ok(afterArchive.activities.some(activity => activity.id === 'keep-later-week'));
+    assert.ok(afterArchive.expenses.some(expense => expense.id === 'keep-planner-expense'));
+    assert.ok(afterArchive.journalEntries.some(entry => entry.id === 'keep-planner-journal'));
+    await send('Page.navigate', { url: origin + '/insights' });
+    await until(() => evaluate('location.pathname === "/insights" && document.body.textContent.includes("Mission History")'),
+      'browser week history shown in Insights');
+    const archivedDetails = '[...document.querySelectorAll("details")].find(item => item.querySelector("summary")?.textContent === "Archived activities")';
+    await evaluate(`(${archivedDetails}).querySelector("summary").click()`);
+    assert.equal(await evaluate(`(${archivedDetails}).open &&
+      (${archivedDetails}).innerText.includes("Synthetic activity to archive")`), true);
+    console.log('Verified Chromium selected-week archive, retained records and Insights history.');
+    await evaluate(`(() => {
+      const name = "escapade-v2-auth-storage";
+      const envelope = JSON.parse(localStorage.getItem(name));
       const ids = ${JSON.stringify(accountIds)};
       const emails = ${JSON.stringify(emails)};
       envelope.state.legacyAccounts = Object.fromEntries(emails.map((email, index) => [email, envelope.state.accounts[ids[index]]]));
