@@ -24,6 +24,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     const eligible = { privatePlanningGroupAllowed: true, adultEligibilityVerified: true, authUserId: { not: null } } as const;
     const readableGroup: Prisma.PlanningGroupWhereInput = {
       owner: eligible,
+      suspendedAt: null,
       OR: [{ ownerId: userId }, { members: { some: { ...owned, state: "ACTIVE", user: eligible } } }],
     };
     const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,

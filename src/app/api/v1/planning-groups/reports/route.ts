@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     if (!actor) return error("group_unavailable", 404);
     const accepted = await db.$transaction(async tx => {
       if (!(await lockPlanningGroup(tx, groupId)).length ||
-          !await hasPlanningGroupPermission(tx, groupId, actor.id, "read")) return false;
+          !await hasPlanningGroupPermission(tx, groupId, actor.id, "report")) return false;
       await tx.planningGroupReport.createMany({ data: { groupId, userId: actor.id, category }, skipDuplicates: true });
       return true;
     });

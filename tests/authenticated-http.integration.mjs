@@ -1061,6 +1061,34 @@ try {
   assert.deepEqual(await request(other, 'GET', shareList, 200, undefined, inviteeSubject), { shares: [{ ...memberShare, canWithdraw: false }], nextCursor: null });
   assert.deepEqual(await request(other, 'GET', shareList + '&after=' + allocated.allocationId, 200, undefined, inviteeSubject),
     { shares: [], nextCursor: null });
+  await request(other, 'POST', reportsPath, 204, { ...report, category: 'HARASSMENT' }, inviteeSubject);
+  const [safetyReport] = (await request(reviewer, 'GET', reviewPath, 200, undefined, reviewerSubject)).reports;
+  const suspend = { groupId: membership.groupId, id: safetyReport.id, action: 'suspend_group',
+    operationId: crypto.randomUUID(), confirmed: true };
+  await request(owner, 'PATCH', reviewPath, 404, suspend, ownerSubject);
+  await request(reviewer, 'PATCH', reviewPath, 404, suspend, reviewerSubject);
+  await request(reviewer, 'PATCH', reviewPath, 204, { id: safetyReport.id, action: 'escalate', confirmed: true }, reviewerSubject);
+  const beforePause = await request(owner, 'POST', groupItinerary, 200, share, ownerSubject);
+  await Promise.all([1, 2].map(() => request(reviewer, 'PATCH', reviewPath, 204, suspend, reviewerSubject)));
+  assert.equal((await request(other, 'GET', groupPath, 200, undefined, inviteeSubject)).groups[0].suspended, true);
+  await request(other, 'GET', itineraryQuery, 404, undefined, inviteeSubject);
+  await request(owner, 'POST', groupItinerary, 404, share, ownerSubject);
+  await request(other, 'GET', shareQuery, 404, undefined, inviteeSubject);
+  await request(owner, 'POST', groupExpenses, 404, split, ownerSubject);
+  await request(owner, 'PUT', groupPath, 404, invite, ownerSubject);
+  const pausedArchive = (await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).groups;
+  assert.deepEqual(pausedArchive.publications, []);
+  assert.deepEqual(pausedArchive.expenseShares, []);
+  await request(other, 'POST', reportsPath, 204, report, inviteeSubject);
+  await request(owner, 'DELETE', groupItinerary, 204,
+    { groupId: membership.groupId, itemId: beforePause.item.id, confirmed: true }, ownerSubject);
+  const resume = { groupId: membership.groupId, action: 'resume_group', operationId: crypto.randomUUID(), confirmed: true };
+  await request(secondReviewer, 'PATCH', reviewPath, 204, resume, secondReviewerSubject);
+  await request(reviewer, 'PATCH', reviewPath, 204, suspend, reviewerSubject);
+  assert.deepEqual(await request(other, 'GET', shareQuery, 200, undefined, inviteeSubject), { share: memberShare });
+  assert.equal(await fixtureDb.planningGroupSafetyAction.count({ where: { groupId: membership.groupId } }), 2);
+  await request(secondReviewer, 'PATCH', reviewPath, 204,
+    { id: safetyReport.id, action: 'resolve_escalation', confirmed: true }, secondReviewerSubject);
   const allocationWithdrawal = { groupId: membership.groupId, allocationId: allocated.allocationId, confirmed: true };
   await request(owner, 'DELETE', groupExpenses, 400, { ...allocationWithdrawal, confirmed: false }, ownerSubject);
   await request(other, 'DELETE', groupExpenses, 404, allocationWithdrawal, inviteeSubject);

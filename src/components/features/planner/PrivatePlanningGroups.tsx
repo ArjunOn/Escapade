@@ -7,6 +7,7 @@ import { PrivateGroupItinerary } from "./PrivateGroupItinerary";
 import { groupReportCategories } from "@/lib/group-report-categories";
 
 type Group = { id: string; name: string; role: "OWNER" | "VIEWER" | "EDITOR";
+  suspended?: true;
   invitation?: { id: string; expiresAt: string } };
 type GroupPage = { groups: Group[]; nextCursor: string | null; canCreate: boolean };
 const endpoint = "/api/v1/planning-groups";
@@ -117,7 +118,8 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
     {page.groups.length > 0 && <ul className="space-y-2">
       {page.groups.map(group => <li key={group.id} className="space-y-2 border-b border-[var(--color-border)] pb-2">
         <p>{group.name} · {group.role.toLowerCase()}{group.invitation && " invitation"}</p>
-        {!group.invitation && <>
+        {group.suspended && <p>Group sharing is paused.</p>}
+        {!group.invitation && !group.suspended && <>
           <button type="button" className="btn-secondary" aria-expanded={openItinerary === group.id}
             onClick={() => setOpenItinerary(current => current === group.id ? null : group.id)}>
             {openItinerary === group.id ? "Hide itinerary" : "View itinerary"} for {group.name}
@@ -129,7 +131,8 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
           {openShares === group.id && <PrivateGroupExpenseShares groupId={group.id} subject={subject} />}
           {openItinerary === group.id && <PrivateGroupItinerary key={from + to} groupId={group.id}
             role={group.role} subject={subject} from={from} to={to} />}
-          {process.env.NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED === "true" && <details>
+        </>}
+        {!group.invitation && process.env.NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED === "true" && <details>
             <summary>Report a concern about {group.name}</summary>
             <form className="space-y-2" onSubmit={event => void reportGroup(event, group.id)}>
               <label className="block text-sm">Reason
@@ -140,8 +143,7 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
               </label>
               <button type="submit" className="btn-secondary" disabled={busy}>Submit group report</button>
             </form>
-          </details>}
-        </>}
+        </details>}
         {group.role === "OWNER" && <details className="space-y-2">
           <summary>Manage {group.name} invitations</summary>
           <form className="space-y-2" onSubmit={event => {
@@ -178,7 +180,7 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
           </div>}
         </details>}
         {group.invitation
-          ? <button type="button" className="btn-secondary" disabled={busy}
+          ? <button type="button" className="btn-secondary" disabled={busy || group.suspended}
             onClick={() => void modify("PATCH", { groupId: group.id, invitationId: group.invitation?.id })}>Accept invitation</button>
           : group.role !== "OWNER" && (confirmDeparture === group.id
             ? <div className="space-y-2">

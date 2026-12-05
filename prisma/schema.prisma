@@ -156,8 +156,22 @@ model PlanningGroup {
   expenseAllocations GroupExpenseAllocation[]
   expenseOperations GroupExpenseOperation[]
   reports PlanningGroupReport[]
+  suspendedAt DateTime?
+  safetyActions PlanningGroupSafetyAction[]
 
   @@index([ownerId])
+}
+
+model PlanningGroupSafetyAction {
+  groupId String
+  operationId String @db.Uuid
+  operatorSubject String @db.Uuid
+  reportId String?
+  suspended Boolean
+  createdAt DateTime @default(now())
+  group PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, operationId])
 }
 
 model PlanningGroupReport {

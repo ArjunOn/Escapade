@@ -1578,3 +1578,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Operators can move a pending report into an escalation queue and resolve it after follow-up. The report retains both the escalating operator and the resolver. Stale actions cannot bypass the queue state. Unresolved escalations remain outside reviewed-report retention. Existing records retain their state after migration 46.
 - Scoped lint, production build with TypeScript, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP tested retries, conflicting transitions and different operators. Chromium exercised confirmation and movement through both queues. Unit tests were not rerun for this workflow change. External follow-up and group or account enforcement remain open.
+
+## M5 reversible private-group sharing suspension
+
+- An allowlisted operator can pause sharing through a confirmed action tied to an unresolved escalated report. Resume is a separate confirmed action. Both serialize with group mutations and write an audit record. Migration 47 leaves existing groups active. During a pause, reporting and owned retraction remain available, and the group summary identifies the pause.
+- Scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified blocked sharing, reads, invitations and archive projections, continued reporting and retraction, restored access, and a stale retry that did not reapply the pause. Browser and unit tests were not rerun. The operator screen has no suspension controls yet. Production enforcement criteria and audit retention remain open.

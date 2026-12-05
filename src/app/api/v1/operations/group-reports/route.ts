@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
 import { groupReportReviewEnabled, isGroupReportOperator } from "@/lib/group-report-operators";
+import { changeGroupSuspension } from "@/lib/group-suspension";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
 const reportId = /^[a-z0-9]{1,100}$/;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const groupIdPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const pageSize = 25;
 
 async function handle(request: NextRequest) {
@@ -35,6 +38,20 @@ async function handle(request: NextRequest) {
 
     const payload = await readBoundedJson(request.body, 4096);
     if (payload.outcome === "too_large") return error("request_too_large", 413);
+    if (payload.outcome === "ready" && (payload.body?.action === "suspend_group" || payload.body?.action === "resume_group")) {
+      const { action, groupId, operationId, id, confirmed } = payload.body;
+      const suspending = action === "suspend_group";
+      if (confirmed !== true || typeof groupId !== "string" || !groupIdPattern.test(groupId) ||
+          typeof operationId !== "string" || !uuid.test(operationId) ||
+          (suspending ? typeof id !== "string" || !reportId.test(id) : id !== undefined)) {
+        return error("invalid_group_safety_action", 400);
+      }
+      const outcome = await changeGroupSuspension(db, {
+        groupId, operationId: operationId.toLowerCase(), operatorSubject: user.id.toLowerCase(), reportId: suspending ? id : null,
+      });
+      if (outcome === "saved") return new NextResponse(null, { status: 204, headers });
+      return outcome === "missing" ? error("group_or_report_unavailable", 404) : error("group_state_changed", 409);
+    }
     if (payload.outcome !== "ready" || typeof payload.body?.id !== "string" ||
         !reportId.test(payload.body.id) || payload.body.confirmed !== true) return error("invalid_review", 400);
     const { id, action } = payload.body;

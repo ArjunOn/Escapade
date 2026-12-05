@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PlanningGroupRole, type PrismaClient } from "@prisma/client";
 
-type Permission = "read" | "edit" | "manage_members";
+type Permission = "read" | "edit" | "manage_members" | "report";
 const invitationLifetimeMs = 7 * 86_400_000;
 
 export async function lockEligibleGroupAccounts(db: Pick<PrismaClient, "$queryRaw">, ids: readonly string[]) {
@@ -54,16 +54,17 @@ export async function listPrivatePlanningGroups(
     orderBy: { id: "asc" },
     take: limit + 1,
     select: {
-      id: true, name: true, ownerId: true,
+      id: true, name: true, ownerId: true, suspendedAt: true,
       members: { where: membership, select: { state: true, role: true, invitationId: true, invitationExpiresAt: true } },
     },
   }), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-  const groups = rows.slice(0, limit).map(({ id, name, ownerId, members }) => {
-    if (ownerId === actorId) return { id, name, role: "OWNER" as const };
+  const groups = rows.slice(0, limit).map(({ id, name, ownerId, members, suspendedAt }) => {
+    const summary = { id, name, ...(suspendedAt && { suspended: true as const }) };
+    if (ownerId === actorId) return { ...summary, role: "OWNER" as const };
     const member = members[0];
     if (!member) return null;
-    if (member.state === "ACTIVE") return { id, name, role: member.role };
-    return { id, name, role: member.role, invitation: { id: member.invitationId, expiresAt: member.invitationExpiresAt } };
+    if (member.state === "ACTIVE") return { ...summary, role: member.role };
+    return { ...summary, role: member.role, invitation: { id: member.invitationId, expiresAt: member.invitationExpiresAt } };
   }).filter(group => group !== null);
   return { groups, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
 }
@@ -74,6 +75,7 @@ export async function hasPlanningGroupPermission(
   const group = await db.planningGroup.findFirst({
     where: {
       id: groupId,
+      ...(permission !== "report" && { suspendedAt: null }),
       OR: [
         { ownerId: actorId },
         ...(permission === "manage_members" ? [] : [{
@@ -90,7 +92,7 @@ export async function hasPlanningGroupPermission(
 }
 
 export function lockPlanningGroup(tx: Prisma.TransactionClient, groupId: string) {
-  return tx.$queryRaw<{ ownerId: string }[]>`SELECT "ownerId" FROM "PlanningGroup" WHERE id = ${groupId} FOR UPDATE`;
+  return tx.$queryRaw<{ ownerId: string; suspendedAt: Date | null }[]>`SELECT "ownerId", "suspendedAt" FROM "PlanningGroup" WHERE id = ${groupId} FOR UPDATE`;
 }
 
 export async function invitePlanningGroupMember(
@@ -99,7 +101,7 @@ export async function invitePlanningGroupMember(
 ) {
   return db.$transaction(async tx => {
     const [group] = await lockPlanningGroup(tx, groupId);
-    if (group?.ownerId !== ownerId || ownerId === inviteeId ||
+    if (group?.ownerId !== ownerId || group.suspendedAt || ownerId === inviteeId ||
         !await lockEligibleGroupAccounts(tx, [ownerId, inviteeId])) return null;
     const key = { groupId, userId: inviteeId };
     const existing = await tx.planningGroupMember.findUnique({ where: { groupId_userId: key } });
@@ -123,7 +125,7 @@ export async function acceptPlanningGroupInvitation(
 ) {
   return db.$transaction(async tx => {
     const [group] = await lockPlanningGroup(tx, groupId);
-    if (!group || !await lockEligibleGroupAccounts(tx, [group.ownerId, actorId])) return false;
+    if (!group || group.suspendedAt || !await lockEligibleGroupAccounts(tx, [group.ownerId, actorId])) return false;
     const result = await tx.planningGroupMember.updateMany({
       where: { groupId, userId: actorId, state: "INVITED", invitationId,
         invitationExpiresAt: { gt: asOf ?? new Date() }, user: { authUserId: { not: null } } },
