@@ -519,6 +519,12 @@ try {
   assert.match(listingHtml, /Confirm with source/);
   assert.doesNotMatch(listingHtml, /href="http:\/\/example.test\/unavailable"/);
   const draftPath = '/api/ai/plan-weekend';
+  const signedDraft = { message: 'Plan a weekend itinerary' };
+  assert.deepEqual(await request(other, 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });
+  assert.deepEqual(await request('', 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });
+  assert.deepEqual(await request(owner, 'POST', draftPath, 403, { message: 'Hello' }, { 'X-Escapade-Subject': '' }),
+    { code: 'session_changed' });
+  await request('', 'POST', draftPath, 200, signedDraft, { 'X-Escapade-Subject': '' });
   await request(owner, 'POST', draftPath, 400, { message: 'Plan an itinerary', lat: 91 });
   for (const [lat, lng, eventId] of [[0, 0, 'zero-coordinates'], [10, 179.9, 'date-line']]) {
     const geographicDraft = await request(owner, 'POST', draftPath, 200, {
@@ -597,7 +603,7 @@ try {
     { startsAt: 'invalid', endsAt: 'invalid' },
   ] });
   assert.deepEqual(conflictDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-after-occupied-time']);
-  const draft = await request(owner, 'POST', draftPath, 200, planning);
+  const draft = await request(owner, 'POST', draftPath, 200, planning, { 'X-Escapade-Subject': users[0].id });
   assert.equal(draft.provider, 'deterministic');
   assert.equal(draft.approvalBudgetId, created.budget.id);
   assert.deepEqual(draft.itinerary.items.map(item => item.eventId), ['http-itinerary-available']);

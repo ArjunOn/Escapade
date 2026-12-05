@@ -237,7 +237,7 @@ function AIChat({ subject }: { subject: string | null }) {
 
       const res = await fetch("/api/ai/plan-weekend", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject ?? "" },
         body: JSON.stringify({
           message: text,
           preferences: userProfile?.preferences || [],
@@ -279,7 +279,9 @@ function AIChat({ subject }: { subject: string | null }) {
         }),
       });
 
-      if (res.ok) {
+      if (res.status === 403) {
+        setMessages(m => [...m, { role: "assistant", content: "Your session changed. Reopen the planner before trying again.", timestamp: new Date() }]);
+      } else if (res.ok) {
         const data = await res.json();
         const approval = signedIn && data.approvalId && data.approvalBudgetId && data.itinerary?.items?.length
           ? { budgetId: data.approvalBudgetId, operationId: data.approvalId, items: data.itinerary.items }

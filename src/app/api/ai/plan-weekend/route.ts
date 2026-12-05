@@ -181,6 +181,18 @@ export async function POST(request: NextRequest) {
       (body.conversationHistory || []).slice(-6);
 
     const { intent, categoryHint } = detectIntent(message);
+    const expectedSubject = request.headers.get("X-Escapade-Subject");
+    const session = intent === "planning" || expectedSubject !== null
+      ? await (await createServerSupabaseClient()).auth.getUser()
+      : null;
+    if (session?.error && session.error.name !== "AuthSessionMissingError") {
+      return NextResponse.json({ error: "Could not verify planner session" }, { status: 503 });
+    }
+    const user = session?.data.user ?? null;
+    if (expectedSubject !== null && expectedSubject !== (user?.id ?? "")) {
+      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+    }
+
 
     const now = new Date();
     const twoWeeksOut = new Date(now.getTime() + 14 * 86_400_000);
@@ -189,11 +201,6 @@ export async function POST(request: NextRequest) {
       const budgetId = body.budgetId ?? null;
       if (budgetId !== null && (typeof budgetId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(budgetId))) {
         return NextResponse.json({ error: "Invalid budget" }, { status: 400 });
-      }
-      const supabase = await createServerSupabaseClient();
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError && authError.name !== "AuthSessionMissingError") {
-        return NextResponse.json({ error: "Could not verify planner session" }, { status: 503 });
       }
       const actor = user ? await resolveAppUser(prisma.user, user) : null;
       const constraints = actor ? await loadItineraryConstraints(prisma, actor.id, budgetId, now, twoWeeksOut) : null;

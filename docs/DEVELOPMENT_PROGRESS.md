@@ -1458,3 +1458,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Planner and AI Planner hold browser state from a different account out of the signed-in view. The Planner remounts its form on account change, and a freshly cleared browser store still allows the privacy confirmation to appear.
 - Scoped lint, production build, two-account HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that the second account’s AI Planner showed no browser activities. The first run exposed a hidden confirmation after clearing local data. The corrected run verified that confirmation and account cleanup.
+
+## M0/M2 AI planner browser context session binding
+
+- The AI Planner sends the subject that supplied its browser context. The API rejects a different verified session before using that context. Guest requests identify themselves explicitly, while requests without the header retain the existing API behavior.
+- Scoped lint, production build, synthetic two-account HTTP, and disposable PostgreSQL migration and restore passed. HTTP checked signed-in success, signed-out and switched-account rejection, and explicit guest success. The first fixture referenced a header variable before initialization. The corrected run passed. Chromium was not rerun.
