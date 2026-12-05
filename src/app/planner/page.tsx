@@ -22,22 +22,14 @@ import {
   format, startOfWeek, addDays, isSameDay, parseISO, addWeeks, subWeeks
 } from "date-fns";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
+import { setPlannerWeekStart, usePlannerWeekStart, weekdays } from "@/lib/planner-week-preference";
 import { useBrowserLocales } from "@/lib/browser-locales";
 import type { Category } from "@/lib/types";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6am–11pm
-const weekStartKey = "escapade-planner-week-start";
 const temperatureUnitKey = "escapade-planner-temperature-unit";
 const plannerPresentationChanged = "escapade-planner-presentation-changed";
 type TemperatureUnit = "fahrenheit" | "celsius";
-type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-const weekdays: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
-
-function readWeekStart(): Weekday {
-  const value = localStorage.getItem(weekStartKey);
-  return value !== null && /^[0-6]$/.test(value) ? Number(value) as Weekday : 1;
-}
-
 function readTemperatureUnit(): TemperatureUnit {
   return localStorage.getItem(temperatureUnitKey) === "celsius" ? "celsius" : "fahrenheit";
 }
@@ -81,7 +73,7 @@ export default function PlannerPage() {
       }),
     };
   }, [browserLocales, temperatureUnit]);
-  const weekStartsOn = useSyncExternalStore<Weekday>(subscribePlannerPresentation, readWeekStart, () => 1);
+  const weekStartsOn = usePlannerWeekStart();
   const [weekDate, setWeekDate] = useState(() => new Date());
   const weekStart = useMemo(() => startOfWeek(weekDate, { weekStartsOn }), [weekDate, weekStartsOn]);
   const nextWeekStart = useMemo(() => addDays(weekStart, 7), [weekStart]);
@@ -162,10 +154,7 @@ export default function PlannerPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-sm text-[var(--color-text-secondary)]">Week starts on{" "}
-            <select value={weekStartsOn} aria-controls="planner-week" className="btn-secondary" onChange={event => {
-              localStorage.setItem(weekStartKey, event.target.value);
-              window.dispatchEvent(new Event(plannerPresentationChanged));
-            }}>
+            <select value={weekStartsOn} aria-controls="planner-week" className="btn-secondary" onChange={event => setPlannerWeekStart(event.target.value)}>
               {weekdays.map(day => <option key={day} value={day}>
                 {presentation.fullWeekday.format(Date.UTC(2024, 0, 7 + day))}
               </option>)}

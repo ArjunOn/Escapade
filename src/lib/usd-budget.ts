@@ -37,6 +37,14 @@ export function summarizeUsdBudget(limit: number, expenses: readonly { amount: n
   };
 }
 
+export function expensesInRange<T extends { date?: string }>(expenses: readonly T[], range: { from: Date; to: Date }) {
+  return expenses.filter(expense => {
+    if (!expense.date) return false;
+    const date = parseISO(expense.date);
+    return date >= range.from && date < range.to;
+  });
+}
+
 export function summarizePlannerBudget(
   limit: number,
   expenses: readonly { id: string; amount: number; date?: string }[],
@@ -46,11 +54,7 @@ export function summarizePlannerBudget(
   const recordedExpenses = new Set(expenses.map(({ id }) => id));
   const outstanding = sumCents(activities.filter(({ expenseId }) =>
     expenseId === undefined || !recordedExpenses.has(expenseId)).map(({ cost }) => cost));
-  const spending = range ? expenses.filter(expense => {
-    if (!expense.date) return false;
-    const date = parseISO(expense.date);
-    return date >= range.from && date < range.to;
-  }) : expenses;
+  const spending = range ? expensesInRange(expenses, range) : expenses;
   const balance = legacyCents(limit) - sumCents(spending.map(({ amount }) => amount)) - outstanding;
   return {
     outstanding: Number(outstanding) / 100,

@@ -1648,8 +1648,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         id, title, category: "Events", date: date.toLocaleDateString("en-CA"), startTime: "07:00",
         durationMinutes: 30, cost: 0, completed: false,
       })));
-      account.expenses.push({ id: "keep-planner-expense", amount: 12.34, category: "Events",
-        description: "Synthetic retained expense", date: today.toISOString() });
+      const previousWeek = new Date(today);
+      previousWeek.setDate(previousWeek.getDate() - 7);
+      account.expenses = [
+        { id: "keep-planner-expense", amount: 12.34, category: "Events",
+          description: "Synthetic retained expense", date: today.toISOString() },
+        { id: "keep-previous-expense", amount: 123.45, category: "Events",
+          description: "Synthetic previous-week expense", date: previousWeek.toISOString() },
+      ];
       account.journalEntries.push({ id: "keep-planner-journal", title: "Synthetic retained note",
         content: "Keep this entry after archiving", date: today.toISOString() });
       localStorage.setItem(name, JSON.stringify(envelope));
@@ -1676,6 +1682,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate(`(${archivedDetails}).open &&
       (${archivedDetails}).innerText.includes("Synthetic activity to archive")`), true);
     console.log('Verified Chromium selected-week archive, retained records and Insights history.');
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate(`(() => {
+      const weekly = [...document.querySelectorAll("h2")].find(node => node.textContent === "Browser budget this week")?.closest(".card");
+      return weekly?.textContent.includes("$12.34") && !weekly.textContent.includes("$135.79") &&
+        document.body.textContent.includes("Synthetic previous-week expense");
+    })()`), 'current browser budget excludes historical transactions while retaining their history');
+
     await evaluate(`(() => {
       const name = "escapade-v2-auth-storage";
       const envelope = JSON.parse(localStorage.getItem(name));

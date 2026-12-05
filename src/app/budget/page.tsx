@@ -1,6 +1,7 @@
 "use client";
 
-import { sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
+import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
+import { expensesInRange, sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
 import { SyncedBudgetPanel } from "@/components/features/budget/SyncedBudgetPanel";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,20 +30,22 @@ export default function BudgetPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ amount: "", category: "Events" as Category, description: "", date: format(new Date(), "yyyy-MM-dd") });
 
+  const currentWeek = useCurrentPlannerWeek();
+  const weeklyExpenses = useMemo(() => expensesInRange(expenses, currentWeek), [expenses, currentWeek]);
   const { totalSpent, remaining } = useMemo(
-    () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
+    () => summarizeUsdBudget(weeklySavingsGoal, weeklyExpenses), [weeklySavingsGoal, weeklyExpenses]);
   const pct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
 
   const byCategory = useMemo(() => {
     const groups = new Map<Category, number[]>();
-    for (const { category, amount } of expenses) {
+    for (const { category, amount } of weeklyExpenses) {
       const values = groups.get(category) ?? [];
       values.push(amount);
       groups.set(category, values);
     }
     return Array.from(groups, ([category, values]) => [category, sumUsd(values)] as const)
       .sort((a, b) => b[1] - a[1]);
-  }, [expenses]);
+  }, [weeklyExpenses]);
 
   const submit = () => {
     const amt = parseFloat(form.amount);
@@ -61,7 +64,7 @@ export default function BudgetPage() {
       {/* Budget Overview Card */}
       <div className="card p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Browser budget</h2>
+          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Browser budget this week</h2>
           {editingGoal ? (
             <div className="flex items-center gap-2">
               <span className="text-sm text-[var(--color-text-secondary)]">$</span>
@@ -107,7 +110,7 @@ export default function BudgetPage() {
       {/* Category breakdown */}
       {byCategory.length > 0 && (
         <div className="card p-4 space-y-3">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">By Category</h2>
+          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">This week by category</h2>
           {byCategory.map(([cat, amt]) => (
             <div key={cat} className="flex items-center gap-3">
               <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: CAT_COLORS[cat] || "#9aa0a6" }} />

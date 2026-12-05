@@ -1,7 +1,8 @@
 "use client";
 
 import { formatCatalogPrice } from "@/lib/catalog-price";
-import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
+import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import type { ScoredEvent } from "@/lib/recommendation-engine";
 import type { Activity } from "@/lib/types";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -204,6 +205,11 @@ export default function Dashboard() {
   const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
   const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
   const canSaveEvents = currentSubject === user?.id;
+  const currentWeek = useCurrentPlannerWeek();
+  const { totalSpent, remaining: budgetRemaining } = useMemo(
+    () => summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)),
+    [weeklySavingsGoal, expenses, currentWeek],
+  );
 
   useEffect(() => { if (currentSubject) syncStore(); }, [currentSubject, syncStore]);
 
@@ -237,18 +243,17 @@ export default function Dashboard() {
     if (!userProfile || !user?.id) return;
     try {
       const { fetchAndScoreRecommendations } = await import("@/services/recommendation-service");
-      const { remaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
       const results = await fetchAndScoreRecommendations({
         userPreferences: userProfile.preferences || [],
         userVibes: userProfile.vibes || [],
-        weeklyBudgetRemaining: remaining,
+        weeklyBudgetRemaining: budgetRemaining,
         userLat: userProfile?.lat ?? DEFAULT_LAT,
         userLng: userProfile?.lng ?? DEFAULT_LNG,
         availabilityWindows: availabilityWindows || [],
       }, 4, signal);
       if (!signal.aborted) setRanking({ userId: user.id, events: results });
     } catch (_) {}
-  }, [user?.id, userProfile, expenses, weeklySavingsGoal, availabilityWindows]);
+  }, [user?.id, userProfile, budgetRemaining, availabilityWindows]);
 
   useEffect(() => {
     if (!user || !userProfile?.onboardingCompleted) return;
@@ -257,8 +262,6 @@ export default function Dashboard() {
     return () => controller.abort();
   }, [user, userProfile, fetchRecommendations]);
 
-  const { totalSpent, remaining: budgetRemaining } = useMemo(
-    () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
   const budgetPct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
   const upcomingActivities = useMemo(() =>
     activities.filter(a => !a.completed).slice(0, 5), [activities]);

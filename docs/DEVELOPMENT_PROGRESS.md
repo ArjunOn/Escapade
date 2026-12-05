@@ -1388,3 +1388,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The browser planner subtracts expenses dated within the displayed week. A linked payment from a different week still counts as evidence that an activity was paid, so its estimate does not become outstanding again. The planner uses the same week boundaries for the displayed activities and archive action.
 - All 85 unit tests, scoped lint, and TypeScript passed. The new test covers both week boundaries, a linked earlier payment, and an unpaid estimate. Chromium and PostgreSQL were not rerun for this change.
+
+## M1/M4 current-week dashboard and browser budget
+
+- The dashboard budget, dashboard recommendation budget input, and browser Budget overview use the current week under the same browser week-start preference as the Planner. Budget category totals use the same dates. The transactions list retains earlier expenses.
+- All 85 unit tests, TypeScript, and the full local verifier passed. Scoped lint reported three existing warnings and no errors. Chromium verified that an earlier expense remains visible in transaction history without contributing to the current-week amount.
