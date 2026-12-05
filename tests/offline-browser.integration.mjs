@@ -1578,22 +1578,35 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Withdraw ' + editorTitle);
       await clickButton('Confirm withdraw activity');
       await until(() => evaluate(`${groupPanel}.textContent.includes("Shared activity withdrawn.")`), 'editor withdrew their publication');
+      await setFixtureSession(fixture.reviewCookie);
+      await send('Page.navigate', { url: origin + '/operations/group-reports' });
+      await until(() => evaluate(`document.querySelector("#group-report-heading")?.textContent === "Group report review" &&
+        document.querySelector("#group-report-heading")?.parentElement.textContent.includes("Spam")`), 'operator review queue displays pending report');
+      await clickButton('Acknowledge report');
+      await clickButton('Cancel');
+      await clickButton('Escalate report');
+      await clickButton('Confirm escalation');
+      await until(() => evaluate(`document.body?.textContent.includes("Report escalated.") &&
+        document.body.textContent.includes("No pending reports on this page.")`), 'escalated report leaves the pending queue');
+      await clickButton('Escalated reports');
+      await clickButton('Pause group sharing');
+      await clickButton('Confirm pause');
+      await until(() => evaluate('document.body?.textContent.includes("Group sharing paused.")'), 'group sharing paused from operator screen');
+      await clickButton('Resolve escalation');
+      await clickButton('Confirm resolution');
+      await until(() => evaluate(`document.body?.textContent.includes("Escalation resolved.") &&
+        document.body.textContent.includes("No escalated reports on this page.")`), 'resolved report leaves the escalation queue');
+      await openPlannerAs(1);
+      await until(() => evaluate('document.body?.textContent.includes("Group sharing is paused.")'), 'member sees paused group');
+      assert.equal(await evaluate('document.body.textContent.includes("View itinerary for Browser private group")'), false);
+      await setFixtureSession(fixture.reviewCookie);
+      await send('Page.navigate', { url: origin + '/operations/group-reports' });
+      await clickButton('Paused groups');
+      await clickButton('Resume group sharing');
+      await clickButton('Confirm resume');
+      await until(() => evaluate(`document.body?.textContent.includes("Group sharing resumed.") &&
+        document.body.textContent.includes("No paused groups on this page.")`), 'resolved group remains discoverable for resume');
     });
-    await setFixtureSession(fixture.reviewCookie);
-    await send('Page.navigate', { url: origin + '/operations/group-reports' });
-    await until(() => evaluate(`document.querySelector("#group-report-heading")?.textContent === "Group report review" &&
-      document.querySelector("#group-report-heading")?.parentElement.textContent.includes("Spam")`), 'operator review queue displays pending report');
-    await clickButton('Acknowledge report');
-    await clickButton('Cancel');
-    await clickButton('Escalate report');
-    await clickButton('Confirm escalation');
-    await until(() => evaluate(`document.body?.textContent.includes("Report escalated.") &&
-      document.body.textContent.includes("No pending reports on this page.")`), 'escalated report leaves the pending queue');
-    await clickButton('Escalated reports');
-    await clickButton('Resolve escalation');
-    await clickButton('Confirm resolution');
-    await until(() => evaluate(`document.body?.textContent.includes("Escalation resolved.") &&
-      document.body.textContent.includes("No escalated reports on this page.")`), 'resolved report leaves the escalation queue');
     await openPlannerAs(0);
     console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));

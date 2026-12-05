@@ -24,6 +24,15 @@ async function handle(request: NextRequest) {
     if (request.method === "GET") {
       const after = request.nextUrl.searchParams.get("after");
       const queue = request.nextUrl.searchParams.get("queue");
+      if (queue === "suspended") {
+        if (after !== null && !groupIdPattern.test(after)) return error("invalid_cursor", 400);
+        const rows = await db.planningGroup.findMany({
+          where: { suspendedAt: { not: null }, ...(after !== null && { id: { gt: after } }) },
+          select: { id: true, suspendedAt: true }, orderBy: { id: "asc" }, take: pageSize + 1,
+        });
+        return NextResponse.json({ groups: rows.slice(0, pageSize),
+          nextCursor: rows.length > pageSize ? rows[pageSize - 1].id : null }, { headers });
+      }
       if (after !== null && !reportId.test(after)) return error("invalid_cursor", 400);
       if (queue !== null && queue !== "escalated") return error("invalid_queue", 400);
       const rows = await db.planningGroupReport.findMany({
@@ -39,15 +48,18 @@ async function handle(request: NextRequest) {
     const payload = await readBoundedJson(request.body, 4096);
     if (payload.outcome === "too_large") return error("request_too_large", 413);
     if (payload.outcome === "ready" && (payload.body?.action === "suspend_group" || payload.body?.action === "resume_group")) {
-      const { action, groupId, operationId, id, confirmed } = payload.body;
+      const { action, groupId, operationId, id, confirmed, expectedSuspendedAt } = payload.body;
       const suspending = action === "suspend_group";
+      const observedTime = typeof expectedSuspendedAt === "string" ? new Date(expectedSuspendedAt) : null;
       if (confirmed !== true || typeof groupId !== "string" || !groupIdPattern.test(groupId) ||
           typeof operationId !== "string" || !uuid.test(operationId) ||
-          (suspending ? typeof id !== "string" || !reportId.test(id) : id !== undefined)) {
+          (suspending ? typeof id !== "string" || !reportId.test(id) || expectedSuspendedAt !== undefined
+            : id !== undefined || !observedTime || !Number.isFinite(+observedTime) || observedTime.toISOString() !== expectedSuspendedAt)) {
         return error("invalid_group_safety_action", 400);
       }
       const outcome = await changeGroupSuspension(db, {
-        groupId, operationId: operationId.toLowerCase(), operatorSubject: user.id.toLowerCase(), reportId: suspending ? id : null,
+        groupId, operationId: operationId.toLowerCase(), operatorSubject: user.id.toLowerCase(),
+        reportId: suspending ? id : null, expectedSuspendedAt: observedTime,
       });
       if (outcome === "saved") return new NextResponse(null, { status: 204, headers });
       return outcome === "missing" ? error("group_or_report_unavailable", 404) : error("group_state_changed", 409);

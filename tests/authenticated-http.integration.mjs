@@ -1082,9 +1082,19 @@ try {
   await request(other, 'POST', reportsPath, 204, report, inviteeSubject);
   await request(owner, 'DELETE', groupItinerary, 204,
     { groupId: membership.groupId, itemId: beforePause.item.id, confirmed: true }, ownerSubject);
-  const resume = { groupId: membership.groupId, action: 'resume_group', operationId: crypto.randomUUID(), confirmed: true };
+  const pausedPath = reviewPath + '?queue=suspended';
+  await request(owner, 'GET', pausedPath, 404, undefined, ownerSubject);
+  const { groups: pausedGroups } = await request(secondReviewer, 'GET', pausedPath, 200, undefined, secondReviewerSubject);
+  assert.deepEqual(pausedGroups.map(group => group.id), [membership.groupId]);
+  const resume = { groupId: membership.groupId, action: 'resume_group', operationId: crypto.randomUUID(), confirmed: true,
+    expectedSuspendedAt: pausedGroups[0].suspendedAt };
+  await request(secondReviewer, 'PATCH', reviewPath, 409, {
+    ...resume, expectedSuspendedAt: new Date(Date.parse(resume.expectedSuspendedAt) - 1).toISOString(),
+  }, secondReviewerSubject);
   await request(secondReviewer, 'PATCH', reviewPath, 204, resume, secondReviewerSubject);
   await request(reviewer, 'PATCH', reviewPath, 204, suspend, reviewerSubject);
+  assert.deepEqual(await request(secondReviewer, 'GET', pausedPath, 200, undefined, secondReviewerSubject),
+    { groups: [], nextCursor: null });
   assert.deepEqual(await request(other, 'GET', shareQuery, 200, undefined, inviteeSubject), { share: memberShare });
   assert.equal(await fixtureDb.planningGroupSafetyAction.count({ where: { groupId: membership.groupId } }), 2);
   await request(secondReviewer, 'PATCH', reviewPath, 204,
