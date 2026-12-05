@@ -415,6 +415,7 @@ try {
         { ...catalogEvent('money exact', hour), lat: 60, lng: 60, cost: 10.75 },
         { ...catalogEvent('money high range', hour), lat: 60, lng: 60, cost: 5, costMax: 11.5 },
         { ...catalogEvent('money foreign', hour), lat: 60, lng: 60, cost: 1, currency: 'EUR' },
+        { ...catalogEvent('no admission', hour), lat: 60, lng: 60, cost: 0, isFree: true },
         { ...catalogEvent('unavailable', hour + hourMs), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000),
           url: 'http://example.test/unavailable', imageUrl: 'http://example.test/unavailable.png' },
         catalogEvent('printmaking', hour + 60_000),
@@ -530,6 +531,13 @@ try {
   assert.match(pricing.plan, /Within budget:\*\*[\s\S]*money exact/);
   assert.match(pricing.plan, /Over budget \(skipping\):\*\*[\s\S]*money high range/);
   assert.match(pricing.plan, /Price not comparable to your USD budget:\*\*[\s\S]*money foreign/);
+  const freeEvents = await request(owner, 'POST', draftPath, 200, {
+    message: 'What free events are happening this weekend?', lat: 60, lng: 60,
+  });
+  assert.equal(freeEvents.intent, 'free_events');
+  assert.match(freeEvents.plan, /no admission/);
+  assert.doesNotMatch(freeEvents.plan, /money exact|money foreign|money high range/);
+
   await request(owner, 'POST', draftPath, 400, { ...signedDraft, conversationHistory: [{ role: 'system', content: 'fixture' }] });
   await request(owner, 'POST', draftPath, 400, { message: 'x'.repeat(2001) });
   assert.deepEqual(await request(other, 'POST', draftPath, 403, signedDraft, { 'X-Escapade-Subject': users[0].id }), { code: 'session_changed' });

@@ -1478,3 +1478,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Budget comparisons use the upper listed USD price and retain cents. Other currencies and unknown prices are identified separately in budget responses. Personalized recommendation results use a USD affordability filter before ranking.
 - All 87 unit tests, scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. The synthetic HTTP fixture checks a USD 10.75 listing at the budget boundary, a USD range above it, and a EUR listing. Chromium was not rerun.
+
+## M2 free-event queries filter before ranking
+
+- The free-event starter prompt routes to free-event discovery even when it mentions the weekend. Explicit itinerary requests retain deterministic planning. The server removes paid listings before ranking free-event results.
+- Scoped lint, production build, two-account HTTP, and disposable PostgreSQL migration replay, schema parity, and restore passed. HTTP verified the real starter phrase returned the synthetic free listing and omitted three paid listings. Chromium was not rerun.

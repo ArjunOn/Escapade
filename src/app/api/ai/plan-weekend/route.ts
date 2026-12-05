@@ -35,14 +35,14 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
 
 function detectIntent(message: string): { intent: Intent; categoryHint?: string } {
   const m = message.toLowerCase();
-  for (const [cat, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    if (keywords.some(kw => m.includes(kw))) {
-      if (/plan|schedule|itinerary/.test(m)) return { intent: "planning", categoryHint: cat };
-      return { intent: "category_search", categoryHint: cat };
-    }
+  const categoryHint = Object.entries(CATEGORY_KEYWORDS).find(([, keywords]) =>
+    keywords.some(keyword => m.includes(keyword)))?.[0];
+  if (/\b(?:plan|schedule|itinerary|my saturday|my sunday)\b/.test(m)) return { intent: "planning", categoryHint };
+  if (/\bfree(?:\s+\w+){0,2}\s+(?:events?|things?|activities|activity|stuff)\b|no.?cost|zero.?cost/.test(m)) {
+    return { intent: "free_events", categoryHint };
   }
-  if (/plan|schedule|itinerary|my saturday|my sunday|this weekend/.test(m)) return { intent: "planning" };
-  if (/free\s*(event|thing|activity|stuff)|no.?cost|zero.?cost/.test(m))    return { intent: "free_events" };
+  if (categoryHint) return { intent: "category_search", categoryHint };
+  if (/this weekend/.test(m)) return { intent: "planning" };
   if (/budget|afford|cheap|how much|spent|money|cost|price/.test(m))         return { intent: "budget_check" };
   if (/recommend|suggest|what should|what can i do|ideas|options/.test(m))   return { intent: "recommendations" };
   return { intent: "general_chat" };
@@ -250,10 +250,12 @@ export async function POST(request: NextRequest) {
     } catch {
       allEvents = [];
     }
-    const candidates = intent === "recommendations" ? allEvents.filter(event => {
+    const candidates = allEvents.filter(event => {
+      if (intent === "free_events") return event.isFree;
+      if (intent !== "recommendations") return true;
       const price = catalogUsdUpperPrice(event);
       return price !== null && price <= budgetRemaining;
-    }) : allEvents;
+    });
     const relevantEvents = retrieveRelevantEvents(
       candidates, message, userPrefs, vibes, budgetRemaining, categoryHint, 10,
     );
