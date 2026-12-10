@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
-import { merchantApplicationFields, merchantOnboardingEnabled } from "@/lib/merchant-application";
-import { isAllowlistedOperator } from "@/lib/operator-subject";
+import { isMerchantReviewer, merchantApplicationFields, merchantReviewEnabled } from "@/lib/merchant-application";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -11,13 +10,13 @@ const limit = 25;
 
 async function handle(request: NextRequest) {
   const error = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
-  if (!merchantOnboardingEnabled() || process.env.ESCAPADE_MERCHANT_REVIEW_ENABLED !== "true") return error("not_found", 404);
+  if (!merchantReviewEnabled()) return error("not_found", 404);
   try {
     const client = await createServerSupabaseClient();
     const { data: { user }, error: authError } = await client.auth.getUser();
     if (!user || authError) return error("unauthorized", 401);
     if (request.headers.get("X-Escapade-Subject") !== user.id) return error("session_changed", 403);
-    if (!isAllowlistedOperator(user.id, process.env.ESCAPADE_MERCHANT_REVIEW_SUBJECTS)) return error("not_found", 404);
+    if (!isMerchantReviewer(user.id)) return error("not_found", 404);
     const otherApplicant = { user: { authUserId: { not: user.id } } };
 
     if (request.method === "GET") {

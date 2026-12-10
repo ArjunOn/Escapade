@@ -16,7 +16,8 @@ const PUBLIC_ROUTES = [
 ];
 
 // Routes that require auth but NOT completed onboarding
-const ONBOARDING_EXEMPT = ["/onboarding", "/auth/complete", "/operations/group-reports", "/operations/inventory"];
+const ONBOARDING_EXEMPT = ["/onboarding", "/auth/complete", "/operations/group-reports", "/operations/inventory",
+  "/merchant/application", "/operations/merchant-applications"];
 
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();

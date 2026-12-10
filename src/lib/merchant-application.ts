@@ -1,9 +1,18 @@
 import type { PrismaClient } from "@prisma/client";
+import { isAllowlistedOperator } from "./operator-subject.ts";
 
 export const merchantApplicationFields = { id: true, businessName: true, status: true, createdAt: true, reviewedAt: true } as const;
 
 export function merchantOnboardingEnabled() {
   return process.env.ESCAPADE_MERCHANT_ONBOARDING_ENABLED === "true";
+}
+
+export function merchantReviewEnabled() {
+  return merchantOnboardingEnabled() && process.env.ESCAPADE_MERCHANT_REVIEW_ENABLED === "true";
+}
+
+export function isMerchantReviewer(subject: string) {
+  return isAllowlistedOperator(subject, process.env.ESCAPADE_MERCHANT_REVIEW_SUBJECTS);
 }
 
 export function parseBusinessName(value: unknown) {

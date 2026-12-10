@@ -43,6 +43,8 @@ The operator screen supports pausing sharing from an unresolved escalation and r
 
 The private `/operations/inventory` screen lets approved operators look up an internal inventory code and confirm a pause or reopening. Use the inventory-specific allowlist and verify a group review operator cannot access this screen without that separate assignment. Before production activation, verify inventory operator removal and the release database permissions for the audit table.
 
+The gated `/merchant/application` screen lets applicants submit and check status. The private `/operations/merchant-applications` screen lets authorized reviewers record a decision. Before enabling either screen for a cohort, approve merchant identity checks, reviewer responsibilities, and retention. A decision in this queue does not enable live listings or transactions.
+
 Rehearse report retention against the disposable loopback database with `node scripts/cleanup-group-reports.mjs --before <past-UTC-ISO-timestamp>`. Review the count before adding `--apply`. The cutoff is based on review time. Reports reviewed exactly at the cutoff and pending reports are retained. A later submission can create a new report after its previous record has been purged. Production retention periods, incident preservation, and database access require separate review.
 
 ## Monitor and recover

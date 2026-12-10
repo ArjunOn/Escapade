@@ -1484,6 +1484,30 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await evaluate('fetch("/api/v1/reservations").catch(() => null)');
       assert.equal(await evaluate(`Boolean(${reservations})`), false);
     });
+    const merchantName = 'Synthetic Chromium merchant';
+    await send('Page.navigate', { url: origin + '/merchant/application' });
+    const merchantForm = 'document.querySelector(\'section[aria-labelledby="merchant-application-heading"]\')';
+    await until(() => evaluate(`Boolean(${merchantForm}?.querySelector("input"))`), 'merchant application form loaded');
+    await evaluate(`${merchantForm}.querySelector("input").focus()`);
+    await send('Input.insertText', { text: merchantName });
+    await clickButton('Submit merchant application');
+    await until(() => evaluate(`${merchantForm}?.querySelector('[role="status"]')?.textContent === "Pending review"`),
+      'merchant application pending');
+    await setFixtureSession(fixture.inventoryOperatorCookie);
+    await send('Page.navigate', { url: origin + '/operations/merchant-applications' });
+    const merchantReview = 'document.querySelector(\'section[aria-labelledby="merchant-review-heading"]\')';
+    await until(() => evaluate(`${merchantReview}?.textContent.includes(${JSON.stringify(merchantName)})`), 'reviewer sees applicant');
+    assert.equal(await evaluate(`${merchantReview}.textContent.includes("Reviewer fixture")`), false);
+    await clickButton('Decline application');
+    await clickButton('Keep application pending');
+    await clickButton('Decline application');
+    await clickButton('Confirm merchant decline');
+    await until(() => evaluate(`${merchantReview}?.textContent.includes("No pending merchant applications.")`),
+      'merchant decision clears review queue');
+    await setFixtureSession(fixture.cookies[1]);
+    await send('Page.navigate', { url: origin + '/merchant/application' });
+    await until(() => evaluate(`${merchantForm}?.querySelector('[role="status"]')?.textContent === "Declined"`),
+      'applicant sees reviewed status');
     await fixture.withPrivateGroupEligibility(async () => {
       const groupPanel = 'document.querySelector(\'section[aria-label="Private planning groups"]\')';
       const groupName = 'Browser private group';

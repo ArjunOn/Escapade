@@ -1639,3 +1639,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A verified account can submit one private business-name application and read the decision. A separately authorized reviewer can approve or decline a pending application from another account. Approval records a decision without granting inventory or payment permissions. Migration 50 adds the protected application table and deletion follows account ownership.
 - Scoped lint, production build, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified concurrent submission convergence, changed-input conflicts, subject isolation, self-review denial, decision replay, and owner-only archive data. A duplicate fixture identifier was corrected before the passing lint and HTTP runs. Chromium and unit tests were not rerun. Applicant and operator screens, merchant identity proof, organization ownership, and activation remain open.
+
+## M6 merchant application and review screens
+
+- The gated applicant screen submits and reads the caller's application. An authorized reviewer can page through pending applications and confirm an approval or decline from a separate private screen. Both use session-bound APIs. The reviewer cannot see their own application in the queue.
+- Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium exercised applicant submission, reviewer cancellation and confirmed decline, and applicant status after reload. Unit tests were not rerun. Merchant identity verification and live activation remain open.
