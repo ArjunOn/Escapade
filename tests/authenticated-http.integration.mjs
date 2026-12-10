@@ -898,6 +898,19 @@ try {
   assert.match(await deniedInventoryPage.text(), /This page could not be found/);
   const initialInventory = (await request(inventoryOperator, 'GET', inventoryDetailPath, 200, undefined, inventoryOperatorSubject)).inventory;
   assert.deepEqual([initialInventory.active, initialInventory.revision, initialInventory.unitPriceMinor], [true, 0, hold.quoteTotalMinor]);
+  const draftInventory = { operationId: crypto.randomUUID(), capacity: 2, currency: 'JPY',
+    unitPriceMinor: '9007199254740993', confirmed: true };
+  await request(owner, 'POST', inventoryOperationsPath, 404, draftInventory, ownerSubject);
+  await request(inventoryOperator, 'POST', inventoryOperationsPath, 400, { ...draftInventory, active: true }, inventoryOperatorSubject);
+  await request(inventoryOperator, 'POST', inventoryOperationsPath, 400, { ...draftInventory, unitPriceMinor: '9223372036854775808' }, inventoryOperatorSubject);
+  const { inventory: provisioned } = await request(inventoryOperator, 'POST', inventoryOperationsPath, 201, draftInventory, inventoryOperatorSubject);
+  assert.deepEqual([provisioned.active, provisioned.revision, provisioned.capacity, provisioned.unitPriceMinor],
+    [false, 0, 2, draftInventory.unitPriceMinor]);
+  assert.deepEqual(await request(inventoryOperator, 'POST', inventoryOperationsPath, 200, draftInventory, inventoryOperatorSubject),
+    { inventory: provisioned });
+  await request(inventoryOperator, 'POST', inventoryOperationsPath, 409, { ...draftInventory, capacity: 3 }, inventoryOperatorSubject);
+  assert.equal((await fixtureDb.marketplaceInventory.findUniqueOrThrow({ where: { id: provisioned.id } })).createdBySubject, reviewOperators[0].id);
+  await request(owner, 'POST', reservationPath, 404, { ...holdRequest, inventoryId: provisioned.id }, ownerSubject);
   const pauseInventory = { inventoryId: inventory.id, operationId: crypto.randomUUID(),
     active: false, expectedRevision: initialInventory.revision, confirmed: true };
   await request(inventoryOperator, 'PATCH', inventoryOperationsPath, 400, { ...pauseInventory, confirmed: false }, inventoryOperatorSubject);

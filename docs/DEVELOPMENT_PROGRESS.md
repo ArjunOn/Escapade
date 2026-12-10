@@ -1629,3 +1629,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The inventory screen looks up a record by code and requires confirmation before pausing or reopening. It uses the same server-only allowlist as the inventory API and keeps the original operation ID when a response is uncertain.
 - Scoped lint, production build, HTTP, Chromium, and disposable PostgreSQL migration and restore passed. The browser exercised lookup, cancellation, pause and reopening through the operator screen and then checked consumer hold behavior. HTTP verified a group review operator without inventory permission receives an uncached denial. Unit tests were not rerun.
+
+## M6 inactive internal inventory creation
+
+- Authorized inventory operators can create an inactive record with capacity and an exact per-place quote. Creation is idempotent per operator and records the verified operator in the database. Activation remains a separate confirmed action. Migration 49 adds a nullable creator field for existing records.
+- Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP checked unauthorized creation, rejection of active creation and overflow, exact JPY pricing, replay, changed-input conflict, and denial of holds against new inactive inventory. Chromium created an inactive USD inventory record from the form. Unit tests were not rerun. Merchant identity, payment, and live inventory remain open.

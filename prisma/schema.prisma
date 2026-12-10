@@ -114,6 +114,7 @@ model MarketplaceInventory {
   unitPriceMinor BigInt?
   holds    InventoryHold[]
   revision Int @default(0)
+  createdBySubject String? @db.Uuid
   stateChanges MarketplaceInventoryStateChange[]
 }
 

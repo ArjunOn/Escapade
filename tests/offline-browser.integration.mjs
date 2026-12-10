@@ -1395,6 +1395,18 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await openPlannerAs(0);
       await createHoldInPlanner(true);
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
+      await setFixtureSession(fixture.inventoryOperatorCookie);
+      await send('Page.navigate', { url: origin + '/operations/inventory' });
+      const createInventory = 'document.querySelector(\'section[aria-labelledby="inventory-operations-heading"] details\')';
+      await until(() => evaluate(`Boolean(${createInventory})`), 'inventory creation controls loaded');
+      await evaluate(`${createInventory}.querySelector("summary").click()`);
+      for (const [name, value] of [['capacity', '2'], ['currency', 'USD'], ['price', '10.75']]) {
+        await evaluate(`${createInventory}.querySelector('input[name="${name}"]').focus()`);
+        await send('Input.insertText', { text: value });
+      }
+      await clickButton('Create inactive inventory');
+      await until(() => evaluate(`document.body?.textContent.includes("Inventory created.") &&
+        document.body.textContent.includes("Paused inventory · 2 places")`), 'operator created inactive inventory');
       async function changeInventoryFromScreen(active) {
         await setFixtureSession(fixture.inventoryOperatorCookie);
         await send('Page.navigate', { url: origin + '/operations/inventory' });
