@@ -1624,3 +1624,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - A separately gated operator API reads inventory by ID and can pause or resume it after explicit confirmation. It serializes with hold and confirmation operations using the inventory row lock. Stale revisions fail and exact retries preserve later state. Migration 48 adds an inventory revision and a row-level-security-protected audit table without changing the active state of existing inventory.
 - Scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified the separate operator scope, concurrent retries, stale revisions, audit identity, and consumer hold behavior through the pause and resume. Chromium and unit tests were not rerun. Operator UI, hosted role permissions, and merchant onboarding remain open.
+
+## M6 private inventory operator screen
+
+- The inventory screen looks up a record by code and requires confirmation before pausing or reopening. It uses the same server-only allowlist as the inventory API and keeps the original operation ID when a response is uncertain.
+- Scoped lint, production build, HTTP, Chromium, and disposable PostgreSQL migration and restore passed. The browser exercised lookup, cancellation, pause and reopening through the operator screen and then checked consumer hold behavior. HTTP verified a group review operator without inventory permission receives an uncached denial. Unit tests were not rerun.

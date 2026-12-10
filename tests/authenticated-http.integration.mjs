@@ -891,6 +891,11 @@ try {
   await request(owner, 'GET', inventoryDetailPath, 404, undefined, ownerSubject);
   await request(groupOnlyOperator, 'GET', inventoryDetailPath, 404, undefined, { 'X-Escapade-Subject': reviewOperators[1].id });
   await request(owner, 'GET', inventoryDetailPath, 403, undefined, inventoryOperatorSubject);
+  const deniedInventoryPage = await fetch(origin + '/operations/inventory', {
+    headers: { Cookie: groupOnlyOperator }, signal: AbortSignal.timeout(15000),
+  });
+  assert.match(deniedInventoryPage.headers.get('cache-control'), /no-store/);
+  assert.match(await deniedInventoryPage.text(), /This page could not be found/);
   const initialInventory = (await request(inventoryOperator, 'GET', inventoryDetailPath, 200, undefined, inventoryOperatorSubject)).inventory;
   assert.deepEqual([initialInventory.active, initialInventory.revision, initialInventory.unitPriceMinor], [true, 0, hold.quoteTotalMinor]);
   const pauseInventory = { inventoryId: inventory.id, operationId: crypto.randomUUID(),
@@ -1344,6 +1349,7 @@ try {
     await verifyOfflineBrowser(process.env.ESCAPADE_BROWSER_PATH, origin, stopApp, startApp, {
       cookies: [owner, other], users,
       reviewCookie: reviewer,
+      inventoryOperatorCookie: inventoryOperator,
       recoveryEmail: recoveryUser.email,
       verifyRecoveryPassword: async () => {
         for (const [password, status] of [['fixture-password', 401], ['SyntheticRecovery123!', 200]]) {
@@ -1389,7 +1395,7 @@ try {
         await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true, adultEligibilityVerified: true } });
         const setInventoryActive = active => fixtureDb.marketplaceInventory.update({ where: { id: inventory.id }, data: { active } });
         try {
-          await check(inventory.id, setInventoryActive);
+          await check(inventory.id);
         } finally {
           await setInventoryActive(true);
           await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });

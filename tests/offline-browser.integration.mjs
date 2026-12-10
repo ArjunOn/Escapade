@@ -1351,7 +1351,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
         'consented grant persisted');
     });
-    await fixture.withReservationEligibility(async (inventoryCode, setInventoryActive) => {
+    await fixture.withReservationEligibility(async inventoryCode => {
       const reservations = 'document.querySelector(\'section[aria-label="Internal reservations"]\')';
       async function createHoldInPlanner(loseResponse = false) {
         const field = 'document.querySelector("input[name=inventoryCode]")';
@@ -1395,8 +1395,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await openPlannerAs(0);
       await createHoldInPlanner(true);
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
+      async function changeInventoryFromScreen(active) {
+        await setFixtureSession(fixture.inventoryOperatorCookie);
+        await send('Page.navigate', { url: origin + '/operations/inventory' });
+        const codeInput = 'document.querySelector(\'section[aria-labelledby="inventory-operations-heading"] input\')';
+        await until(() => evaluate(`Boolean(${codeInput})`), 'inventory operator screen loaded');
+        await evaluate(`${codeInput}.focus()`);
+        await send('Input.insertText', { text: inventoryCode });
+        await clickButton('Look up inventory');
+        await clickButton(active ? 'Reopen inventory' : 'Pause inventory');
+        await clickButton('Keep inventory status');
+        await clickButton(active ? 'Reopen inventory' : 'Pause inventory');
+        await clickButton(active ? 'Confirm inventory reopening' : 'Confirm inventory pause');
+        const notice = active ? 'Inventory reopened.' : 'Inventory paused.';
+        await until(() => evaluate(`document.body?.textContent.includes(${JSON.stringify(notice)})`), notice);
+      }
       async function verifyPausedHold() {
-        await setInventoryActive(false);
+        await changeInventoryFromScreen(false);
         await openPlannerAs(0);
         await until(() => evaluate(`${reservations}?.textContent.includes("paused · 1 place")`), 'paused hold shown');
         const pausedRow = `[...${reservations}.querySelectorAll("li")].find(row => row.textContent.includes("paused · 1 place"))`;
@@ -1405,7 +1420,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         assert.equal(await evaluate(`(${pausedRow}).textContent.includes("Quoted total")`), true);
       }
       await verifyPausedHold();
-      await setInventoryActive(true);
+      await changeInventoryFromScreen(true);
       await openPlannerAs(0);
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'reopened hold shown');
       await clickButton('Confirm reservation');

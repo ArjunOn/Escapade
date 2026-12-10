@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
 import { changeInventoryState } from "@/lib/inventory-operations";
-import { isAllowlistedOperator, operatorSubjectPattern } from "@/lib/operator-subject";
+import { inventoryOperationsEnabled, isInventoryOperator } from "@/lib/inventory-operators";
+import { operatorSubjectPattern } from "@/lib/operator-subject";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -10,13 +11,13 @@ const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
 
 async function handle(request: NextRequest) {
   const error = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
-  if (process.env.ESCAPADE_INVENTORY_OPERATIONS_ENABLED !== "true") return error("not_found", 404);
+  if (!inventoryOperationsEnabled()) return error("not_found", 404);
   try {
     const client = await createServerSupabaseClient();
     const { data: { user }, error: authError } = await client.auth.getUser();
     if (!user || authError) return error("unauthorized", 401);
     if (request.headers.get("X-Escapade-Subject") !== user.id) return error("session_changed", 403);
-    if (!isAllowlistedOperator(user.id, process.env.ESCAPADE_INVENTORY_OPERATOR_SUBJECTS)) return error("not_found", 404);
+    if (!isInventoryOperator(user.id)) return error("not_found", 404);
 
     if (request.method === "GET") {
       const id = request.nextUrl.searchParams.get("id");
