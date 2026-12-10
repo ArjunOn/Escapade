@@ -130,6 +130,8 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   CRON_SECRET: 'synthetic-ingestion-token',
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
+  ESCAPADE_INVENTORY_OPERATIONS_ENABLED: 'true',
+  ESCAPADE_INVENTORY_OPERATOR_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORTS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: 'true',
@@ -183,12 +185,14 @@ async function stopApp() {
 
 async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED,
   groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED,
-  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin, review = env.ESCAPADE_GROUP_REPORT_REVIEW_ENABLED) {
+  hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin, review = env.ESCAPADE_GROUP_REPORT_REVIEW_ENABLED,
+  inventoryOperations = env.ESCAPADE_INVENTORY_OPERATIONS_ENABLED) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
     env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport,
       ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations,
       ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes,
       ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: review,
+      ESCAPADE_INVENTORY_OPERATIONS_ENABLED: inventoryOperations,
       ...(localModelOrigin && { ESCAPADE_LOCAL_AI_ENABLED: 'true', OLLAMA_BASE_URL: localModelOrigin }) },
     stdio: 'inherit', windowsHide: true,
   });
@@ -228,11 +232,12 @@ try {
   let readinessDatabaseCreated = false;
   const transportPath = '/api/v1/integrations/availability';
   try {
-    await startApp(missingDatabase.toString(), 'false', 'false', 'false', undefined, undefined, 'false');
+    await startApp(missingDatabase.toString(), 'false', 'false', 'false', undefined, undefined, 'false', 'false');
     await request('', 'POST', '/api/v1/reservations', 404, {});
     await request('', 'GET', '/api/v1/planning-groups', 404);
     await request('', 'POST', '/api/v1/planning-groups/reports', 404, {});
     await request('', 'GET', '/api/v1/operations/group-reports', 404);
+    await request('', 'GET', '/api/v1/operations/inventory', 404);
     await request('', 'POST', transportPath, 404, {});
     await verifyHealth(503, 'unhealthy');
     // PostgreSQL cannot bind an identifier. This name contains only a fixed prefix and random hex.
@@ -878,12 +883,36 @@ try {
   assert.deepEqual(await request(owner, 'POST', reservationPath, 200, holdRequest, ownerSubject), { hold });
   const confirmation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true,
     quote: { currency: 'JPY', totalMinor: hold.quoteTotalMinor } };
-  await fixtureDb.marketplaceInventory.update({ where: { id: inventory.id }, data: { active: false } });
+  const inventoryOperationsPath = '/api/v1/operations/inventory';
+  const inventoryDetailPath = inventoryOperationsPath + '?id=' + inventory.id;
+  const [inventoryOperator, groupOnlyOperator] = await Promise.all(reviewOperators.map(signIn));
+  const inventoryOperatorSubject = { 'X-Escapade-Subject': reviewOperators[0].id };
+  await request('', 'GET', inventoryDetailPath, 401);
+  await request(owner, 'GET', inventoryDetailPath, 404, undefined, ownerSubject);
+  await request(groupOnlyOperator, 'GET', inventoryDetailPath, 404, undefined, { 'X-Escapade-Subject': reviewOperators[1].id });
+  await request(owner, 'GET', inventoryDetailPath, 403, undefined, inventoryOperatorSubject);
+  const initialInventory = (await request(inventoryOperator, 'GET', inventoryDetailPath, 200, undefined, inventoryOperatorSubject)).inventory;
+  assert.deepEqual([initialInventory.active, initialInventory.revision, initialInventory.unitPriceMinor], [true, 0, hold.quoteTotalMinor]);
+  const pauseInventory = { inventoryId: inventory.id, operationId: crypto.randomUUID(),
+    active: false, expectedRevision: initialInventory.revision, confirmed: true };
+  await request(inventoryOperator, 'PATCH', inventoryOperationsPath, 400, { ...pauseInventory, confirmed: false }, inventoryOperatorSubject);
+  await Promise.all([1, 2].map(() => request(inventoryOperator, 'PATCH', inventoryOperationsPath, 204, pauseInventory, inventoryOperatorSubject)));
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'paused');
   assert.equal((await request(owner, 'POST', reservationPath, 409, holdRequest, ownerSubject)).code, 'hold_inventory_paused');
   assert.equal((await request(owner, 'PUT', reservationPath, 409, confirmation, ownerSubject)).code, 'reservation_inventory_paused');
   await request(owner, 'POST', reservationPath, 404, { ...holdRequest, operationId: crypto.randomUUID() }, ownerSubject);
-  await fixtureDb.marketplaceInventory.update({ where: { id: inventory.id }, data: { active: true } });
+  const resumeInventory = { ...pauseInventory, active: true, operationId: crypto.randomUUID() };
+  await request(inventoryOperator, 'PATCH', inventoryOperationsPath, 409, resumeInventory, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', inventoryOperationsPath, 204, { ...resumeInventory, expectedRevision: 1 }, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', inventoryOperationsPath, 204, pauseInventory, inventoryOperatorSubject);
+  const reopened = (await request(inventoryOperator, 'GET', inventoryDetailPath, 200, undefined, inventoryOperatorSubject)).inventory;
+  assert.deepEqual([reopened.active, reopened.revision], [true, 2]);
+  const inventoryAudit = await fixtureDb.marketplaceInventoryStateChange.findMany({
+    where: { inventoryId: inventory.id }, orderBy: { expectedRevision: 'asc' },
+  });
+  assert.deepEqual(inventoryAudit.map(row => [row.operatorSubject, row.active]), [
+    [reviewOperators[0].id, false], [reviewOperators[0].id, true],
+  ]);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'held');
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { adultEligibilityVerified: false } });
   assert.equal((await readReservations(owner, ownerSubject)).canHold, false);

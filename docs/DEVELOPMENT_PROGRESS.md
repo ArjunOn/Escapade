@@ -1619,3 +1619,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium verified the paused hold preserves its visible quote, offers release without confirmation, and restores confirmation after reactivation. A second held reservation was released while paused.
 - Scoped lint and the full local verifier passed, including the production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore. This checkpoint changed only fixtures and documentation.
+
+## M6 audited internal inventory operations
+
+- A separately gated operator API reads inventory by ID and can pause or resume it after explicit confirmation. It serializes with hold and confirmation operations using the inventory row lock. Stale revisions fail and exact retries preserve later state. Migration 48 adds an inventory revision and a row-level-security-protected audit table without changing the active state of existing inventory.
+- Scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified the separate operator scope, concurrent retries, stale revisions, audit identity, and consumer hold behavior through the pause and resume. Chromium and unit tests were not rerun. Operator UI, hosted role permissions, and merchant onboarding remain open.

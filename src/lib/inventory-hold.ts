@@ -13,9 +13,9 @@ function ownedHold(inventoryId: string, actorId: string, holdId: string) {
   return { id: holdId, inventoryId, userId: actorId, user: { authUserId: { not: null } } };
 }
 
-async function lockInventory(tx: Prisma.TransactionClient, inventoryId: string) {
-  const [inventory] = await tx.$queryRaw<{ capacity: number; active: boolean; currency: string | null; unitPriceMinor: bigint | null }[]>`
-    SELECT capacity, active, currency, "unitPriceMinor" FROM "MarketplaceInventory" WHERE id = ${inventoryId} FOR UPDATE
+export async function lockInventory(tx: Prisma.TransactionClient, inventoryId: string) {
+  const [inventory] = await tx.$queryRaw<{ capacity: number; active: boolean; revision: number; currency: string | null; unitPriceMinor: bigint | null }[]>`
+    SELECT capacity, active, revision, currency, "unitPriceMinor" FROM "MarketplaceInventory" WHERE id = ${inventoryId} FOR UPDATE
   `;
   return inventory;
 }

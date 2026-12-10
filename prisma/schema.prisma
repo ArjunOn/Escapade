@@ -113,6 +113,20 @@ model MarketplaceInventory {
   currency String? @db.Char(3)
   unitPriceMinor BigInt?
   holds    InventoryHold[]
+  revision Int @default(0)
+  stateChanges MarketplaceInventoryStateChange[]
+}
+
+model MarketplaceInventoryStateChange {
+  inventoryId String
+  operationId String @db.Uuid
+  operatorSubject String @db.Uuid
+  expectedRevision Int
+  active Boolean
+  createdAt DateTime @default(now())
+  inventory MarketplaceInventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@id([inventoryId, operationId])
 }
 
 model InventoryHold {
