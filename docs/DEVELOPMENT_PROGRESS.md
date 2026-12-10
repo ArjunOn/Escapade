@@ -1644,3 +1644,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The gated applicant screen submits and reads the caller's application. An authorized reviewer can page through pending applications and confirm an approval or decline from a separate private screen. Both use session-bound APIs. The reviewer cannot see their own application in the queue.
 - Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium exercised applicant submission, reviewer cancellation and confirmed decline, and applicant status after reload. Unit tests were not rerun. Merchant identity verification and live activation remain open.
+
+## M6 private merchant listing drafts
+
+- Approved applicants can create and list private listing drafts. Confirmed withdrawal erases the draft text and keeps a replay marker so a delayed retry cannot restore it. Account export includes only the caller's current drafts. Migration 51 adds a protected table and account deletion cascades through the application. Drafts stay outside discovery and inventory.
+- Scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified pending applicant denial, idempotent create and withdrawal, cross-account isolation, archive ownership, and erased content. Chromium and unit tests were not rerun. The draft editor, listing publication, and live activation remain open.

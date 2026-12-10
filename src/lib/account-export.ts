@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { parseItineraryApproval } from "./itinerary-approval.ts";
 import { merchantApplicationFields } from "./merchant-application.ts";
+import { merchantDraftFields } from "./merchant-listing-draft.ts";
 
 const limit = 1000;
 export function parseAccountExportPart(value: string | null) {
@@ -31,7 +32,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     };
     const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports] = await Promise.all([
+      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, merchantListingDrafts] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
         costMinor: true, baseCost: true, lat: true, lng: true, createdAt: true } }),
@@ -82,15 +83,16 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         cancelledAt: true, quoteCurrency: true, quoteTotalMinor: true,
       } }),
       tx.planningGroupReport.findMany({ where: owned, ...page, select: { groupId: true, category: true, createdAt: true } }),
+      tx.merchantListingDraft.findMany({ where: { application: owned, withdrawnAt: null }, ...page, select: merchantDraftFields }),
     ]);
     const collections = [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports];
+      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, merchantListingDrafts];
     const hasMore = collections.some(rows => rows.length > limit);
     if (part === undefined && hasMore) return { outcome: "too_large" } as const;
     for (const rows of collections) if (rows.length > limit) rows.pop();
     return { outcome: "ready", archive: {
-      version: 1, profile, availability, slots, goals, memory, savedEvents,
+      version: 1, profile, availability, slots, goals, memory, savedEvents, merchantListingDrafts,
       ...(part !== undefined && { pagination: { part, nextPart: hasMore ? part + 1 : null } }),
       privacy: { devices, grants, grantAccesses, deletionRequests },
       legacy: { weekends, plannedActivities, budgetHistory },

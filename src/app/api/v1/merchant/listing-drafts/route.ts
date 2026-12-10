@@ -1,0 +1,56 @@
+import { NextRequest, NextResponse } from "next/server";
+import { resolveAppUser } from "@/lib/app-identity";
+import { readBoundedJson } from "@/lib/bounded-json";
+import { db } from "@/lib/db";
+import { listMerchantDrafts, merchantDraftsEnabled, parseMerchantDraft, saveMerchantDraft } from "@/lib/merchant-listing-draft";
+import { operatorSubjectPattern } from "@/lib/operator-subject";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+const headers = { "Cache-Control": "private, no-store" };
+const idPattern = /^[a-z0-9]{1,100}$/;
+
+async function handle(request: NextRequest) {
+  const error = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
+  if (!merchantDraftsEnabled()) return error("not_found", 404);
+  try {
+    const client = await createServerSupabaseClient();
+    const { data: { user }, error: authError } = await client.auth.getUser();
+    if (!user || authError) return error("unauthorized", 401);
+    if (request.headers.get("X-Escapade-Subject") !== user.id) return error("session_changed", 403);
+    const actor = await resolveAppUser(db.user, user);
+    if (request.method === "GET") {
+      const after = request.nextUrl.searchParams.get("after");
+      if (after !== null && !idPattern.test(after)) return error("invalid_cursor", 400);
+      return NextResponse.json(actor ? await listMerchantDrafts(db, actor.id, after) : { drafts: [], nextCursor: null }, { headers });
+    }
+    const payload = await readBoundedJson(request.body, 16 * 1024);
+    if (payload.outcome === "too_large") return error("request_too_large", 413);
+    if (payload.outcome !== "ready" || !payload.body || typeof payload.body !== "object") return error("invalid_draft", 400);
+    if (!actor) return error("draft_unavailable", 404);
+
+    if (request.method === "DELETE") {
+      const { id, confirmed } = payload.body;
+      if (typeof id !== "string" || !idPattern.test(id) || confirmed !== true) return error("invalid_withdrawal", 400);
+      const where = { id, application: { userId: actor.id } };
+      const withdrawn = await db.merchantListingDraft.updateMany({
+        where: { ...where, withdrawnAt: null }, data: { title: "", description: "", withdrawnAt: new Date() },
+      });
+      if (!withdrawn.count && !await db.merchantListingDraft.findFirst({ where, select: { id: true } })) {
+        return error("draft_unavailable", 404);
+      }
+      return new NextResponse(null, { status: 204, headers });
+    }
+
+    const input = parseMerchantDraft(payload.body);
+    const { operationId } = payload.body;
+    if (!input || typeof operationId !== "string" || !operatorSubjectPattern.test(operationId)) return error("invalid_draft", 400);
+    const result = await saveMerchantDraft(db, actor.id, operationId.toLowerCase(), input);
+    if (result.outcome === "unavailable") return error("draft_unavailable", 404);
+    if (result.outcome === "conflict") return error("draft_key_conflict", 409);
+    return NextResponse.json({ draft: result.draft }, { status: result.created ? 201 : 200, headers });
+  } catch {
+    return error("draft_unavailable", 500);
+  }
+}
+
+export { handle as GET, handle as POST, handle as DELETE };

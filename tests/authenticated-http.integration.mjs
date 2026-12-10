@@ -133,6 +133,7 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_INVENTORY_OPERATIONS_ENABLED: 'true',
   ESCAPADE_INVENTORY_OPERATOR_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_MERCHANT_ONBOARDING_ENABLED: 'true',
+  ESCAPADE_MERCHANT_DRAFTS_ENABLED: 'true',
   ESCAPADE_MERCHANT_REVIEW_ENABLED: 'true',
   ESCAPADE_MERCHANT_REVIEW_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
@@ -967,6 +968,23 @@ try {
   assert.equal(approvedMerchant.status, 'APPROVED');
   assert.ok(!('reviewedBySubject' in approvedMerchant));
   assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).profile.merchantApplication, approvedMerchant);
+  const merchantDraftPath = '/api/v1/merchant/listing-drafts';
+  const listingDraft = { operationId: crypto.randomUUID(), title: 'Synthetic merchant draft', description: 'Private listing description' };
+  await request(inventoryOperator, 'POST', merchantDraftPath, 404, listingDraft, inventoryOperatorSubject);
+  await request(owner, 'POST', merchantDraftPath, 400, { ...listingDraft, title: ' ' }, ownerSubject);
+  const { draft: merchantListing } = await request(owner, 'POST', merchantDraftPath, 201, listingDraft, ownerSubject);
+  assert.deepEqual(await request(owner, 'POST', merchantDraftPath, 200, listingDraft, ownerSubject), { draft: merchantListing });
+  await request(owner, 'POST', merchantDraftPath, 409, { ...listingDraft, title: 'Different title' }, ownerSubject);
+  assert.deepEqual(await request(other, 'GET', merchantDraftPath, 200, undefined, otherMerchantSubject), { drafts: [], nextCursor: null });
+  assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).merchantListingDrafts, [merchantListing]);
+  assert.deepEqual((await request(other, 'GET', accountExport, 200, undefined, otherMerchantSubject)).merchantListingDrafts, []);
+  await request(other, 'DELETE', merchantDraftPath, 404, { id: merchantListing.id, confirmed: true }, otherMerchantSubject);
+  await request(owner, 'DELETE', merchantDraftPath, 204, { id: merchantListing.id, confirmed: true }, ownerSubject);
+  await request(owner, 'DELETE', merchantDraftPath, 204, { id: merchantListing.id, confirmed: true }, ownerSubject);
+  await request(owner, 'POST', merchantDraftPath, 409, listingDraft, ownerSubject);
+  assert.deepEqual(await request(owner, 'GET', merchantDraftPath, 200, undefined, ownerSubject), { drafts: [], nextCursor: null });
+  const withdrawnDraft = await fixtureDb.merchantListingDraft.findUniqueOrThrow({ where: { id: merchantListing.id } });
+  assert.deepEqual([withdrawnDraft.title, withdrawnDraft.description], ['', '']);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'held');
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { adultEligibilityVerified: false } });
   assert.equal((await readReservations(owner, ownerSubject)).canHold, false);

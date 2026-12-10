@@ -128,8 +128,23 @@ model MerchantApplication {
   reviewedAt DateTime?
   reviewedBySubject String? @db.Uuid
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listings MerchantListingDraft[]
 
   @@index([status, id])
+}
+
+model MerchantListingDraft {
+  id String @id @default(cuid())
+  applicationId String
+  operationId String @db.Uuid
+  title String
+  description String
+  createdAt DateTime @default(now())
+  withdrawnAt DateTime?
+  application MerchantApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, operationId])
+  @@index([applicationId, id])
 }
 
 enum MerchantApplicationStatus {
