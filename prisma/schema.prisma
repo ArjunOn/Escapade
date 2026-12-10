@@ -144,6 +144,7 @@ model MerchantListingDraft {
   revision Int @default(0)
   lastEditId String? @db.Uuid
   creationFingerprint String?
+  submittedRevision Int?
   application MerchantApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@unique([applicationId, operationId])

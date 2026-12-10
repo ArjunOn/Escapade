@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { merchantOnboardingEnabled, parseBusinessName } from "./merchant-application.ts";
 
-export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true } as const;
+export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true } as const;
 type DraftInput = { title: string; description: string };
 
 function fingerprint(operationId: string, input: DraftInput) {
@@ -71,8 +71,24 @@ export function editMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId
     if (draft.revision !== expectedRevision) return { outcome: "conflict" } as const;
     const updated = await tx.merchantListingDraft.update({
       where: { id }, data: { title, description, lastEditId: editId, revision: { increment: 1 },
-        creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
+        submittedRevision: null, creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
     });
     return { outcome: "saved", draft: updated } as const;
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+export function submitMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId: string, id: string, expectedRevision: number) {
+  return db.$transaction(async tx => {
+    const application = await lockApprovedApplicant(tx, userId);
+    if (!application) return { outcome: "unavailable" } as const;
+    const where = { id, applicationId: application.id, withdrawnAt: null };
+    const drafts = await tx.merchantListingDraft.updateManyAndReturn({
+      where: { ...where, revision: expectedRevision },
+      data: { submittedRevision: expectedRevision },
+      select: merchantDraftFields,
+    });
+    if (drafts.length) return { outcome: "submitted", draft: drafts[0] } as const;
+    const exists = await tx.merchantListingDraft.count({ where });
+    return { outcome: exists ? "conflict" : "unavailable" } as const;
   }, { isolationLevel: "ReadCommitted" });
 }

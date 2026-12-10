@@ -1528,6 +1528,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Save listing changes');
     await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Edited browser listing draft")`),
       'edited listing draft saved to the owner list');
+    await clickButton('Submit for review');
+    await clickButton('Cancel submission');
+    await clickButton('Submit for review');
+    await clickButton('Confirm review submission');
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Submitted for internal review")`),
+      'submitted listing shows its review status');
     await clickButton('Withdraw listing draft');
     await clickButton('Keep listing draft');
     await clickButton('Withdraw listing draft');

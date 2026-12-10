@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
-import { editMerchantDraft, listMerchantDrafts, merchantDraftsEnabled, parseMerchantDraft, saveMerchantDraft } from "@/lib/merchant-listing-draft";
+import { editMerchantDraft, listMerchantDrafts, merchantDraftsEnabled, parseMerchantDraft, saveMerchantDraft, submitMerchantDraft } from "@/lib/merchant-listing-draft";
 import { operatorSubjectPattern } from "@/lib/operator-subject";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -34,12 +34,23 @@ async function handle(request: NextRequest) {
       const where = { id, application: { userId: actor.id } };
       const withdrawn = await db.merchantListingDraft.updateMany({
         where: { ...where, withdrawnAt: null },
-        data: { title: "", description: "", withdrawnAt: new Date(), creationFingerprint: null, lastEditId: null },
+        data: { title: "", description: "", withdrawnAt: new Date(), creationFingerprint: null, lastEditId: null, submittedRevision: null },
       });
       if (!withdrawn.count && !await db.merchantListingDraft.findFirst({ where, select: { id: true } })) {
         return error("draft_unavailable", 404);
       }
       return new NextResponse(null, { status: 204, headers });
+    }
+
+    if (request.method === "PATCH" && payload.body.action === "submit") {
+      const { id, confirmed, expectedRevision } = payload.body;
+      if (confirmed !== true || typeof id !== "string" || !idPattern.test(id) ||
+          !Number.isInteger(expectedRevision) || expectedRevision < 0 || expectedRevision > 2147483647) {
+        return error("invalid_submission", 400);
+      }
+      const result = await submitMerchantDraft(db, actor.id, id, expectedRevision);
+      if (result.outcome === "submitted") return NextResponse.json({ draft: result.draft }, { headers });
+      return result.outcome === "conflict" ? error("draft_state_changed", 409) : error("draft_unavailable", 404);
     }
 
     const input = parseMerchantDraft(payload.body);

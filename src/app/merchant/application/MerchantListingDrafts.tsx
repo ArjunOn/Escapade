@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-type Draft = { id: string; title: string; description: string; revision: number };
+type Draft = { id: string; title: string; description: string; revision: number; submittedRevision: number | null };
 type Page = { drafts: Draft[]; nextCursor: string | null };
 const endpoint = "/api/v1/merchant/listing-drafts";
 
@@ -17,6 +17,7 @@ async function readDrafts(subject: string, after?: string, signal?: AbortSignal)
 export function MerchantListingDrafts({ subject }: { subject: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [error, setError] = useState("");
@@ -65,6 +66,29 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
     finally { setBusy(false); }
   }
 
+  async function submitForReview(draft: Draft) {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "PATCH", headers: { "X-Escapade-Subject": subject, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "submit", id: draft.id, expectedRevision: draft.revision, confirmed: true }),
+      });
+      if (response.status === 409 || response.status === 404) {
+        setPage(await readDrafts(subject));
+        setSubmitting(null);
+        setError("This draft changed. Review the current version before submitting.");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const { draft: submitted } = await response.json() as { draft: Draft };
+      setPage(old => old && { ...old, drafts: old.drafts.map(item => item.id === draft.id ? submitted : item) });
+      setSubmitting(null);
+      setMessage("Listing draft submitted for internal review.");
+    } catch { setError("Could not verify submission. Retry or reload the page."); }
+    finally { setBusy(false); }
+  }
+
   async function withdraw(id: string) {
     if (busy) return;
     setBusy(true); setError(""); setMessage("");
@@ -101,15 +125,23 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
       {page.drafts.map(draft => <li className="space-y-2 border-b pb-3" key={draft.id}>
         <h3 className="font-medium">{draft.title}</h3>
         <p className="whitespace-pre-wrap">{draft.description}</p>
-        {removing === draft.id ? <>
+        {draft.submittedRevision === draft.revision && <p>Submitted for internal review</p>}
+        {submitting === draft.id ? <>
+          <p>Submit this version for internal review? Editing the draft will require a new submission.</p>
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => void submitForReview(draft)}>Confirm review submission</button>
+          <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setSubmitting(null)}>Cancel submission</button>
+        </> : removing === draft.id ? <>
           <p>Withdrawal erases the title and description.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void withdraw(draft.id)}>Confirm withdrawal</button>
           <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setRemoving(null)}>Keep listing draft</button>
         </> : <div className="flex gap-2">
-          <button type="button" className="btn-secondary" disabled={busy || editing !== null}
+          <button type="button" className="btn-secondary" disabled={busy || editing !== null || submitting !== null || removing !== null}
             onClick={() => { setEditing(draft); setError(""); setMessage(""); }}>Edit listing draft</button>
-          <button type="button" className="btn-secondary" disabled={busy || editing !== null}
+          <button type="button" className="btn-secondary" disabled={busy || editing !== null || submitting !== null || removing !== null}
             onClick={() => setRemoving(draft.id)}>Withdraw listing draft</button>
+          {draft.submittedRevision !== draft.revision && <button type="button" className="btn-secondary"
+            disabled={busy || editing !== null || submitting !== null || removing !== null}
+            onClick={() => { setSubmitting(draft.id); setError(""); setMessage(""); }}>Submit for review</button>}
         </div>}
       </li>)}
     </ul>}

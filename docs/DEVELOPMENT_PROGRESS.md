@@ -1659,3 +1659,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Approved applicants can edit a private draft. The server checks ownership and revision, rejects stale edits, and recognizes exact retries of the latest edit. Original creation retries return the current draft without restoring old content. Migration 52 initializes existing drafts at revision zero. Withdrawal erases the text and edit metadata.
 - All 92 unit tests, scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered cross-account denial, stale revisions, replay, and rejection after withdrawal. Chromium edited a saved draft before exercising withdrawal. Listing publication, merchant identity verification, and live activation remain open.
+
+## M6 private listing review submission
+
+- Approved applicants can confirm submission of a specific draft revision. Replays are idempotent for that revision. An edit clears the submission, and withdrawal erases it. Migration 53 enforces the revision and withdrawal rules in PostgreSQL. Drafts remain private pending a reviewer workflow.
+- Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered cross-account denial, required confirmation, replay, stale revisions and clearing on edit and withdrawal. Chromium covered cancellation and confirmation. Unit tests were not rerun. The internal reviewer queue and decision workflow are the next local slice.
