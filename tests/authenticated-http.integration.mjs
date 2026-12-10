@@ -1424,6 +1424,9 @@ try {
           expectedRevision: revision, operationId: crypto.randomUUID(), title, startsAt, endsAt, timeZone,
         })).slot,
       readCompletion: async id => (await request(owner, 'GET', '/api/v1/planner/slots/' + id + '/completion', 200)).completion,
+      saveReflection: async (id, reflection, previousReflection) =>
+        (await request(owner, 'PUT', '/api/v1/planner/slots/' + id + '/completion', 200,
+          { reflection, previousReflection }, ownerBinding)).completion,
       verify: async (title, day) => {
         const range = new URLSearchParams({ from: day + 'T00:00:00.000Z', to: day + 'T23:59:59.999Z' });
         return (await request(owner, 'GET', '/api/v1/planner/slots?' + range, 200))

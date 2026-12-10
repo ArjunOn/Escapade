@@ -1598,3 +1598,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - An already-open reflection editor can queue a save offline and submit it after reconnection. Private text stays in the editor's memory and can be removed from the pending save before reconnection. Replay sends the observed slot revision and prior reflection. A failed save leaves the draft available in the open editor.
 - Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that a queued draft stays out of IndexedDB and saves automatically on reconnect. Unit tests were not rerun. Fresh offline navigation still uses the public fallback.
+
+## M7 offline reflection conflict recovery
+
+- Chromium verified cancellation leaves the draft editable, and a reflection saved by another session before replay stays intact. The open editor displays the conflict and retains the local draft in memory without adding the text to IndexedDB.
+- Scoped lint and the full local verifier passed, including production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore. This checkpoint changed fixtures and documentation only.
