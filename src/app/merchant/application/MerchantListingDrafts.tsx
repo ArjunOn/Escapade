@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-type Draft = { id: string; title: string; description: string; revision: number; submittedRevision: number | null };
+type Draft = { id: string; title: string; description: string; revision: number; submittedRevision: number | null;
+  reviewDecision: "APPROVED" | "DECLINED" | null };
 type Page = { drafts: Draft[]; nextCursor: string | null };
 const endpoint = "/api/v1/merchant/listing-drafts";
 
@@ -125,7 +126,8 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
       {page.drafts.map(draft => <li className="space-y-2 border-b pb-3" key={draft.id}>
         <h3 className="font-medium">{draft.title}</h3>
         <p className="whitespace-pre-wrap">{draft.description}</p>
-        {draft.submittedRevision === draft.revision && <p>Submitted for internal review</p>}
+        {draft.submittedRevision === draft.revision && <p>{draft.reviewDecision === "APPROVED" ? "Approved in internal review" :
+          draft.reviewDecision === "DECLINED" ? "Declined in internal review" : "Submitted for internal review"}</p>}
         {submitting === draft.id ? <>
           <p>Submit this version for internal review? Editing the draft will require a new submission.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void submitForReview(draft)}>Confirm review submission</button>

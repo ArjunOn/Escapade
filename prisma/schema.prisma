@@ -145,10 +145,18 @@ model MerchantListingDraft {
   lastEditId String? @db.Uuid
   creationFingerprint String?
   submittedRevision Int?
+  reviewDecision MerchantListingDecision?
+  reviewedAt DateTime?
+  reviewedBySubject String? @db.Uuid
   application MerchantApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@unique([applicationId, operationId])
   @@index([applicationId, id])
+}
+
+enum MerchantListingDecision {
+  APPROVED
+  DECLINED
 }
 
 enum MerchantApplicationStatus {

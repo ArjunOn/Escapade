@@ -984,6 +984,20 @@ try {
   const { draft: submittedListing } = await request(owner, 'PATCH', merchantDraftPath, 200, listingSubmission, ownerSubject);
   assert.equal(submittedListing.submittedRevision, 0);
   assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, listingSubmission, ownerSubject), { draft: submittedListing });
+  const listingReviewPath = '/api/v1/operations/merchant-listing-reviews';
+  await request(owner, 'GET', listingReviewPath, 404, undefined, ownerSubject);
+  const listingReviewQueue = () => request(inventoryOperator, 'GET', listingReviewPath, 200, undefined, inventoryOperatorSubject);
+  assert.deepEqual((await listingReviewQueue()).drafts, [submittedListing]);
+  const listingDecision = { id: merchantListing.id, revision: 0, decision: 'APPROVED', confirmed: true };
+  await request(inventoryOperator, 'PATCH', listingReviewPath, 400, { ...listingDecision, confirmed: false }, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', listingReviewPath, 204, listingDecision, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', listingReviewPath, 204, listingDecision, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', listingReviewPath, 409, { ...listingDecision, decision: 'DECLINED' }, inventoryOperatorSubject);
+  assert.deepEqual((await listingReviewQueue()).drafts, []);
+  const reviewedListing = (await request(owner, 'GET', merchantDraftPath, 200, undefined, ownerSubject)).drafts[0];
+  assert.equal(reviewedListing.reviewDecision, 'APPROVED');
+  assert.equal(typeof reviewedListing.reviewedAt, 'string');
+  assert.equal('reviewedBySubject' in reviewedListing, false);
   const listingEdit = { ...listingDraft, id: merchantListing.id, expectedRevision: 0,
     operationId: crypto.randomUUID(), title: 'Edited private listing' };
   await request(other, 'PATCH', merchantDraftPath, 404, listingEdit, otherMerchantSubject);
@@ -991,6 +1005,8 @@ try {
   assert.equal(editedListing.title, listingEdit.title);
   assert.equal(editedListing.revision, 1);
   assert.equal(editedListing.submittedRevision, null);
+  assert.equal(editedListing.reviewDecision, null);
+  await request(inventoryOperator, 'PATCH', listingReviewPath, 409, listingDecision, inventoryOperatorSubject);
   await request(owner, 'PATCH', merchantDraftPath, 409, listingSubmission, ownerSubject);
   assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, listingEdit, ownerSubject), { draft: editedListing });
   await request(owner, 'PATCH', merchantDraftPath, 409, { ...listingEdit, operationId: crypto.randomUUID() }, ownerSubject);
@@ -1002,6 +1018,7 @@ try {
   await request(owner, 'POST', merchantDraftPath, 409, listingDraft, ownerSubject);
   assert.deepEqual(await request(owner, 'GET', merchantDraftPath, 200, undefined, ownerSubject), { drafts: [], nextCursor: null });
   await request(owner, 'PATCH', merchantDraftPath, 404, listingEdit, ownerSubject);
+  await request(inventoryOperator, 'PATCH', listingReviewPath, 404, { ...listingDecision, revision: 1 }, inventoryOperatorSubject);
   const withdrawnDraft = await fixtureDb.merchantListingDraft.findUniqueOrThrow({ where: { id: merchantListing.id } });
   assert.deepEqual([withdrawnDraft.title, withdrawnDraft.description, withdrawnDraft.submittedRevision], ['', '', null]);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'held');

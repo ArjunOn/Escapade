@@ -1664,3 +1664,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Approved applicants can confirm submission of a specific draft revision. Replays are idempotent for that revision. An edit clears the submission, and withdrawal erases it. Migration 53 enforces the revision and withdrawal rules in PostgreSQL. Drafts remain private pending a reviewer workflow.
 - Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered cross-account denial, required confirmation, replay, stale revisions and clearing on edit and withdrawal. Chromium covered cancellation and confirmation. Unit tests were not rerun. The internal reviewer queue and decision workflow are the next local slice.
+
+## M6 private listing review API
+
+- Allowlisted merchant reviewers can list pending submissions from other applicants and confirm approval or decline for a specific submitted revision. Decisions are replay-safe for the same reviewer and revision. Owners can see their decision and date. Migration 54 ties decision metadata to an active submission, and editing or withdrawing clears it.
+- Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered reviewer authorization, explicit confirmation, replay, conflicting decisions, stale revisions, withdrawal and owner-visible status. Chromium and unit tests were not rerun. The reviewer screen, listing publication and live activation remain open.

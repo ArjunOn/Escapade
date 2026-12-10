@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { merchantOnboardingEnabled, parseBusinessName } from "./merchant-application.ts";
 
-export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true } as const;
+export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true, reviewDecision: true, reviewedAt: true } as const;
 type DraftInput = { title: string; description: string };
 
 function fingerprint(operationId: string, input: DraftInput) {
@@ -71,7 +71,8 @@ export function editMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId
     if (draft.revision !== expectedRevision) return { outcome: "conflict" } as const;
     const updated = await tx.merchantListingDraft.update({
       where: { id }, data: { title, description, lastEditId: editId, revision: { increment: 1 },
-        submittedRevision: null, creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
+        submittedRevision: null, reviewDecision: null, reviewedAt: null, reviewedBySubject: null,
+        creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
     });
     return { outcome: "saved", draft: updated } as const;
   }, { isolationLevel: "ReadCommitted" });
