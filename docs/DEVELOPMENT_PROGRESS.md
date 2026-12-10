@@ -1649,3 +1649,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Approved applicants can create and list private listing drafts. Confirmed withdrawal erases the draft text and keeps a replay marker so a delayed retry cannot restore it. Account export includes only the caller's current drafts. Migration 51 adds a protected table and account deletion cascades through the application. Drafts stay outside discovery and inventory.
 - Scoped lint, production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified pending applicant denial, idempotent create and withdrawal, cross-account isolation, archive ownership, and erased content. Chromium and unit tests were not rerun. The draft editor, listing publication, and live activation remain open.
+
+## M6 private merchant listing draft screen
+
+- The approved merchant application screen can create, list and withdraw drafts when the draft feature is enabled. The create form retains its operation ID after an uncertain response. Withdrawal requires confirmation.
+- Scoped lint and the full local verifier passed, including production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore. Chromium verified a declined applicant has no draft controls and an approved applicant can create and withdraw a draft, with withdrawal preserved after navigation. Unit tests were not rerun. Editing existing drafts, publication, and live activation remain open.

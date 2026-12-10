@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+type Draft = { id: string; title: string; description: string };
+type Page = { drafts: Draft[]; nextCursor: string | null };
+const endpoint = "/api/v1/merchant/listing-drafts";
+
+async function readDrafts(subject: string, after?: string, signal?: AbortSignal): Promise<Page> {
+  const response = await fetch(endpoint + (after ? "?after=" + encodeURIComponent(after) : ""), {
+    headers: { "X-Escapade-Subject": subject }, cache: "no-store", signal,
+  });
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
+export function MerchantListingDrafts({ subject }: { subject: string }) {
+  const [page, setPage] = useState<Page | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const retry = useRef<{ key: string; operationId: string } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    readDrafts(subject, undefined, controller.signal).then(result => {
+      if (!controller.signal.aborted) setPage(result);
+    }).catch(() => { if (!controller.signal.aborted) setError("Could not load your listing drafts. Reload to try again."); });
+    return () => controller.abort();
+  }, [subject]);
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!page || busy) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const input = { title: String(fields.get("title") ?? "").trim(), description: String(fields.get("description") ?? "").trim() };
+    if (!input.title || !input.description) {
+      setError("Enter a title and description.");
+      return;
+    }
+    const key = JSON.stringify(input);
+    if (retry.current?.key !== key) retry.current = { key, operationId: crypto.randomUUID() };
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", headers: { "X-Escapade-Subject": subject, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...input, operationId: retry.current.operationId }),
+      });
+      if (!response.ok) throw new Error();
+      setPage(await readDrafts(subject));
+      form.reset();
+      retry.current = null;
+      setMessage("Listing draft saved.");
+    } catch { setError("Could not verify the draft save. Retry with the same title and description."); }
+    finally { setBusy(false); }
+  }
+
+  async function withdraw(id: string) {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "DELETE", headers: { "X-Escapade-Subject": subject, "Content-Type": "application/json" },
+        body: JSON.stringify({ id, confirmed: true }),
+      });
+      if (!response.ok) throw new Error();
+      setPage(old => old && { ...old, drafts: old.drafts.filter(draft => draft.id !== id) });
+      setRemoving(null);
+      setMessage("Listing draft withdrawn.");
+    } catch { setError("Could not verify withdrawal. Retry or reload the page."); }
+    finally { setBusy(false); }
+  }
+
+  async function more() {
+    if (!page?.nextCursor || busy) return;
+    setBusy(true); setError("");
+    try {
+      const next = await readDrafts(subject, page.nextCursor);
+      setPage({ drafts: [...page.drafts, ...next.drafts], nextCursor: next.nextCursor });
+    } catch { setError("Could not load more listing drafts."); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="card space-y-4 p-4" aria-labelledby="merchant-listing-drafts-heading">
+    <h2 id="merchant-listing-drafts-heading" className="font-semibold">Private listing drafts</h2>
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    {!page && !error && <p role="status">Loading listing drafts…</p>}
+    {page && !page.drafts.length && <p>No listing drafts.</p>}
+    {page && page.drafts.length > 0 && <ul className="space-y-3">
+      {page.drafts.map(draft => <li className="space-y-2 border-b pb-3" key={draft.id}>
+        <h3 className="font-medium">{draft.title}</h3>
+        <p className="whitespace-pre-wrap">{draft.description}</p>
+        {removing === draft.id ? <>
+          <p>Withdrawal erases the title and description.</p>
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => void withdraw(draft.id)}>Confirm withdrawal</button>
+          <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setRemoving(null)}>Keep listing draft</button>
+        </> : <button type="button" className="btn-secondary" disabled={busy}
+          onClick={() => setRemoving(draft.id)}>Withdraw listing draft</button>}
+      </li>)}
+    </ul>}
+    {page?.nextCursor && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void more()}>Load more drafts</button>}
+    {page && <form onSubmit={create} className="space-y-2">
+      <fieldset className="space-y-2" disabled={busy}>
+        <label className="block text-sm">Listing title<input name="title" className="block w-full rounded border px-2 py-1" maxLength={120} required /></label>
+        <label className="block text-sm">Listing description<textarea name="description" className="block w-full rounded border px-2 py-1" maxLength={2000} required /></label>
+        <button type="submit" className="btn-primary">Save listing draft</button>
+      </fieldset>
+    </form>}
+  </section>;
+}

@@ -1508,6 +1508,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/merchant/application' });
     await until(() => evaluate(`${merchantForm}?.querySelector('[role="status"]')?.textContent === "Declined"`),
       'applicant sees reviewed status');
+    assert.equal(await evaluate('Boolean(document.querySelector("#merchant-listing-drafts-heading"))'), false);
+    await setFixtureSession(fixture.cookies[0]);
+    await send('Page.navigate', { url: origin + '/merchant/application' });
+    const draftsPanel = 'document.querySelector(\'section[aria-labelledby="merchant-listing-drafts-heading"]\')';
+    await until(() => evaluate(`Boolean(${draftsPanel}?.querySelector('input[name="title"]'))`), 'approved applicant can create drafts');
+    const browserDraft = 'Synthetic browser-only listing draft';
+    await evaluate(`${draftsPanel}.querySelector('input[name="title"]').focus()`);
+    await send('Input.insertText', { text: browserDraft });
+    await evaluate(`${draftsPanel}.querySelector('textarea[name="description"]').focus()`);
+    await send('Input.insertText', { text: 'Synthetic private description.' });
+    await clickButton('Save listing draft');
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes(${JSON.stringify(browserDraft)})`),
+      'listing draft saved to the owner list');
+    await clickButton('Withdraw listing draft');
+    await clickButton('Keep listing draft');
+    await clickButton('Withdraw listing draft');
+    await clickButton('Confirm withdrawal');
+    await until(() => evaluate(`${draftsPanel}?.textContent.includes("No listing drafts.")`), 'withdrawn listing draft removed');
+    await send('Page.navigate', { url: origin + '/merchant/application?fixture=drafts' });
+    await until(() => evaluate(`${draftsPanel}?.textContent.includes("No listing drafts.")`), 'withdrawal survives navigation');
     await fixture.withPrivateGroupEligibility(async () => {
       const groupPanel = 'document.querySelector(\'section[aria-label="Private planning groups"]\')';
       const groupName = 'Browser private group';
