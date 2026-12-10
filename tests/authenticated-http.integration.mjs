@@ -349,6 +349,25 @@ try {
   await request(other, 'PUT', completion, 404, { reflection: 'Denied' });
   await request(owner, 'PUT', completion, 200, { reflection: 'Fixture-only private reflection' });
   await request(owner, 'PUT', completion, 409, { reflection: 'Stale edit', previousReflection: null });
+  const reflectionReplay = { ...ownerBinding, 'X-Escapade-Planner-Replay': '1',
+    'X-Escapade-Slot-Revision': String(scheduled.revision) };
+  const reflectionDraft = { reflection: 'Fixture queued reflection', previousReflection: 'Fixture-only private reflection' };
+  await request(owner, 'PUT', completion, 403, reflectionDraft, reflectionReplay);
+  const devicePath = '/api/v1/planner/devices';
+  const enrolled = await fetch(origin + devicePath, { method: 'POST', headers: { Cookie: owner, ...ownerBinding },
+    signal: AbortSignal.timeout(15000) });
+  assert.equal(enrolled.status, 201);
+  const { currentDeviceId } = await enrolled.json();
+  const deviceCookie = enrolled.headers.get('set-cookie').split(';')[0];
+  const deviceSession = owner + '; ' + deviceCookie;
+  await request(deviceSession, 'PUT', completion, 400, { reflection: reflectionDraft.reflection }, reflectionReplay);
+  assert.equal((await request(deviceSession, 'PUT', completion, 409, reflectionDraft,
+    { ...reflectionReplay, 'X-Escapade-Slot-Revision': String(scheduled.revision + 1) })).code, 'slot_stale');
+  const syncedReflection = await request(deviceSession, 'PUT', completion, 200, reflectionDraft, reflectionReplay);
+  assert.deepEqual(await request(deviceSession, 'PUT', completion, 200, reflectionDraft, reflectionReplay), syncedReflection);
+  await request(owner, 'PUT', completion, 200, { reflection: 'Fixture-only private reflection' });
+  await request(owner, 'DELETE', devicePath, 204, { id: currentDeviceId }, ownerBinding);
+  await request(deviceSession, 'PUT', completion, 403, reflectionDraft, reflectionReplay);
   const completedAt = (await request(owner, 'PUT', completion, 200, { completeOnly: true })).completion.completedAt;
   assert.equal((await request(owner, 'PUT', completion, 200, { completeOnly: true })).completion.completedAt, completedAt);
   assert.equal((await request(owner, 'PUT', completion, 200, { completeOnly: true }, {

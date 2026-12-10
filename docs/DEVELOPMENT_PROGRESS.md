@@ -1588,3 +1588,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Operators can pause group sharing from an unresolved escalation and resume it from the Paused groups queue even after resolution. Resume requires the suspension timestamp that the operator saw, so a stale confirmation cannot reopen a subsequent pause. An uncertain response can be retried with the same operation ID.
 - Scoped lint, production build with TypeScript, HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified an eligible member sees the pause and loses the shared-itinerary control, and an operator can resume after resolving the report. The first run checked the member after the fixture withdrew eligibility. The successful rerun kept eligibility active for the check. Unit tests were not rerun.
+
+## M7 device-bound reflection replay API
+
+- Reflection mutations marked for replay require the matching verified subject, a slot revision, and the previously observed reflection. When device enforcement is enabled, they require a valid enrolled device. The revision and prior reflection checks run with the write. The browser editor still keeps unsaved private text in memory.
+- Scoped lint, the production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified missing and revoked device denial, missing prior state, stale slot revision, and a successful replay and retry with an enrolled device. Chromium and unit tests were not rerun.
