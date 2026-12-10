@@ -132,6 +132,9 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
   ESCAPADE_INVENTORY_OPERATIONS_ENABLED: 'true',
   ESCAPADE_INVENTORY_OPERATOR_SUBJECTS: reviewOperators[0].id,
+  ESCAPADE_MERCHANT_ONBOARDING_ENABLED: 'true',
+  ESCAPADE_MERCHANT_REVIEW_ENABLED: 'true',
+  ESCAPADE_MERCHANT_REVIEW_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORTS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: 'true',
@@ -931,6 +934,39 @@ try {
   assert.deepEqual(inventoryAudit.map(row => [row.operatorSubject, row.active]), [
     [reviewOperators[0].id, false], [reviewOperators[0].id, true],
   ]);
+  const applicationPath = '/api/v1/merchant/application';
+  const merchantReviewPath = '/api/v1/operations/merchant-applications';
+  const merchantRequest = { businessName: 'Synthetic Merchant', confirmed: true };
+  const otherMerchantSubject = { 'X-Escapade-Subject': users[1].id };
+  await request('', 'POST', applicationPath, 401, merchantRequest);
+  await request(other, 'POST', applicationPath, 403, merchantRequest, ownerSubject);
+  await request(owner, 'POST', applicationPath, 400, { ...merchantRequest, confirmed: false }, ownerSubject);
+  const applications = await Promise.all([1, 2].map(async () => {
+    const response = await fetch(origin + applicationPath, {
+      method: 'POST', headers: { ...ownerSubject, Cookie: owner, 'Content-Type': 'application/json' },
+      body: JSON.stringify(merchantRequest), signal: AbortSignal.timeout(15000),
+    });
+    return { status: response.status, application: (await response.json()).application };
+  }));
+  assert.deepEqual(applications.map(result => result.status).sort(), [200, 201]);
+  const [merchant] = applications.map(result => result.application);
+  assert.equal(applications[1].application.id, merchant.id);
+  await request(owner, 'POST', applicationPath, 409, { ...merchantRequest, businessName: 'Other name' }, ownerSubject);
+  assert.deepEqual(await request(other, 'GET', applicationPath, 200, undefined, otherMerchantSubject), { application: null });
+  await request(owner, 'GET', merchantReviewPath, 404, undefined, ownerSubject);
+  const selfApplication = (await request(inventoryOperator, 'POST', applicationPath, 201,
+    { ...merchantRequest, businessName: 'Reviewer fixture' }, inventoryOperatorSubject)).application;
+  const queuePage = await request(inventoryOperator, 'GET', merchantReviewPath, 200, undefined, inventoryOperatorSubject);
+  assert.deepEqual(queuePage.applications, [merchant]);
+  const merchantApproval = { id: merchant.id, status: 'APPROVED', confirmed: true };
+  await request(inventoryOperator, 'PATCH', merchantReviewPath, 404, { ...merchantApproval, id: selfApplication.id }, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', merchantReviewPath, 204, merchantApproval, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', merchantReviewPath, 204, merchantApproval, inventoryOperatorSubject);
+  await request(inventoryOperator, 'PATCH', merchantReviewPath, 409, { ...merchantApproval, status: 'DECLINED' }, inventoryOperatorSubject);
+  const approvedMerchant = (await request(owner, 'GET', applicationPath, 200, undefined, ownerSubject)).application;
+  assert.equal(approvedMerchant.status, 'APPROVED');
+  assert.ok(!('reviewedBySubject' in approvedMerchant));
+  assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).profile.merchantApplication, approvedMerchant);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'held');
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { adultEligibilityVerified: false } });
   assert.equal((await readReservations(owner, ownerSubject)).canHold, false);

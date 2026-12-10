@@ -1634,3 +1634,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Authorized inventory operators can create an inactive record with capacity and an exact per-place quote. Creation is idempotent per operator and records the verified operator in the database. Activation remains a separate confirmed action. Migration 49 adds a nullable creator field for existing records.
 - Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP checked unauthorized creation, rejection of active creation and overflow, exact JPY pricing, replay, changed-input conflict, and denial of holds against new inactive inventory. Chromium created an inactive USD inventory record from the form. Unit tests were not rerun. Merchant identity, payment, and live inventory remain open.
+
+## M6 merchant application intake and review API
+
+- A verified account can submit one private business-name application and read the decision. A separately authorized reviewer can approve or decline a pending application from another account. Approval records a decision without granting inventory or payment permissions. Migration 50 adds the protected application table and deletion follows account ownership.
+- Scoped lint, production build, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified concurrent submission convergence, changed-input conflicts, subject isolation, self-review denial, decision replay, and owner-only archive data. A duplicate fixture identifier was corrected before the passing lint and HTTP runs. Chromium and unit tests were not rerun. Applicant and operator screens, merchant identity proof, organization ownership, and activation remain open.

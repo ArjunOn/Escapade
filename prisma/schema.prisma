@@ -32,6 +32,7 @@ model User {
   marketplaceReservationAllowed Boolean @default(false)
   privatePlanningGroupAllowed Boolean @default(false)
   adultEligibilityVerified Boolean @default(false)
+  merchantApplication MerchantApplication?
   planningGroupReports PlanningGroupReport[]
   plannerMemories PlannerMemory[]
   itineraryDrafts ItineraryDraft[]
@@ -116,6 +117,25 @@ model MarketplaceInventory {
   revision Int @default(0)
   createdBySubject String? @db.Uuid
   stateChanges MarketplaceInventoryStateChange[]
+}
+
+model MerchantApplication {
+  id String @id @default(cuid())
+  userId String @unique
+  businessName String
+  status MerchantApplicationStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  reviewedBySubject String? @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, id])
+}
+
+enum MerchantApplicationStatus {
+  PENDING
+  APPROVED
+  DECLINED
 }
 
 model MarketplaceInventoryStateChange {

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { parseItineraryApproval } from "./itinerary-approval.ts";
+import { merchantApplicationFields } from "./merchant-application.ts";
 
 const limit = 1000;
 export function parseAccountExportPart(value: string | null) {
@@ -18,7 +19,8 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     const profile = await tx.user.findFirst({
       where: { id: userId, authUserId: { not: null } },
       select: { name: true, email: true, createdAt: true, city: true, lat: true, lng: true, radiusMi: true,
-        availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true, travelMode: true } } },
+        availabilityTimeZone: true, plannerMemoryAllowed: true, plannerPreference: { select: { interests: true, vibes: true, travelMode: true } },
+        merchantApplication: { select: merchantApplicationFields } },
     });
     if (!profile) return { outcome: "missing" } as const;
     const eligible = { privatePlanningGroupAllowed: true, adultEligibilityVerified: true, authUserId: { not: null } } as const;
