@@ -878,6 +878,13 @@ try {
   assert.deepEqual(await request(owner, 'POST', reservationPath, 200, holdRequest, ownerSubject), { hold });
   const confirmation = { inventoryId: inventory.id, holdId: hold.id, confirmed: true,
     quote: { currency: 'JPY', totalMinor: hold.quoteTotalMinor } };
+  await fixtureDb.marketplaceInventory.update({ where: { id: inventory.id }, data: { active: false } });
+  assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'paused');
+  assert.equal((await request(owner, 'POST', reservationPath, 409, holdRequest, ownerSubject)).code, 'hold_inventory_paused');
+  assert.equal((await request(owner, 'PUT', reservationPath, 409, confirmation, ownerSubject)).code, 'reservation_inventory_paused');
+  await request(owner, 'POST', reservationPath, 404, { ...holdRequest, operationId: crypto.randomUUID() }, ownerSubject);
+  await fixtureDb.marketplaceInventory.update({ where: { id: inventory.id }, data: { active: true } });
+  assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'held');
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { adultEligibilityVerified: false } });
   assert.equal((await readReservations(owner, ownerSubject)).canHold, false);
   await request(owner, 'PUT', reservationPath, 404, confirmation, ownerSubject);

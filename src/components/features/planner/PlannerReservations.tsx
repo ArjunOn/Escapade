@@ -6,7 +6,7 @@ import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 type Reservation = {
   id: string; inventoryId: string; quantity: number; expiresAt: string;
   quoteCurrency: string | null; quoteTotalMinor: string | null;
-  status: "held" | "confirmed" | "cancelled" | "released" | "expired";
+  status: "held" | "paused" | "confirmed" | "cancelled" | "released" | "expired";
 };
 type Page = { reservations: Reservation[]; nextCursor: string | null; canHold: boolean };
 type Action = "confirm" | "release" | "cancel";
@@ -76,12 +76,13 @@ export function PlannerReservations({ subject }: { subject: string }) {
         if (response.status >= 500) throw new Error();
         if (response.status === 409) {
           const { code } = await response.json();
-          if (code === "hold_closed") {
+          if (code === "hold_closed" || code === "hold_inventory_paused") {
             const refreshed = await readReservations(subject);
             if (!refreshed) throw new Error();
             setPage(refreshed);
-            draft.current = null;
-            setError("The previous hold is closed. Request a new hold to check current availability.");
+            if (code === "hold_closed") draft.current = null;
+            setError(code === "hold_inventory_paused" ? "Inventory is paused. You can still release your hold."
+              : "The previous hold is closed. Request a new hold to check current availability.");
             return;
           }
         }
@@ -156,7 +157,8 @@ export function PlannerReservations({ subject }: { subject: string }) {
         {row.quoteCurrency && row.quoteTotalMinor !== null
           ? <p>Quoted total <LedgerAmount currency={row.quoteCurrency} amountMinor={row.quoteTotalMinor} /></p>
           : <p>Quote unavailable</p>}
-        {row.status === "held" && <p>Hold expires <time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleString()}</time></p>}
+        {row.status === "paused" && <p>Inventory is paused. This hold cannot be confirmed while inventory is paused.</p>}
+        {(row.status === "held" || row.status === "paused") && <p>Hold expires <time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleString()}</time></p>}
         {confirmation?.id === row.id
           ? <div className="space-y-2">
             <p>{confirmation.action === "confirm" ? "Accept the quoted total and confirm this internal reservation?" :
@@ -171,7 +173,7 @@ export function PlannerReservations({ subject }: { subject: string }) {
             {row.status === "held" && row.quoteCurrency && row.quoteTotalMinor !== null &&
               <button className="btn-secondary" type="button" disabled={busy}
                 onClick={() => setConfirmation({ id: row.id, action: "confirm" })}>{actionLabel.confirm}</button>}
-            {row.status === "held" && <button className="btn-secondary" type="button" disabled={busy}
+            {(row.status === "held" || row.status === "paused") && <button className="btn-secondary" type="button" disabled={busy}
               onClick={() => setConfirmation({ id: row.id, action: "release" })}>{actionLabel.release}</button>}
             {row.status === "confirmed" && <button className="btn-secondary" type="button" disabled={busy}
               onClick={() => setConfirmation({ id: row.id, action: "cancel" })}>{actionLabel.cancel}</button>}

@@ -1609,3 +1609,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - On Windows with Node 22.12.0 and npm 11.12.0, all 505 installed entries checked against the lockfile matched their pinned versions. The remaining 69 entries were optional and absent. Every one of the 574 package entries records an integrity digest and a source at the public npm registry. These checks compare metadata and do not compute installed artifact hashes.
 - npm ls --all --offline --json exited 0 and reported five optional WebAssembly-related packages as extraneous in its resolved tree. All five are present in the lockfile at the installed paths and versions. The current worktree's dependencies and manifests were left intact.
 - A clean npm ci attempt in a temporary directory with networking, lifecycle scripts, and auditing disabled failed with ENOTCACHED for zustand 5.0.10. A fresh installation and a current advisory scan remain unverified. No packages were downloaded.
+
+## M6 paused inventory and outstanding holds
+
+- Unconfirmed, unexpired holds display a paused status when inventory is inactive. Replay and confirmation report the pause without changing the quote or expiry. Owners can still release a paused hold. If inventory reopens before expiry, confirmation uses the original quote.
+- All 92 unit tests, scoped lint, production build, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified unchanged ownership and quote through a pause, blocked new holds and confirmation, and successful confirmation after reopening. The paused status was not exercised in Chromium. Merchant onboarding and live inventory remain open.

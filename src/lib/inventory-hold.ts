@@ -49,6 +49,7 @@ export async function createInventoryHold(
       if (existing.quantity !== quantity) return { outcome: "conflict" } as const;
       const { confirmedAt, ...hold } = existing;
       if (confirmedAt || hold.releasedAt || hold.expiresAt <= now || hold.quoteTotalMinor === null) return { outcome: "closed" } as const;
+      if (!inventory.active) return { outcome: "inventory_paused" } as const;
       return { outcome: "held", created: false, hold: serializeQuote(hold) } as const;
     }
     if (!inventory.active || inventory.currency === null || inventory.unitPriceMinor === null) {
@@ -105,7 +106,8 @@ export async function confirmInventoryReservation(
       return { outcome: "quote_mismatch" } as const;
     }
     if (reservation.confirmedAt) return { outcome: "confirmed", created: false, reservation: serializeQuote(reservation) } as const;
-    if (!inventory.active || expiresAt <= now) return { outcome: "closed" } as const;
+    if (expiresAt <= now) return { outcome: "closed" } as const;
+    if (!inventory.active) return { outcome: "inventory_paused" } as const;
     const confirmed = await tx.inventoryHold.update({
       where: { id: holdId }, data: { confirmedAt: now }, select: reservationFields,
     });
@@ -135,14 +137,14 @@ export async function listOwnedReservations(
   const limit = 50;
   const rows = await db.inventoryHold.findMany({
     where: { userId: actorId, user: { authUserId: { not: null } }, ...(after && { id: { gt: after } }) },
-    select: { ...holdFields, ...reservationFields, inventoryId: true },
+    select: { ...holdFields, ...reservationFields, inventoryId: true, inventory: { select: { active: true } } },
     orderBy: { id: "asc" },
     take: limit + 1,
   });
-  const reservations = rows.slice(0, limit).map(row => ({
+  const reservations = rows.slice(0, limit).map(({ inventory, ...row }) => ({
     ...serializeQuote(row),
     status: row.cancelledAt ? "cancelled" : row.confirmedAt ? "confirmed" :
-      row.releasedAt ? "released" : row.expiresAt <= asOf ? "expired" : "held",
+      row.releasedAt ? "released" : row.expiresAt <= asOf ? "expired" : inventory.active ? "held" : "paused",
   }));
   return { reservations, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
 }
