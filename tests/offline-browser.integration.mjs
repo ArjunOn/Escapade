@@ -1521,6 +1521,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Save listing draft');
     await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes(${JSON.stringify(browserDraft)})`),
       'listing draft saved to the owner list');
+    await clickButton('Edit listing draft');
+    await evaluate(`${draftsPanel}.querySelector('input[name="title"]').focus()`);
+    await evaluate(`${draftsPanel}.querySelector('input[name="title"]').select()`);
+    await send('Input.insertText', { text: 'Edited browser listing draft' });
+    await clickButton('Save listing changes');
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Edited browser listing draft")`),
+      'edited listing draft saved to the owner list');
     await clickButton('Withdraw listing draft');
     await clickButton('Keep listing draft');
     await clickButton('Withdraw listing draft');

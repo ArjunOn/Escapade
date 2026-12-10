@@ -1,7 +1,20 @@
-import type { PrismaClient } from "@prisma/client";
+import { createHash } from "node:crypto";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { merchantOnboardingEnabled, parseBusinessName } from "./merchant-application.ts";
 
-export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true } as const;
+export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true } as const;
+type DraftInput = { title: string; description: string };
+
+function fingerprint(operationId: string, input: DraftInput) {
+  return createHash("sha256").update(JSON.stringify([operationId, input.title, input.description])).digest("hex");
+}
+
+async function lockApprovedApplicant(tx: Prisma.TransactionClient, userId: string) {
+  const [application] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "MerchantApplication" WHERE "userId" = ${userId} AND status = 'APPROVED' FOR SHARE
+  `;
+  return application;
+}
 
 export function merchantDraftsEnabled() {
   return merchantOnboardingEnabled() && process.env.ESCAPADE_MERCHANT_DRAFTS_ENABLED === "true";
@@ -24,18 +37,42 @@ export async function listMerchantDrafts(db: Pick<PrismaClient, "merchantListing
 }
 
 export function saveMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId: string, operationId: string,
-  input: NonNullable<ReturnType<typeof parseMerchantDraft>>) {
+  input: DraftInput) {
   return db.$transaction(async tx => {
-    const [application] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "MerchantApplication" WHERE "userId" = ${userId} AND status = 'APPROVED' FOR SHARE
-    `;
+    const application = await lockApprovedApplicant(tx, userId);
     if (!application) return { outcome: "unavailable" } as const;
     const key = { applicationId: application.id, operationId };
-    const { count } = await tx.merchantListingDraft.createMany({ data: { ...key, ...input }, skipDuplicates: true });
-    const { withdrawnAt, ...draft } = await tx.merchantListingDraft.findUniqueOrThrow({
-      where: { applicationId_operationId: key }, select: { ...merchantDraftFields, withdrawnAt: true },
+    const creationFingerprint = fingerprint(operationId, input);
+    const { count } = await tx.merchantListingDraft.createMany({ data: { ...key, ...input, creationFingerprint }, skipDuplicates: true });
+    const { withdrawnAt, creationFingerprint: prior, ...draft } = await tx.merchantListingDraft.findUniqueOrThrow({
+      where: { applicationId_operationId: key }, select: { ...merchantDraftFields, withdrawnAt: true, creationFingerprint: true },
     });
-    return !withdrawnAt && draft.title === input.title && draft.description === input.description
+    return !withdrawnAt && (prior ?? fingerprint(operationId, draft)) === creationFingerprint
       ? { outcome: "saved", created: count === 1, draft } as const : { outcome: "conflict" } as const;
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+export function editMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId: string, id: string,
+  input: DraftInput & { expectedRevision: number; editId: string }) {
+  return db.$transaction(async tx => {
+    const application = await lockApprovedApplicant(tx, userId);
+    if (!application) return { outcome: "unavailable" } as const;
+    const [locked] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "MerchantListingDraft" WHERE id = ${id}
+        AND "applicationId" = ${application.id} AND "withdrawnAt" IS NULL FOR UPDATE
+    `;
+    if (!locked) return { outcome: "unavailable" } as const;
+    const { creationFingerprint, operationId, lastEditId, ...draft } = await tx.merchantListingDraft.findUniqueOrThrow({
+      where: { id }, select: { ...merchantDraftFields, creationFingerprint: true, operationId: true, lastEditId: true },
+    });
+    const { editId, expectedRevision, title, description } = input;
+    if (lastEditId === editId) return draft.revision === expectedRevision + 1 && draft.title === title && draft.description === description
+      ? { outcome: "saved", draft } as const : { outcome: "conflict" } as const;
+    if (draft.revision !== expectedRevision) return { outcome: "conflict" } as const;
+    const updated = await tx.merchantListingDraft.update({
+      where: { id }, data: { title, description, lastEditId: editId, revision: { increment: 1 },
+        creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
+    });
+    return { outcome: "saved", draft: updated } as const;
   }, { isolationLevel: "ReadCommitted" });
 }

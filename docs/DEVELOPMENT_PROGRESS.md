@@ -1654,3 +1654,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The approved merchant application screen can create, list and withdraw drafts when the draft feature is enabled. The create form retains its operation ID after an uncertain response. Withdrawal requires confirmation.
 - Scoped lint and the full local verifier passed, including production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore. Chromium verified a declined applicant has no draft controls and an approved applicant can create and withdraw a draft, with withdrawal preserved after navigation. Unit tests were not rerun. Editing existing drafts, publication, and live activation remain open.
+
+## M6 revision-checked merchant listing draft editing
+
+- Approved applicants can edit a private draft. The server checks ownership and revision, rejects stale edits, and recognizes exact retries of the latest edit. Original creation retries return the current draft without restoring old content. Migration 52 initializes existing drafts at revision zero. Withdrawal erases the text and edit metadata.
+- All 92 unit tests, scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered cross-account denial, stale revisions, replay, and rejection after withdrawal. Chromium edited a saved draft before exercising withdrawal. Listing publication, merchant identity verification, and live activation remain open.

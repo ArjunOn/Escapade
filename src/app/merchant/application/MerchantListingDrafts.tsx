@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-type Draft = { id: string; title: string; description: string };
+type Draft = { id: string; title: string; description: string; revision: number };
 type Page = { drafts: Draft[]; nextCursor: string | null };
 const endpoint = "/api/v1/merchant/listing-drafts";
 
@@ -18,6 +18,7 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const retry = useRef<{ key: string; operationId: string } | null>(null);
@@ -40,19 +41,26 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
       setError("Enter a title and description.");
       return;
     }
-    const key = JSON.stringify(input);
+    const changes = editing ? { ...input, id: editing.id, expectedRevision: editing.revision } : input;
+    const key = JSON.stringify(changes);
     if (retry.current?.key !== key) retry.current = { key, operationId: crypto.randomUUID() };
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch(endpoint, {
-        method: "POST", headers: { "X-Escapade-Subject": subject, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...input, operationId: retry.current.operationId }),
+        method: editing ? "PATCH" : "POST", headers: { "X-Escapade-Subject": subject, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...changes, operationId: retry.current.operationId }),
       });
+      if (editing && (response.status === 409 || response.status === 404)) {
+        setPage(await readDrafts(subject));
+        setError("This draft changed. Copy your edits if needed, then reopen the latest draft.");
+        return;
+      }
       if (!response.ok) throw new Error();
       setPage(await readDrafts(subject));
       form.reset();
       retry.current = null;
-      setMessage("Listing draft saved.");
+      setEditing(null);
+      setMessage(editing ? "Listing draft updated." : "Listing draft saved.");
     } catch { setError("Could not verify the draft save. Retry with the same title and description."); }
     finally { setBusy(false); }
   }
@@ -97,16 +105,23 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
           <p>Withdrawal erases the title and description.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void withdraw(draft.id)}>Confirm withdrawal</button>
           <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setRemoving(null)}>Keep listing draft</button>
-        </> : <button type="button" className="btn-secondary" disabled={busy}
-          onClick={() => setRemoving(draft.id)}>Withdraw listing draft</button>}
+        </> : <div className="flex gap-2">
+          <button type="button" className="btn-secondary" disabled={busy || editing !== null}
+            onClick={() => { setEditing(draft); setError(""); setMessage(""); }}>Edit listing draft</button>
+          <button type="button" className="btn-secondary" disabled={busy || editing !== null}
+            onClick={() => setRemoving(draft.id)}>Withdraw listing draft</button>
+        </div>}
       </li>)}
     </ul>}
     {page?.nextCursor && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void more()}>Load more drafts</button>}
-    {page && <form onSubmit={create} className="space-y-2">
+    {page && <form key={editing?.id ?? "new"} onSubmit={create} className="space-y-2">
       <fieldset className="space-y-2" disabled={busy}>
-        <label className="block text-sm">Listing title<input name="title" className="block w-full rounded border px-2 py-1" maxLength={120} required /></label>
-        <label className="block text-sm">Listing description<textarea name="description" className="block w-full rounded border px-2 py-1" maxLength={2000} required /></label>
-        <button type="submit" className="btn-primary">Save listing draft</button>
+        <label className="block text-sm">Listing title<input name="title" className="block w-full rounded border px-2 py-1"
+          maxLength={120} defaultValue={editing?.title} required /></label>
+        <label className="block text-sm">Listing description<textarea name="description" className="block w-full rounded border px-2 py-1"
+          maxLength={2000} defaultValue={editing?.description} required /></label>
+        <button type="submit" className="btn-primary">{editing ? "Save listing changes" : "Save listing draft"}</button>
+        {editing && <button type="button" className="btn-secondary ml-2" onClick={() => { setEditing(null); setError(""); }}>Cancel listing edit</button>}
       </fieldset>
     </form>}
   </section>;

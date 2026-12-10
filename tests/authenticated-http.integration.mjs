@@ -978,11 +978,21 @@ try {
   assert.deepEqual(await request(other, 'GET', merchantDraftPath, 200, undefined, otherMerchantSubject), { drafts: [], nextCursor: null });
   assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).merchantListingDrafts, [merchantListing]);
   assert.deepEqual((await request(other, 'GET', accountExport, 200, undefined, otherMerchantSubject)).merchantListingDrafts, []);
+  const listingEdit = { ...listingDraft, id: merchantListing.id, expectedRevision: 0,
+    operationId: crypto.randomUUID(), title: 'Edited private listing' };
+  await request(other, 'PATCH', merchantDraftPath, 404, listingEdit, otherMerchantSubject);
+  const { draft: editedListing } = await request(owner, 'PATCH', merchantDraftPath, 200, listingEdit, ownerSubject);
+  assert.equal(editedListing.title, listingEdit.title);
+  assert.equal(editedListing.revision, 1);
+  assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, listingEdit, ownerSubject), { draft: editedListing });
+  await request(owner, 'PATCH', merchantDraftPath, 409, { ...listingEdit, operationId: crypto.randomUUID() }, ownerSubject);
+  assert.deepEqual(await request(owner, 'POST', merchantDraftPath, 200, listingDraft, ownerSubject), { draft: editedListing });
   await request(other, 'DELETE', merchantDraftPath, 404, { id: merchantListing.id, confirmed: true }, otherMerchantSubject);
   await request(owner, 'DELETE', merchantDraftPath, 204, { id: merchantListing.id, confirmed: true }, ownerSubject);
   await request(owner, 'DELETE', merchantDraftPath, 204, { id: merchantListing.id, confirmed: true }, ownerSubject);
   await request(owner, 'POST', merchantDraftPath, 409, listingDraft, ownerSubject);
   assert.deepEqual(await request(owner, 'GET', merchantDraftPath, 200, undefined, ownerSubject), { drafts: [], nextCursor: null });
+  await request(owner, 'PATCH', merchantDraftPath, 404, listingEdit, ownerSubject);
   const withdrawnDraft = await fixtureDb.merchantListingDraft.findUniqueOrThrow({ where: { id: merchantListing.id } });
   assert.deepEqual([withdrawnDraft.title, withdrawnDraft.description], ['', '']);
   assert.equal((await readReservations(owner, ownerSubject)).reservations[0].status, 'held');

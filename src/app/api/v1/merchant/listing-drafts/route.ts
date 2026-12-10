@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
-import { listMerchantDrafts, merchantDraftsEnabled, parseMerchantDraft, saveMerchantDraft } from "@/lib/merchant-listing-draft";
+import { editMerchantDraft, listMerchantDrafts, merchantDraftsEnabled, parseMerchantDraft, saveMerchantDraft } from "@/lib/merchant-listing-draft";
 import { operatorSubjectPattern } from "@/lib/operator-subject";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -33,7 +33,8 @@ async function handle(request: NextRequest) {
       if (typeof id !== "string" || !idPattern.test(id) || confirmed !== true) return error("invalid_withdrawal", 400);
       const where = { id, application: { userId: actor.id } };
       const withdrawn = await db.merchantListingDraft.updateMany({
-        where: { ...where, withdrawnAt: null }, data: { title: "", description: "", withdrawnAt: new Date() },
+        where: { ...where, withdrawnAt: null },
+        data: { title: "", description: "", withdrawnAt: new Date(), creationFingerprint: null, lastEditId: null },
       });
       if (!withdrawn.count && !await db.merchantListingDraft.findFirst({ where, select: { id: true } })) {
         return error("draft_unavailable", 404);
@@ -44,6 +45,17 @@ async function handle(request: NextRequest) {
     const input = parseMerchantDraft(payload.body);
     const { operationId } = payload.body;
     if (!input || typeof operationId !== "string" || !operatorSubjectPattern.test(operationId)) return error("invalid_draft", 400);
+    if (request.method === "PATCH") {
+      const { id, expectedRevision } = payload.body;
+      if (typeof id !== "string" || !idPattern.test(id) ||
+          !Number.isInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 2147483647) {
+        return error("invalid_draft_revision", 400);
+      }
+      const result = await editMerchantDraft(db, actor.id, id, { ...input, expectedRevision, editId: operationId.toLowerCase() });
+      if (result.outcome === "unavailable") return error("draft_unavailable", 404);
+      if (result.outcome === "conflict") return error("draft_state_changed", 409);
+      return NextResponse.json({ draft: result.draft }, { headers });
+    }
     const result = await saveMerchantDraft(db, actor.id, operationId.toLowerCase(), input);
     if (result.outcome === "unavailable") return error("draft_unavailable", 404);
     if (result.outcome === "conflict") return error("draft_key_conflict", 409);
@@ -53,4 +65,4 @@ async function handle(request: NextRequest) {
   }
 }
 
-export { handle as GET, handle as POST, handle as DELETE };
+export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };

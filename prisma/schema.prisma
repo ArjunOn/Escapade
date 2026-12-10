@@ -141,6 +141,9 @@ model MerchantListingDraft {
   description String
   createdAt DateTime @default(now())
   withdrawnAt DateTime?
+  revision Int @default(0)
+  lastEditId String? @db.Uuid
+  creationFingerprint String?
   application MerchantApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@unique([applicationId, operationId])
