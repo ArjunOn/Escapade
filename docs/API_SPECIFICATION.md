@@ -89,6 +89,8 @@ GET /api/v1/planner/slots/{id}/completion reads completion and the private refle
 
 Completion reads and writes accept the `X-Escapade-Subject` header. A mismatch with the authenticated session returns 403. PUT with `{"completeOnly":true}` returns the original completion timestamp on replay and preserves the reflection. The reflection editor sends `previousReflection` with its update. If the saved text changed and differs from the requested text, the server returns 409. Responses containing reflection text use private, no-store caching.
 
+An open reflection editor can queue a save in memory until the connection returns. It sends `X-Escapade-Planner-Replay: 1`, the verified subject, the observed `X-Escapade-Slot-Revision`, and `previousReflection`. When device enforcement is enabled, replay requires a valid enrolled device. An outdated slot or previous reflection returns 409 and the draft stays in the open editor. Closing, reloading, or changing accounts discards the in-memory draft.
+
 GET /api/v1/planner/progress reports owner-scoped scheduled and completed slot counts for the preceding 30 days. It does not return titles or reflections.
 
 A goal created with unit check-ins can opt into syncedCompletion. Its displayed progress counts that owner's synced completions since creation through its stored UTC deadline when set. The progress and completed state are computed on read; manual progress changes are unavailable for these goals.

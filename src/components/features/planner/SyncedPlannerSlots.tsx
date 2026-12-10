@@ -42,7 +42,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [linkId, setLinkId] = useState("");
-  const [reflection, setReflection] = useState<{ id: string; completed: boolean } | null>(null);
+  const [reflection, setReflection] = useState<{ id: string; completed: boolean; revision: number } | null>(null);
   const [cancelId, setCancelId] = useState("");
   const [title, setTitle] = useState("");
   const [latitude, setLatitude] = useState("");
@@ -409,7 +409,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
             : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
           <button type="button"
             className="btn-secondary" disabled={busy || reflection !== null}
-            onClick={() => setReflection({ id: slot.id, completed: Boolean(slot.completedAt) })}>
+            onClick={() => setReflection({ id: slot.id, completed: Boolean(slot.completedAt), revision: slot.revision })}>
             {slot.completedAt ? "Completed · Edit reflection" : "Complete activity"}
           </button>
           {linkId === slot.id && !slot.budget && <LinkSlotBudget key={slot.id} slot={slot} onClose={() => {
@@ -434,7 +434,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       {slotEdit && <PlannerSlotEditor key={slotEdit.slot.id + ":" + slotEdit.slot.revision} slot={slotEdit.slot}
         busy={busy} onSave={schedule => void saveSlotEdit(schedule)} onClose={() => setSlotEdit(null)} />}
       {reflection && <SlotReflection key={reflection.id} id={reflection.id} subject={subject}
-        offline={connectionLost} completed={reflection.completed}
+        offline={connectionLost} completed={reflection.completed} revision={reflection.revision}
         onClose={() => setReflection(null)} onSaved={completedAt => {
           setSlots(items => items.map(item => item.id === reflection.id ? { ...item, completedAt } : item));
           setReflection(null); setCancelId(""); setNotice("Completion saved.");

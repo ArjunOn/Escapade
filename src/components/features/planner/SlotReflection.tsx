@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { FormEvent } from "react";
 
-export function SlotReflection({ id, subject, offline, completed, onSaved, onClose }: {
+type ReflectionDraft = { reflection: string | null; previousReflection: string | null; revision: number };
+
+export function SlotReflection({ id, subject, revision, offline, completed, onSaved, onClose }: {
   id: string;
   subject: string;
+  revision: number;
   offline: boolean;
   completed: boolean;
   onSaved: (completedAt: string) => void;
@@ -16,7 +19,10 @@ export function SlotReflection({ id, subject, offline, completed, onSaved, onClo
   const [previousReflection, setPreviousReflection] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [queued, setQueued] = useState<ReflectionDraft | null>(null);
+  const [needsReplay, setNeedsReplay] = useState(false);
   const [error, setError] = useState("");
+  const finishReplay = useEffectEvent(onSaved);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,9 +39,44 @@ export function SlotReflection({ id, subject, offline, completed, onSaved, onClo
     return () => controller.abort();
   }, [path, subject]);
 
+  useEffect(() => {
+    if (!queued || offline) return;
+    const controller = new AbortController();
+    const { revision: expectedRevision, ...body } = queued;
+    fetch(path, {
+      method: "PUT", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+      headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject,
+        "X-Escapade-Planner-Replay": "1", "X-Escapade-Slot-Revision": String(expectedRevision) },
+      body: JSON.stringify(body),
+    }).then(async response => {
+      if (response.ok) {
+        const { completion }: { completion: { completedAt: string } } = await response.json();
+        if (!controller.signal.aborted) finishReplay(completion.completedAt);
+      } else {
+        const failure = await response.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        setQueued(null);
+        setError(failure?.code === "sync_device_required" ? "Authorize this browser in Planner sync devices before retrying the queued save."
+          : response.status === 409 ? "The schedule or reflection changed. Keep a copy of your draft before closing to reload."
+            : "Could not sync the reflection. Your draft is still in this editor.");
+      }
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setQueued(null);
+      setError("Connection interrupted. Your draft is still in this editor.");
+    });
+    return () => controller.abort();
+  }, [offline, path, queued, subject]);
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || saving || offline) return;
+    if (!ready || saving || queued) return;
+    if (offline || needsReplay) {
+      setError("");
+      setNeedsReplay(true);
+      setQueued({ reflection: text || null, previousReflection, revision });
+      return;
+    }
     setSaving(true); setError("");
     try {
       const response = await fetch(path, {
@@ -58,15 +99,20 @@ export function SlotReflection({ id, subject, offline, completed, onSaved, onClo
     {!ready && !error && <p role="status">Loading reflection…</p>}
     {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
     {ready && <label className="block">Private reflection (optional)
-      <textarea value={text} maxLength={3000} rows={3} disabled={saving} onChange={event => setText(event.target.value)}
+      <textarea value={text} maxLength={3000} rows={3} disabled={saving || queued !== null} onChange={event => setText(event.target.value)}
         className="block w-full rounded border border-[var(--color-border)] p-2" />
     </label>}
     <div className="flex gap-2">
-      {offline && ready && <p role="status">Reconnect to save. Your draft stays in this open editor.</p>}
-      <button type="submit" disabled={!ready || saving || offline} className="btn-primary">
-        {saving ? "Saving…" : completed ? "Save reflection" : "Mark complete"}
+      {offline && ready && <p role="status">{queued ? "Reflection queued until you reconnect. Keep this editor open."
+        : "You can queue a save while this editor stays open."}</p>}
+      {queued && !offline && <p role="status">Syncing reflection…</p>}
+      <button type="submit" disabled={!ready || saving || queued !== null} className="btn-primary">
+        {saving ? "Saving…" : offline ? "Queue reflection save" : completed ? "Save reflection" : "Mark complete"}
       </button>
-      <button type="button" disabled={saving} className="btn-secondary" onClick={onClose}>Close</button>
+      {queued && offline && <button type="button" className="btn-secondary" onClick={() => {
+        setQueued(null); setNeedsReplay(false);
+      }}>Cancel queued save</button>}
+      <button type="button" disabled={saving || Boolean(queued && !offline)} className="btn-secondary" onClick={onClose}>Close</button>
     </div>
   </form>;
 }

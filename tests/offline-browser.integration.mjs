@@ -713,15 +713,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Input.insertText', { text: draft });
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
-    await until(() => evaluate(`${schedule}.textContent.includes("Reconnect to save.")`), 'offline draft status');
+    await until(() => evaluate(`${schedule}.textContent.includes("You can queue a save")`), 'offline draft status');
     assert.equal(await evaluate(`${textarea}.value`), draft);
+    await clickButton('Queue reflection save');
+    await until(() => evaluate(`${schedule}.textContent.includes("Reflection queued until you reconnect.")`), 'reflection queued in memory');
     assert.equal((await queue()).some(entry => JSON.stringify(entry).includes(draft)), false);
     await send('Network.setBlockedURLs', { urls: ['https://*'] });
     await evaluate('window.dispatchEvent(new Event("online"))');
-    await until(() => evaluate(`!${schedule}.textContent.includes("Reconnect to save.")`), 'reflection save available');
-    await press('Tab', 'Tab', 9);
-    assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Save reflection');
-    await press('Enter', 'Enter', 13);
     await until(async () => (await fixture.readCompletion(completionSlot.id)).reflection === draft, 'draft persisted after reconnection');
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
     await clickButton('Download week as calendar file');

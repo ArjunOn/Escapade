@@ -1593,3 +1593,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Reflection mutations marked for replay require the matching verified subject, a slot revision, and the previously observed reflection. When device enforcement is enabled, they require a valid enrolled device. The revision and prior reflection checks run with the write. The browser editor still keeps unsaved private text in memory.
 - Scoped lint, the production build with TypeScript, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified missing and revoked device denial, missing prior state, stale slot revision, and a successful replay and retry with an enrolled device. Chromium and unit tests were not rerun.
+
+## M7 in-memory offline reflection save
+
+- An already-open reflection editor can queue a save offline and submit it after reconnection. Private text stays in the editor's memory and can be removed from the pending save before reconnection. Replay sends the observed slot revision and prior reflection. A failed save leaves the draft available in the open editor.
+- Scoped lint, production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that a queued draft stays out of IndexedDB and saves automatically on reconnect. Unit tests were not rerun. Fresh offline navigation still uses the public fallback.
