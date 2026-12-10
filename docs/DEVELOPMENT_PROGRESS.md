@@ -1614,3 +1614,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Unconfirmed, unexpired holds display a paused status when inventory is inactive. Replay and confirmation report the pause without changing the quote or expiry. Owners can still release a paused hold. If inventory reopens before expiry, confirmation uses the original quote.
 - All 92 unit tests, scoped lint, production build, synthetic HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified unchanged ownership and quote through a pause, blocked new holds and confirmation, and successful confirmation after reopening. The paused status was not exercised in Chromium. Merchant onboarding and live inventory remain open.
+
+## M6 paused inventory browser verification
+
+- Chromium verified the paused hold preserves its visible quote, offers release without confirmation, and restores confirmation after reactivation. A second held reservation was released while paused.
+- Scoped lint and the full local verifier passed, including the production build, synthetic HTTP, Chromium, and disposable PostgreSQL migration and restore. This checkpoint changed only fixtures and documentation.

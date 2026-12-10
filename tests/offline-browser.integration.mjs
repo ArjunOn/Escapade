@@ -1351,7 +1351,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`[...${sharing}.querySelectorAll("h3")].some(node => node.textContent === "fixture-consumer")`),
         'consented grant persisted');
     });
-    await fixture.withReservationEligibility(async inventoryCode => {
+    await fixture.withReservationEligibility(async (inventoryCode, setInventoryActive) => {
       const reservations = 'document.querySelector(\'section[aria-label="Internal reservations"]\')';
       async function createHoldInPlanner(loseResponse = false) {
         const field = 'document.querySelector("input[name=inventoryCode]")';
@@ -1395,6 +1395,19 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await openPlannerAs(0);
       await createHoldInPlanner(true);
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
+      async function verifyPausedHold() {
+        await setInventoryActive(false);
+        await openPlannerAs(0);
+        await until(() => evaluate(`${reservations}?.textContent.includes("paused · 1 place")`), 'paused hold shown');
+        const pausedRow = `[...${reservations}.querySelectorAll("li")].find(row => row.textContent.includes("paused · 1 place"))`;
+        const actions = await evaluate(`[...(${pausedRow}).querySelectorAll("button")].map(button => button.textContent)`);
+        assert.deepEqual(actions, ['Release hold']);
+        assert.equal(await evaluate(`(${pausedRow}).textContent.includes("Quoted total")`), true);
+      }
+      await verifyPausedHold();
+      await setInventoryActive(true);
+      await openPlannerAs(0);
+      await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'reopened hold shown');
       await clickButton('Confirm reservation');
       await clickButton('Keep current status');
       await clickButton('Confirm reservation');
@@ -1436,6 +1449,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       assert.deepEqual(await evaluate('window.holdAttempts.map(attempt => attempt.status)'), [201, 409, 201]);
       assert.equal(await evaluate(`window.holdAttempts[0].operationId === window.holdAttempts[1].operationId &&
         window.holdAttempts[1].operationId !== window.holdAttempts[2].operationId`), true);
+      await verifyPausedHold();
       await clickButton('Release hold');
       await clickButton('Continue with release');
       await until(() => evaluate(`${reservations}?.textContent.includes("Hold released.")`), 'hold released');

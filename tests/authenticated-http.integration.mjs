@@ -1358,9 +1358,11 @@ try {
       },
       withReservationEligibility: async check => {
         await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true, adultEligibilityVerified: true } });
+        const setInventoryActive = active => fixtureDb.marketplaceInventory.update({ where: { id: inventory.id }, data: { active } });
         try {
-          await check(inventory.id);
+          await check(inventory.id, setInventoryActive);
         } finally {
+          await setInventoryActive(true);
           await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: false } });
         }
       },
