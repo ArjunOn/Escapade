@@ -1534,6 +1534,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Confirm review submission');
     await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Submitted for internal review")`),
       'submitted listing shows its review status');
+    await setFixtureSession(fixture.inventoryOperatorCookie);
+    await send('Page.navigate', { url: origin + '/operations/merchant-listing-reviews' });
+    const listingReview = 'document.querySelector("#merchant-listing-review-heading")?.parentElement';
+    await until(() => evaluate(`${listingReview}?.textContent.includes("Edited browser listing draft")`),
+      'reviewer sees the submitted listing');
+    await clickButton('Approve listing');
+    await clickButton('Keep listing pending');
+    await clickButton('Approve listing');
+    await clickButton('Confirm listing approval');
+    await until(() => evaluate(`${listingReview}?.textContent.includes("No pending merchant listings.")`),
+      'approved listing leaves the review queue');
+    await setFixtureSession(fixture.cookies[0]);
+    await send('Page.navigate', { url: origin + '/merchant/application' });
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Approved in internal review")`),
+      'merchant sees the recorded decision after navigation');
     await clickButton('Withdraw listing draft');
     await clickButton('Keep listing draft');
     await clickButton('Withdraw listing draft');

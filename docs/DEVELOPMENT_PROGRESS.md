@@ -1669,3 +1669,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Allowlisted merchant reviewers can list pending submissions from other applicants and confirm approval or decline for a specific submitted revision. Decisions are replay-safe for the same reviewer and revision. Owners can see their decision and date. Migration 54 ties decision metadata to an active submission, and editing or withdrawing clears it.
 - Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered reviewer authorization, explicit confirmation, replay, conflicting decisions, stale revisions, withdrawal and owner-visible status. Chromium and unit tests were not rerun. The reviewer screen, listing publication and live activation remain open.
+
+## M6 private listing reviewer screen
+
+- The merchant operations area links to a gated queue for submitted listings. Reviewers can confirm approval or decline for the displayed revision. The queue refreshes after decisions and stale responses. Merchants see the recorded status in their private draft list.
+- All 92 unit tests, scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that the reviewer can cancel a pending confirmation, then approve the submission, and that the merchant sees the decision after navigation. Listing publication, verified merchant identity and live activation remain open.
