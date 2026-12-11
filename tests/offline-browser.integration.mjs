@@ -1142,6 +1142,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
     await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Transport¥25")`),
       'JPY amount displayed under the saved expense category');
+    const expenseCategoryFilter = 'document.querySelector(\'form[aria-label="Filter expenses"] input\')';
+    await evaluate(`${expenseCategoryFilter}.focus()`);
+    await send('Input.insertText', { text: 'missing category' });
+    await clickButton('Filter expenses');
+    await until(() => evaluate(`${history}?.textContent.includes("No expenses match this category.")`),
+      'expense history filters the selected budget by category');
+    await clickButton('Show all expenses');
+    await until(() => evaluate(`${history}?.textContent.includes("Commitment settlement")`),
+      'clearing the category filter restores the expense history');
     await evaluate(`[...${history}.querySelectorAll("li")].find(row => row.textContent.includes("Synthetic direct expense"))
       .querySelector('button').click()`);
     await until(() => evaluate(`Boolean(${history}.querySelector('form[aria-label="Edit expense category"]'))`), 'expense category editor opened');

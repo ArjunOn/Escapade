@@ -39,6 +39,7 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [listError, setListError] = useState("");
   const [formError, setFormError] = useState("");
+  const [historyFilter, setHistoryFilter] = useState<{ periodId: string; category: string | null } | null>(null);
   const [summaryRevision, setSummaryRevision] = useState(0);
   const [summaryState, setSummaryState] = useState<{ id: string; value?: Balance }>({ id: "" });
 
@@ -186,6 +187,8 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
         currency={summary.currency} onSaved={() => setSummaryRevision(value => value + 1)} />}
       {summary && <BudgetExpenseHistory key={`history:${selected}:${summaryRevision}`}
         periodId={selected} subject={subject} currency={summary.currency}
+        categoryFilter={historyFilter?.periodId === selected ? historyFilter.category : null}
+        onFilter={category => setHistoryFilter({ periodId: selected, category })}
         onCategoryChange={() => setSummaryRevision(value => value + 1)} />}
       {summary && <BudgetLedgerExport key={"export:" + selected} periodId={selected} subject={subject} />}
       {selected && <BudgetCommitments key={"commitments:" + selected} periodId={selected}

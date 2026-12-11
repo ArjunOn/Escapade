@@ -1755,3 +1755,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium uploaded a calendar file with a January-only weekly rule selecting the last matching weekday. The preview showed the two expected Friday occurrences across a year boundary, both unchecked. Existing selected-event import and queue checks continued through replay.
 - Scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. This checkpoint changed only the browser fixture and documentation. Unit tests were not rerun. External calendar-client interoperability remains open.
+
+## M4 expense history category filters
+
+- The synced budget screen can show one exact category, uncategorized expenses, or all entries. Pagination remains scoped to the selected budget and category, and the filter stays selected when the ledger refreshes.
+- All 95 unit tests, scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified filtered pagination, literal matching, uncategorized entries, and cross-account denial. Chromium verified applying and clearing the filter on the earlier query build. The final adjustment to match the ledger's case-sensitive labels was verified with HTTP.

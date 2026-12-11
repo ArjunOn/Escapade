@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
-import { listBudgetExpenses, parseDirectExpense, parseSettlement, recordDirectExpense, settleBudgetCommitment } from "@/lib/budget-settlement";
+import { listBudgetExpenses, parseDirectExpense, parseSettlement, recordDirectExpense, settleBudgetCommitment, validExpenseCategory } from "@/lib/budget-settlement";
 import { db } from "@/lib/db";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -17,9 +17,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (after !== null && !/^[a-zA-Z0-9_-]{1,120}$/.test(after)) {
       return NextResponse.json({ code: "invalid_cursor" }, { status: 400 });
     }
+    const category = request.nextUrl.searchParams.get("category");
+    if (request.nextUrl.searchParams.getAll("category").length > 1 || (category !== null && !validExpenseCategory(category))) {
+      return NextResponse.json({ code: "invalid_category" }, { status: 400 });
+    }
+    const filter = category === null ? undefined : category.trim() || null;
     const actor = await resolveAppUser(db.user, user);
     const { id } = await params;
-    const result = actor ? await listBudgetExpenses(db, actor.id, id, after) : { outcome: "missing" } as const;
+    const result = actor ? await listBudgetExpenses(db, actor.id, id, after, filter) : { outcome: "missing" } as const;
     if (result.outcome === "missing") return NextResponse.json({ code: "budget_not_found" }, { status: 404 });
     if (result.outcome === "invalid_cursor") return NextResponse.json({ code: "invalid_cursor" }, { status: 400 });
     return NextResponse.json({ expenses: result.expenses, nextCursor: result.nextCursor },

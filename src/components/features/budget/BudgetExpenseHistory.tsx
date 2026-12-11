@@ -10,17 +10,21 @@ type Expense = { id: string; commitmentId: string | null; description: string | 
   categoryRevision: number; amountMinor: string; occurredAt: string };
 type Page = { expenses: Expense[]; nextCursor: string | null };
 
-async function loadExpenses(periodId: string, subject: string, cursor: string | null, signal?: AbortSignal): Promise<Page> {
+async function loadExpenses(periodId: string, subject: string, cursor: string | null, category: string | null, signal?: AbortSignal): Promise<Page> {
   const url = "/api/v1/budgets/" + encodeURIComponent(periodId) + "/expenses";
-  const response = await fetch(url + (cursor ? "?after=" + encodeURIComponent(cursor) : ""), {
+  const query = new URLSearchParams();
+  if (cursor) query.set("after", cursor);
+  if (category !== null) query.set("category", category);
+  const response = await fetch(url + (query.size ? "?" + query : ""), {
     signal, cache: "no-store", headers: { "X-Escapade-Subject": subject },
   });
   if (!response.ok) throw new Error("Expense history unavailable");
   return response.json();
 }
 
-export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryChange }: {
-  periodId: string; subject: string; currency: string; onCategoryChange: () => void;
+export function BudgetExpenseHistory({ periodId, subject, currency, categoryFilter, onFilter, onCategoryChange }: {
+  periodId: string; subject: string; currency: string; categoryFilter: string | null;
+  onFilter: (category: string | null) => void; onCategoryChange: () => void;
 }) {
   const [page, setPage] = useState<Page | null>(null);
   const [groups, setGroups] = useState<ExpenseGroupsPage | null>(null);
@@ -35,22 +39,33 @@ export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryCh
     void loadExpenseGroups(subject, undefined, controller.signal).then(result => {
       if (!controller.signal.aborted) setGroups(result);
     }).catch(() => undefined);
-    loadExpenses(periodId, subject, null, controller.signal)
+    return () => controller.abort();
+  }, [subject]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadExpenses(periodId, subject, null, categoryFilter, controller.signal)
       .then(data => { if (!controller.signal.aborted) setPage(data); })
       .catch(() => { if (!controller.signal.aborted) setError("Could not load expense history."); });
     return () => controller.abort();
-  }, [periodId, subject]);
+  }, [periodId, subject, categoryFilter]);
 
   async function more() {
     if (!page?.nextCursor || loadingMore) return;
     setLoadingMore(true);
     setError("");
     try {
-      const next = await loadExpenses(periodId, subject, page.nextCursor);
-      setPage({ expenses: [...page.expenses, ...next.expenses], nextCursor: next.nextCursor });
+      const next = await loadExpenses(periodId, subject, page.nextCursor, categoryFilter);
+      setPage({ expenses: [...page.expenses, ...next.expenses.filter(expense => !page.expenses.some(item => item.id === expense.id))], nextCursor: next.nextCursor });
     } catch {
       setError("Could not load more expenses. Try again.");
     } finally { setLoadingMore(false); }
+  }
+
+  function filterHistory(category: string | null) {
+    if (category === categoryFilter || loadingMore || savingCategory) return;
+    setPage(null); setError(""); setEditingId(null); setSplitExpenseId(null); setStale(false);
+    onFilter(category);
   }
 
   async function saveCategory(event: FormEvent<HTMLFormElement>, expense: Expense) {
@@ -79,10 +94,23 @@ export function BudgetExpenseHistory({ periodId, subject, currency, onCategoryCh
 
   return <section aria-label="Expense history" className="space-y-2 border-t pt-3 text-sm">
     <h3 className="font-semibold">Expense history</h3>
+    <form aria-label="Filter expenses" className="flex flex-wrap items-end gap-2" onSubmit={event => {
+      event.preventDefault();
+      filterHistory(String(new FormData(event.currentTarget).get("historyCategory") ?? "").trim());
+    }}>
+      <label>Category filter
+        <input key={categoryFilter} name="historyCategory" placeholder="Blank for uncategorized" maxLength={60} defaultValue={categoryFilter ?? ""}
+          className="ml-2 rounded border px-2 py-1" disabled={loadingMore || savingCategory} />
+      </label>
+      <button type="submit" className="btn-secondary" disabled={loadingMore || savingCategory}>Filter expenses</button>
+      {categoryFilter !== null && <button type="button" className="btn-secondary" disabled={loadingMore || savingCategory}
+        onClick={() => filterHistory(null)}>Show all expenses</button>}
+    </form>
+    <p>{categoryFilter === null ? "All categories" : categoryFilter === "" ? "Uncategorized expenses" : `Category: ${categoryFilter}`}</p>
     {error && <p role="alert">{error}</p>}
-    {stale && <button type="button" className="btn-secondary" onClick={onCategoryChange}>Reload expense history</button>}
+    {(stale || (error && !page)) && <button type="button" className="btn-secondary" onClick={onCategoryChange}>Reload expense history</button>}
     {!page && !error && <p role="status">Loading expenses…</p>}
-    {page?.expenses.length === 0 && <p>No expenses recorded for this budget.</p>}
+    {page?.expenses.length === 0 && <p>{categoryFilter === null ? "No expenses recorded for this budget." : "No expenses match this category."}</p>}
     {page && <ul className="divide-y divide-[var(--color-border)]">
       {page.expenses.map(expense => <li key={expense.id} className="flex flex-wrap justify-between gap-2 py-2">
         <span>{expense.description || (expense.commitmentId ? "Commitment settlement" : "Direct expense")}</span>

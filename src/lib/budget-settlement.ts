@@ -3,11 +3,11 @@ import type { PrismaClient } from "@prisma/client";
 import { lockOwnedCommitment } from "./budget-commitment.ts";
 
 export async function listBudgetExpenses(
-  db: Pick<PrismaClient, "budgetPeriod" | "budgetExpense">, userId: string, periodId: string, after: string | null,
+  db: Pick<PrismaClient, "budgetPeriod" | "budgetExpense">, userId: string, periodId: string, after: string | null, category?: string | null,
 ) {
   const budget = await db.budgetPeriod.findFirst({ where: { id: periodId, userId }, select: { id: true } });
   if (!budget) return { outcome: "missing" } as const;
-  const scope = { periodId, period: { userId } };
+  const scope = { periodId, period: { userId }, ...(category !== undefined && { category }) };
   const anchor = after ? await db.budgetExpense.findFirst({
     where: { ...scope, id: after }, select: { id: true, occurredAt: true },
   }) : null;
@@ -58,7 +58,7 @@ export function parseDirectExpense(value: unknown) {
     category: (category as string | undefined)?.trim() || null, ...parsed } : null;
 }
 
-function validExpenseCategory(value: unknown): value is string {
+export function validExpenseCategory(value: unknown): value is string {
   return typeof value === "string" && value.length <= 60 && !/[\u0000-\u001f\u007f]/.test(value);
 }
 
