@@ -1800,3 +1800,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard shows up to five active synced budgets and their exact remaining balances in the recorded currencies. The account-bound API orders active periods by end date and uses the same ledger calculation as the budget detail page.
 - Type checking, scoped lint with one existing image warning, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified owner binding, exclusion of past and future budgets, and exact parity with the ledger summary. Chromium verified the owner's JPY balance and the second account's isolated USD balance. Unit tests were not rerun.
+
+## M1 dashboard synced goal progress
+
+- The dashboard shows the three most recently created synced goals using the same derived completion progress as Goals. The dashboard view is account-bound and limits the response to display fields.
+- Type checking, scoped lint with one existing image warning, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified the minimized response and account binding. Chromium showed the owner's completed goal and the second account's empty state. Unit tests were not rerun.

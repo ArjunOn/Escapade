@@ -1,6 +1,6 @@
 import type { Goal, PrismaClient } from "@prisma/client";
 
-export function readGoalsWithProgress(db: Pick<PrismaClient, "$queryRaw">, userId: string) {
+export function readGoalsWithProgress(db: Pick<PrismaClient, "$queryRaw">, userId: string, limit: number | null = null) {
   return db.$queryRaw<Goal[]>`
     SELECT g.id, g."userId", g.title, g.description, g.type, g.category, g."targetValue", g.unit,
       g.deadline, g."createdAt", g."updatedAt", g."syncedCompletion",
@@ -16,6 +16,7 @@ export function readGoalsWithProgress(db: Pick<PrismaClient, "$queryRaw">, userI
     ) checked ON true
     WHERE g."userId" = ${userId}
     ORDER BY g."createdAt" DESC, g.id
+    LIMIT ${limit}
   `;
 }
 

@@ -5,19 +5,29 @@ import { parseGoalCreate } from "@/lib/api-mutation-input";
 import { readGoalsWithProgress } from "@/lib/synced-progress";
 import { db } from "@/lib/db";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const headers = { "Cache-Control": "private, no-store" };
   const supabase = await createServerSupabaseClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers });
+  const view = request.nextUrl.searchParams.get("view");
+  if (request.nextUrl.searchParams.getAll("view").length > 1 || (view !== null && view !== "dashboard")) {
+    return NextResponse.json({ code: "invalid_view" }, { status: 400, headers });
+  }
+  const subject = request.headers.get("X-Escapade-Subject");
+  if ((view === "dashboard" || subject !== null) && subject !== user.id) {
+    return NextResponse.json({ code: "session_changed" }, { status: 403, headers });
+  }
 
   try {
     const actor = await resolveAppUser(db.user, user);
-    if (!actor) return NextResponse.json({ goals: [] });
-    const goals = await readGoalsWithProgress(db, actor.id);
-    return NextResponse.json({ goals });
+    const goals = actor ? await readGoalsWithProgress(db, actor.id, view === "dashboard" ? 3 : null) : [];
+    return NextResponse.json({ goals: view === "dashboard"
+      ? goals.map(({ id, title, unit, currentValue, targetValue, status }) => ({ id, title, unit, currentValue, targetValue, status }))
+      : goals }, { headers });
   } catch (e) {
     console.error("GET /api/goals error:", e);
-    return NextResponse.json({ error: "Failed to fetch goals" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch goals" }, { status: 500, headers });
   }
 }
 

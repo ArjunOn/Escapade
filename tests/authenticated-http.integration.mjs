@@ -391,6 +391,16 @@ try {
   assert.equal((await request(owner, 'GET', completion, 200)).completion.reflection, 'Fixture-only private reflection');
   const goals = (await request(owner, 'GET', '/api/goals', 200)).goals;
   assert.equal(goals.find(row => row.id === goal.id).status, 'completed');
+  const dashboardGoalsPath = '/api/goals?view=dashboard';
+  await request(owner, 'GET', dashboardGoalsPath, 403);
+  await request(other, 'GET', dashboardGoalsPath, 403, undefined, ownerBinding);
+  const dashboardGoals = await request(owner, 'GET', dashboardGoalsPath, 200, undefined, ownerBinding);
+  assert.deepEqual(dashboardGoals.goals, [
+    { id: goal.id, title: goal.title, currentValue: 1, targetValue: 1, unit: 'check-ins', status: 'completed' },
+  ]);
+  assert.deepEqual(await request(other, 'GET', dashboardGoalsPath, 200, undefined, {
+    'X-Escapade-Subject': users[1].id,
+  }), { goals: [] });
   const manualGoal = (await request(owner, 'POST', '/api/goals', 201, {
     title: 'Synthetic concurrent check-ins', type: 'short_term', category: 'events', targetValue: 3, unit: 'events',
   })).goal;

@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardSyncedBudgets } from "@/components/features/budget/DashboardSyncedBudgets";
+import { DashboardSyncedGoals } from "@/components/features/planner/DashboardSyncedGoals";
 import { DashboardSyncedActivities } from "@/components/features/planner/DashboardSyncedActivities";
 import { CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import { listUpcomingActivities } from "@/lib/planner-schedule";
@@ -450,6 +451,8 @@ export default function Dashboard() {
             subject={user.id} from={currentWeek.from.toISOString()} to={currentWeek.to.toISOString()} />
 
           <DashboardSyncedBudgets key={user.id} subject={user.id} />
+
+          <DashboardSyncedGoals key={user.id} subject={user.id} />
 
           {/* Quick AI suggestion */}
           <div className="card p-4 border-[var(--color-primary)] border-opacity-30 bg-[var(--color-primary-light)]">
