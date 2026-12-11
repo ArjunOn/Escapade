@@ -1780,3 +1780,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Timed calendar repeat dates can specify an explicit end or a duration. A period on an existing recurrence replaces its end while preserving its import identity. Duplicate periods with different ends are rejected, and exclusions still take precedence.
 - All 97 unit tests, scoped lint, and type checking passed. Focused tests covered explicit ends, duplicate and invalid periods, exclusion, and a duration crossing a daylight-saving change. Production build, HTTP, Chromium, and database verification were not rerun for this parser change.
+
+## M3 browser verification of repeat-date durations
+
+- Chromium previewed a timed repeat with a 25-minute, 15-second duration, selected only that occurrence, and saved its exact start and end to the synced planner. Importing the same occurrence again returned the existing slot. The overlap recovery fixture still passed.
+- Scoped lint, production build, authenticated HTTP, Chromium and disposable PostgreSQL migration and restore passed. This checkpoint changed the browser fixture and documentation. Unit tests were not rerun. External calendar-client interoperability remains open.

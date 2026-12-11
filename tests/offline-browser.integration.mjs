@@ -835,7 +835,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const overrideTitle = 'Synthetic moved calendar occurrence';
     const filteredTitle = 'Synthetic calendar month and position filters';
     const importWeekday = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][new Date(importDay).getUTCDay()];
-    const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
+    const selectedPeriodStart = importDay + 'T18:00:00.000Z';
+    const selectedPeriodEnd = importDay + 'T18:25:15.000Z';
+    const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '17').slice(0, -1),
+      'RDATE;VALUE=PERIOD:' + basicDay + 'T180000Z/PT25M15S', 'END:VEVENT',
       ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
       'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'DURATION:P2D', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:floating@example.test', 'SUMMARY:' + floatingTitle,
@@ -859,7 +862,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       input.files = transfer.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     })()`);
-    const selection = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(importItem)}))?.querySelector('input')`;
+    const selection = `[...(${importControls}).querySelectorAll("label")].find(label =>
+      label.textContent.includes(${JSON.stringify(importItem)}) &&
+      label.querySelector("time")?.dateTime === ${JSON.stringify(selectedPeriodStart)})?.querySelector("input")`;
     await until(() => evaluate(`Boolean(${selection})`), 'calendar preview available');
     await evaluate(`(() => {
       Object.defineProperty(navigator, "languages", { configurable: true, value: ["de-DE"] });
@@ -878,10 +883,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       window.dispatchEvent(new Event("languagechange"));
     })()`);
 
-    assert.equal(await evaluate(`(() => {
-      const [start, end] = (${selection}).closest('label').querySelectorAll('time[datetime]');
-      return Date.parse(end.dateTime) - Date.parse(start.dateTime);
-    })()`), 30 * 60_000);
+    assert.deepEqual(await evaluate(`[...(${selection}).closest("label").querySelectorAll("time[datetime]")]
+      .map(time => time.dateTime)`), [selectedPeriodStart, selectedPeriodEnd]);
     const movedLabels = `[...(${importControls}).querySelectorAll("label")].filter(label => label.textContent.includes(${JSON.stringify(overrideTitle)}))`;
     assert.deepEqual(await evaluate(`(${movedLabels}).map(label => label.querySelector("time").dateTime)`), [
       importDay + 'T15:00:00.000Z',
@@ -920,6 +923,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         !(await queue()).some(row => row.title === importItem), 'calendar imported and queue cleared');
     }
     assert.deepEqual(await evaluate('window.calendarImportStatuses'), [201, 200]);
+    const [importedPeriod] = await fixture.verify(importItem, importDay);
+    assert.equal(importedPeriod.startsAt, selectedPeriodStart);
+    assert.equal(importedPeriod.endsAt, selectedPeriodEnd);
     assert.deepEqual(await fixture.verify(skippedItem, importDay), []);
     await evaluate(`(${allDayLabel}).querySelector("input").click()`);
     await clickButton('Import selected events');
