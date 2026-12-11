@@ -289,6 +289,23 @@ test('yearly rules preserve the month and day through non-leap years and century
     ['2096-03-01', '2104-03-01']);
 });
 
+test('short sparse series do not spend recurrence work past their cutoff', () => {
+  const series = Array.from({ length: 30 }, (_, index) => event(
+    'sparse-' + index, ';VALUE=DATE:20240731', ';VALUE=DATE:20240801',
+    ['RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=23;UNTIL=20240731'],
+  ));
+  const result = parsePlannerCalendar(calendar(...series), 'UTC');
+  assert.equal(result.skipped, 0);
+  assert.equal(result.events.length, 30);
+  assert.ok(result.events.every(row => row.startsAt === '2024-07-31T00:00:00.000Z'));
+
+  const zoned = ';TZID=Pacific/Auckland:';
+  const rollover = event('utc-cutoff', zoned + '20260101T003000', zoned + '20260101T010000',
+    ['RRULE:FREQ=MONTHLY;UNTIL=20260131T113000Z']);
+  const starts = parsePlannerCalendar(calendar(rollover)).events.map(row => row.startsAt);
+  assert.deepEqual(starts, ['2025-12-31T11:30:00.000Z', '2026-01-31T11:30:00.000Z']);
+});
+
 test('times without a zone use the supplied browser zone and skip ambiguous or nonexistent times', () => {
   const floating = event('floating', ':20261101T030015', ':20261101T040000');
   const ambiguous = event('ambiguous', ':20261101T013000', ':20261101T030000');

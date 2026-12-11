@@ -130,10 +130,15 @@ function weeklyOffsets(wallDate: string, byDay?: string, weekStart = "MO") {
 type MonthlyWeekday = { weekday: number; ordinal: number };
 type MonthFilters = { monthDays: number[] | null; weekdays: MonthlyWeekday[] };
 
-function monthDates(wallDate: string, offset: number, { monthDays, weekdays }: MonthFilters): string[] | null {
+function monthStart(wallDate: string, offset: number) {
   const month = new Date(wallDate.slice(0, 7) + "-01");
   month.setUTCMonth(month.getUTCMonth() + offset);
-  if (!Number.isFinite(+month) || month.getUTCFullYear() > 9999) return null;
+  return Number.isFinite(+month) && month.getUTCFullYear() <= 9999 ? month : null;
+}
+
+function monthDates(wallDate: string, offset: number, { monthDays, weekdays }: MonthFilters): string[] | null {
+  const month = monthStart(wallDate, offset);
+  if (!month) return null;
   const end = new Date(month);
   end.setUTCMonth(end.getUTCMonth() + 1, 0);
   const lastDay = end.getUTCDate();
@@ -238,21 +243,25 @@ function ruleDates(
   if ((monthDayRule || monthlyWeekdays.length || (positions && monthBased)) && !periodDates(0)?.includes(wallDate)) return null;
   if (weekOffsets && positions && !weekPositionDates(weekOffsets.map(day => shiftCalendarDate(wallDate, day))).includes(wallDate)) return null;
   const dates: Property[] = [];
+  // A local calendar date can be one day ahead of its UTC instant.
+  const cutoffDate = last?.slice(0, 10);
+  const lastPossibleDate = cutoffDate && !dateOnly && !start.value.endsWith("Z")
+    ? shiftCalendarDate(cutoffDate, 1) : cutoffDate;
   const limit = count ? Number(count) : 101;
   for (let index = 0; dates.length + 1 < limit; index++) {
     const step = index * Number(interval);
+    if (lastPossibleDate && monthBased) {
+      const firstMonth = frequency === "YEARLY" ? step * 12 + months[0] - startMonth : step;
+      const earliest = monthStart(wallDate, firstMonth)?.toISOString().slice(0, 10);
+      if (!earliest || earliest > lastPossibleDate) return dates;
+    }
     const days = monthBased ? periodDates(step) : weekOffsets
       ? weekOffsets.map(day => shiftCalendarDate(wallDate, step * 7 + day))
       : [shiftCalendarDate(wallDate, step)];
     if (!days) return last ? dates : null;
     if (!monthBased && !spendWork(1 + days.length)) return null;
     if (weekOffsets && positions && !days.some(Boolean)) return last ? dates : null;
-    if (weekOffsets && positions && last) {
-      // A local start can fall on the preceding UTC date. Leave that margin before stopping an empty week.
-      const earliest = days[0];
-      const dayBefore = earliest && shiftCalendarDate(earliest, -1);
-      if (dayBefore && dayBefore > last.slice(0, 10)) return dates;
-    }
+    if (!monthBased && lastPossibleDate && days[0] && days[0] > lastPossibleDate) return dates;
     for (const date of weekOffsets && positions ? weekPositionDates(days) : days) {
       if (!date) return last ? dates : null;
       if (date <= wallDate) continue;

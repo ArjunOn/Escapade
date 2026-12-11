@@ -1770,3 +1770,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Expense history offers a reload when its pagination cursor no longer belongs to the selected category. Reloading starts from page one and preserves the filter.
 - All 95 unit tests, scoped lint, type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP recategorized the cursor expense and confirmed the old cursor was rejected. Chromium simulated that response and verified the reload recovered the same category.
+
+## M3 sparse recurrence cutoff
+
+- Calendar import stops scanning recurrence periods once their earliest possible local start falls beyond UNTIL. A short sparse series no longer spends its expansion budget scanning later months, and a local date on the day after the UTC cutoff can still match the inclusive cutoff instant.
+- All 96 unit tests, scoped lint, and type checking passed. Regression coverage includes a file with 30 sparse monthly series and a UTC cutoff that falls on the preceding local calendar day in the UTC representation. Production build, HTTP, Chromium, and database checks were not rerun for this parser fix.
