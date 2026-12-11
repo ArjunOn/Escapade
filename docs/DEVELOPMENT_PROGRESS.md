@@ -1714,3 +1714,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Owners can retry revocation after an uncertain response. Concurrent and repeated revocations return success while preserving the original timestamp and access history. Other accounts still receive 404. Grant consent bodies are limited to 4 KiB.
 - Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified competing owner revocations, timestamp stability, cross-account denial after revocation, retained history, refusal of consumer access after revocation, and HTTP 413 for oversized consent. Chromium and unit tests were not rerun.
+
+## M9 browser recovery after an uncertain revocation
+
+- Availability sharing now tells the owner how to retry when it cannot confirm revocation. Chromium discarded the first successful response, verified the database had recorded revocation, then retried from the still-open confirmation. The second response preserved the first timestamp and the 26 retained access records.
+- All 92 unit tests, scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed.

@@ -1540,8 +1540,11 @@ try {
             accesses: { create: Array.from({ length: 26 }, (_, index) => ({ accessedAt: new Date(+now - index * 1000) })) } },
         });
         try {
-          await check(grant.id);
-          assert.ok((await fixtureDb.psAiaAvailabilityGrant.findUniqueOrThrow({ where: { id: grant.id } })).revokedAt);
+          const revokedAt = async () => (await fixtureDb.psAiaAvailabilityGrant.findUniqueOrThrow({
+            where: { id: grant.id }, select: { revokedAt: true },
+          })).revokedAt?.toISOString();
+          await check(grant.id, revokedAt);
+          assert.ok(await revokedAt());
         } finally {
           await fixtureDb.psAiaAvailabilityGrant.delete({ where: { id: grant.id } });
           await fixtureDb.$disconnect();

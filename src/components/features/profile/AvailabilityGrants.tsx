@@ -34,7 +34,9 @@ export function AvailabilityGrants({ subject }: { subject: string }) {
       if (!response.ok) throw new Error("Grant unavailable");
       await action(response);
     } catch {
-      setError("Could not update availability sharing. Try again when connected.");
+      setError(method === "DELETE"
+        ? "Could not confirm revocation. Choose Confirm revoke access again to retry."
+        : "Could not update availability sharing. Try again when connected.");
     } finally {
       setBusy(false);
     }

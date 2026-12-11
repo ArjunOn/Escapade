@@ -1337,7 +1337,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await clickButton('Withdraw deletion request');
     await until(() => evaluate(`${privacy}.textContent.includes("No account deletion request is pending")`), 'request withdrawn');
     console.log('Verified Chromium deletion request confirmation, account isolation and withdrawal.');
-    await fixture.withAvailabilityGrant(async grantId => {
+    await fixture.withAvailabilityGrant(async (grantId, readRevokedAt) => {
       const sharing = 'document.querySelector(\'section[aria-label="Availability sharing"]\')';
       await clickButton('View sharing grants');
       await until(() => evaluate(`${sharing}.textContent.includes("browser-fixture-consumer")`), 'owner grant displayed');
@@ -1351,8 +1351,27 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Revoke availability access');
       await clickButton('Keep access');
       await clickButton('Revoke availability access');
+      await evaluate(`(() => {
+        const original = window.fetch;
+        window.fetch = async function(input, init) {
+          const response = await original.call(this, input, init);
+          if (String(input).startsWith("/api/v1/account/availability-grants?") && init?.method === "DELETE") {
+            window.fetch = original;
+            if (response.ok) throw new TypeError("Synthetic response loss after revocation");
+          }
+          return response;
+        };
+      })()`);
       await clickButton('Confirm revoke access');
-      await until(() => evaluate(`${sharing}.textContent.includes("Access revoked")`), 'revocation displayed');
+      await until(() => evaluate(`${sharing}.querySelector('[role="alert"]')?.textContent.includes("Could not confirm revocation")`),
+        'uncertain revocation reports the retry action');
+      const originalRevocation = await readRevokedAt();
+      assert.ok(originalRevocation, 'server committed the first revocation');
+      await clickButton('Confirm revoke access');
+      await until(() => evaluate(`${sharing}.textContent.includes("Access revoked")`), 'revocation displayed after retry');
+      assert.equal(await readRevokedAt(), originalRevocation);
+      assert.equal(await evaluate(accessRows), 26);
+
       assert.equal(await evaluate(`Boolean(${sharing}.querySelector("input[readonly]"))`), false);
       await openPlannerAs(1);
       await clickButton('View sharing grants');
