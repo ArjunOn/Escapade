@@ -1699,3 +1699,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The synthetic HTTP verifier restarted the same candidate with the catalog disabled, with referrals disabled, and with its original configuration against one disposable database. It verified shutdown on the API and uncached page, owner access to the preserved draft, selective removal of referral links, and recovery of the original listing and link.
 - Scoped lint, production build, authenticated HTTP and disposable PostgreSQL migration and restore passed after correcting the raw response assertion. Chromium and unit tests were not rerun. The release runbook documents the operator steps. Hosted incident rehearsal and release approvals remain open.
+
+## M7 competing offline slot updates
+
+- The browser checks for an existing edit, cancellation or completion and enqueues a new update in the same IndexedDB transaction for that account and slot. The planner hides competing actions while the update is pending. Existing conflicted entries remain reviewable.
+- Scoped lint, production build, authenticated HTTP, Chromium and disposable PostgreSQL migration and restore passed. Chromium checked the pending cancellation controls and stale replay recovery. A JSX error was fixed and a later reservation fixture timeout did not recur on the full rerun. Simultaneous tab submission and unit tests were not run.

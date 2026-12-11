@@ -10,7 +10,7 @@ import { LinkSlotBudget } from "./LinkSlotBudget";
 import { PlannerCalendarImport } from "./PlannerCalendarImport";
 import { PlannerSyncDevices } from "./PlannerSyncDevices";
 import { PlannerSlotEditor } from "./PlannerSlotEditor";
-import { clearPendingPlannerSlots, markPlannerConflict, pendingPlannerSlots, plannerConflictFields, readPendingPlannerSlot, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, submitQueuedPlannerSlot } from "@/lib/planner-offline";
+import { clearPendingPlannerSlots, markPlannerConflict, pendingPlannerSlots, plannerConflictFields, readPendingPlannerSlot, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, storePlannerSlotUpdate, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot, QueuedSlotEdit } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { useBrowserLocales } from "@/lib/browser-locales";
@@ -303,8 +303,10 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
           setError("The rejected edit has already changed. Refresh the schedule.");
           return;
         }
-      } else {
-        await storePlannerSlot(entry);
+      } else if (!await storePlannerSlotUpdate(entry)) {
+        setQueue(await pendingPlannerSlots(subject));
+        setError("An update is already pending for this activity in this browser.");
+        return;
       }
       setSlotEdit(null);
       setQueue(await pendingPlannerSlots(subject));
@@ -318,7 +320,13 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await storePlannerSlot({ kind, version: 1, subject, slotId: id, operationId: kind + ":" + id, expectedRevision });
+      const stored = await storePlannerSlotUpdate({ kind, version: 1, subject, slotId: id, operationId: kind + ":" + id, expectedRevision });
+      if (!stored) {
+        setQueue(await pendingPlannerSlots(subject));
+        setCancelId("");
+        setError("An update is already pending for this activity in this browser.");
+        return;
+      }
       setQueue(await pendingPlannerSlots(subject));
       setCancelId("");
       setNotice(kind === "cancel" ? "Cancellation queued for sync." : "Completion queued for sync.");
@@ -393,43 +401,46 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {error && <p role="alert" className="text-sm text-[var(--color-text-error)]">{error}</p>}
       <ul className="divide-y divide-[var(--color-border)]">
-        {slots.map(slot => <li key={slot.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-          <div className="mr-auto">
-            <p className="font-medium">{slot.title}</p>
-            <p className="text-[var(--color-text-secondary)]">
-              <time dateTime={slot.startsAt}>{new Date(slot.startsAt).toLocaleString(locales, {
-                timeZone: slot.timeZone, calendar: "gregory", dateStyle: "medium", timeStyle: "short",
-              })}</time> · {slot.timeZone}
-            </p>
-          </div>
-          {!slot.completedAt && !queue.some(entry => entry.kind === "edit" && entry.slotId === slot.id) &&
-            <button type="button" className="btn-secondary" disabled={busy || slotEdit !== null}
-              onClick={() => setSlotEdit({ slot })}>Edit activity</button>}
-          {!connectionLost && <>{slot.budget ? <p><LedgerAmount amountMinor={slot.budget.amountMinor} currency={slot.budget.currency} /> · {slot.budget.settled ? "Settled" : "Committed"}</p>
-            : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
-          <button type="button"
-            className="btn-secondary" disabled={busy || reflection !== null}
-            onClick={() => setReflection({ id: slot.id, completed: Boolean(slot.completedAt), revision: slot.revision })}>
-            {slot.completedAt ? "Completed · Edit reflection" : "Complete activity"}
-          </button>
-          {linkId === slot.id && !slot.budget && <LinkSlotBudget key={slot.id} slot={slot} onClose={() => {
-            setLinkId(""); setVersion(value => value + 1);
-          }} onSaved={() => {
-            setLinkId(""); setNotice("Budget commitment saved."); setVersion(value => value + 1);
-          }} />}
-          </>}
-          {connectionLost && !slot.completedAt && reflection?.id !== slot.id && Date.parse(slot.startsAt) <= Date.now() &&
-            !queue.some(entry => "slotId" in entry && entry.slotId === slot.id) &&
-            <button type="button" className="btn-secondary" disabled={busy}
-              onClick={() => queueSlotAction(slot.id, "complete", slot.revision)}>Queue completion</button>}
-          {!slot.completedAt && !queue.some(entry => "slotId" in entry && entry.slotId === slot.id) &&
-            (cancelId === slot.id ? <>
-              <button type="button" className="btn-secondary" disabled={busy} onClick={() => queueSlotAction(slot.id, "cancel", slot.revision)}>Confirm cancellation</button>
-              <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
-            </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>
-              {connectionLost ? "Queue cancellation" : "Cancel activity"}
-            </button>)}
-        </li>)}
+        {slots.map(slot => {
+          const pendingUpdate = queue.some(entry => "slotId" in entry && entry.slotId === slot.id);
+          return <li key={slot.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <div className="mr-auto">
+              <p className="font-medium">{slot.title}</p>
+              <p className="text-[var(--color-text-secondary)]">
+                <time dateTime={slot.startsAt}>{new Date(slot.startsAt).toLocaleString(locales, {
+                  timeZone: slot.timeZone, calendar: "gregory", dateStyle: "medium", timeStyle: "short",
+                })}</time> · {slot.timeZone}
+              </p>
+            </div>
+            {!slot.completedAt && !pendingUpdate &&
+              <button type="button" className="btn-secondary" disabled={busy || slotEdit !== null}
+                onClick={() => setSlotEdit({ slot })}>Edit activity</button>}
+            {!connectionLost && <>{slot.budget ? <p><LedgerAmount amountMinor={slot.budget.amountMinor} currency={slot.budget.currency} /> · {slot.budget.settled ? "Settled" : "Committed"}</p>
+              : !pendingUpdate && <button type="button" className="btn-secondary" disabled={busy} onClick={() => setLinkId(slot.id)}>Link budget</button>}
+            {!pendingUpdate && <button type="button"
+              className="btn-secondary" disabled={busy || reflection !== null}
+              onClick={() => setReflection({ id: slot.id, completed: Boolean(slot.completedAt), revision: slot.revision })}>
+              {slot.completedAt ? "Completed · Edit reflection" : "Complete activity"}
+            </button>}
+            {linkId === slot.id && !slot.budget && <LinkSlotBudget key={slot.id} slot={slot} onClose={() => {
+              setLinkId(""); setVersion(value => value + 1);
+            }} onSaved={() => {
+              setLinkId(""); setNotice("Budget commitment saved."); setVersion(value => value + 1);
+            }} />}
+            </>}
+            {connectionLost && !slot.completedAt && reflection?.id !== slot.id && Date.parse(slot.startsAt) <= Date.now() &&
+              !pendingUpdate &&
+              <button type="button" className="btn-secondary" disabled={busy}
+                onClick={() => queueSlotAction(slot.id, "complete", slot.revision)}>Queue completion</button>}
+            {!slot.completedAt && !pendingUpdate &&
+              (cancelId === slot.id ? <>
+                <button type="button" className="btn-secondary" disabled={busy} onClick={() => queueSlotAction(slot.id, "cancel", slot.revision)}>Confirm cancellation</button>
+                <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId("")}>Back</button>
+              </> : <button type="button" className="btn-secondary" disabled={busy} onClick={() => setCancelId(slot.id)}>
+                {connectionLost ? "Queue cancellation" : "Cancel activity"}
+              </button>)}
+          </li>;
+        })}
       </ul>
       {slotEdit && <PlannerSlotEditor key={slotEdit.slot.id + ":" + slotEdit.slot.revision} slot={slotEdit.slot}
         busy={busy} onSave={schedule => void saveSlotEdit(schedule)} onClose={() => setSlotEdit(null)} />}

@@ -71,6 +71,25 @@ export function storePlannerSlot(entry: PlannerQueueEntry) {
   return queueOperation("readwrite", store => store.put(entry));
 }
 
+export async function storePlannerSlotUpdate(entry: QueuedSlotAction | QueuedSlotEdit) {
+  const db = await openQueue();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const transaction = db.transaction("pending", "readwrite");
+      const store = transaction.objectStore("pending");
+      const request = store.index("subject").getAll(entry.subject) as IDBRequest<PlannerQueueEntry[]>;
+      let added = false;
+      request.onsuccess = () => {
+        if (request.result.some(item => "slotId" in item && item.slotId === entry.slotId)) return;
+        store.add(entry);
+        added = true;
+      };
+      transaction.oncomplete = () => resolve(added);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not queue the activity update"));
+    });
+  } finally { db.close(); }
+}
+
 export async function storePlannerSlotsIfAbsent(entries: QueuedPlannerSlot[]) {
   const db = await openQueue();
   try {

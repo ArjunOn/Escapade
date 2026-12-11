@@ -572,6 +572,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`${schedule}.textContent.includes("Confirm cancellation")`), 'cancellation confirmation');
     await clickButton('Confirm cancellation');
     const cancellation = await until(async () => (await queue()).find(row => row.kind === 'cancel'), 'queued cancellation');
+    const pendingCancellationRow = `[...${schedule}.querySelectorAll("li")].find(row =>
+      row.querySelector("p")?.textContent === ${JSON.stringify(title)})`;
+    await until(() => evaluate(`Boolean(${pendingCancellationRow}) &&
+      ![...(${pendingCancellationRow}).querySelectorAll("button")]
+        .some(button => ["Edit activity", "Queue completion", "Queue cancellation"].includes(button.textContent.trim()))`),
+      'a queued cancellation prevents competing controls for the same slot');
     assert.equal(cancellation.subject, fixture.users[0].id);
     assert.equal(cancellation.version, 1);
     const beforeCancellation = (await fixture.verify(title, day))[0];
