@@ -193,13 +193,14 @@ async function stopApp() {
 async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED,
   groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED,
   hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin, review = env.ESCAPADE_GROUP_REPORT_REVIEW_ENABLED,
-  inventoryOperations = env.ESCAPADE_INVENTORY_OPERATIONS_ENABLED) {
+  inventoryOperations = env.ESCAPADE_INVENTORY_OPERATIONS_ENABLED, marketplace = {}) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
     env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport,
       ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations,
       ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes,
       ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: review,
       ESCAPADE_INVENTORY_OPERATIONS_ENABLED: inventoryOperations,
+      ...marketplace,
       ...(localModelOrigin && { ESCAPADE_LOCAL_AI_ENABLED: 'true', OLLAMA_BASE_URL: localModelOrigin }) },
     stdio: 'inherit', windowsHide: true,
   });
@@ -1019,6 +1020,37 @@ try {
   assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, publishListing, ownerSubject), { draft: publishedListing });
   const publicListing = { id: merchantListing.id, title: listingDraft.title, description: listingDraft.description, referralUrl: listingDraft.referralUrl };
   assert.deepEqual(await readCohortListings(), { listings: [publicListing], nextCursor: null });
+  async function restartMarketplace(config) {
+    await stopApp();
+    await startApp(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, config);
+    await verifyHealth(200, 'healthy');
+  }
+  async function readListingDocument(cookie) {
+    const response = await fetch(origin + '/merchant/listings', {
+      headers: { Cookie: cookie }, signal: AbortSignal.timeout(15000),
+    });
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    return response.text();
+  }
+  assert.ok((await readListingDocument(other)).includes(publicListing.title), "cohort document contains the published listing");
+
+  await restartMarketplace({ ESCAPADE_MERCHANT_LISTINGS_ENABLED: 'false' });
+  await request(other, 'GET', cohortListingPath, 404, undefined, otherMerchantSubject);
+  await request(owner, 'PATCH', merchantDraftPath, 404, { ...publishListing, version: 1, published: false }, ownerSubject);
+  assert.ok(!(await readListingDocument(other)).includes(publicListing.title), "paused catalog document omits the listing");
+  assert.deepEqual((await request(owner, 'GET', merchantDraftPath, 200, undefined, ownerSubject)).drafts, [publishedListing]);
+
+  await restartMarketplace({ ESCAPADE_MERCHANT_REFERRAL_ORIGINS: '' });
+  assert.deepEqual(await readCohortListings(), { listings: [{ ...publicListing, referralUrl: null }], nextCursor: null });
+  const pageWithoutReferral = await readListingDocument(other);
+  assert.ok(pageWithoutReferral.includes(publicListing.title), "listing remains available after referral suppression");
+  assert.ok(!pageWithoutReferral.includes("merchant.example"), "catalog document omits the disabled origin");
+
+  await restartMarketplace();
+  assert.deepEqual(await readCohortListings(), { listings: [publicListing], nextCursor: null });
+  assert.ok((await readListingDocument(other)).includes(publicListing.referralUrl), "restored catalog document contains the referral");
+  console.log('Verified marketplace feature shutdown, referral suppression and recovery with preserved draft state.');
+
   await request(owner, 'PATCH', merchantDraftPath, 200, { ...publishListing, version: 1, published: false }, ownerSubject);
   assert.deepEqual((await readCohortListings()).listings, []);
   await request(owner, 'PATCH', merchantDraftPath, 409, publishListing, ownerSubject);

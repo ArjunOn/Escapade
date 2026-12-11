@@ -53,6 +53,14 @@ Probe `GET /api/health` for HTTP 200 and the documented status payload. A 503 in
 
 Suspend cohort expansion on a sustained readiness failure, broken authentication, unexpected external cost, or a confirmed privacy or data-integrity issue. Disable an affected optional feature where supported and restrict access during triage. Return to the last verified application version only after checking compatibility with the current schema and queued operations. For suspected data loss or corruption, preserve approved evidence and validate a backup in isolation before any separately authorized restore or forward repair. Before resuming, repeat readiness, authentication, and the affected journey and document the outcome.
 
+### Pause and resume the merchant catalog
+
+Set ESCAPADE_MERCHANT_LISTINGS_ENABLED=false in the approved target's runtime configuration and roll it out to all serving instances. Verify readiness, then use an authorized cohort account to check the catalog API returns 404 and the catalog page omits listing content. The owner can still read private drafts and withdraw them. This switch preserves publication state, so previously published listings become visible again when reopened. Review and withdraw affected listings before restoring the cohort.
+
+For a referral-only incident, remove the affected origin from ESCAPADE_MERCHANT_REFERRAL_ORIGINS and roll out the revised configuration. Verify the catalog continues to display the listing without its link, both in the API and in the page. Review the destination before restoring its origin.
+
+The authenticated HTTP verifier rehearses these changes against one disposable PostgreSQL database using a synthetic published listing. The hosted rollout and operator response remain separate release gates.
+
 ### Hosted password recovery gate
 
 Configure the exact approved application origin followed by `/reset-password` as an Auth redirect before testing hosted recovery. Use a synthetic staging account and confirm email delivery, successful password update, and sign-in with the new password. Request and open the reset link in the same browser profile so the PKCE verifier is available. Recovery session tokens are kept in page memory and do not sign the user into the planner.

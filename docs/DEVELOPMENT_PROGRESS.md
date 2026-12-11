@@ -1694,3 +1694,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Discovery cards, saved listings and event details use browser locale and time zone for event dates. Listed prices use browser formatting and retain the source currency code. Event details use a consistent server fallback until browser preferences are available.
 - Scoped lint completed with three existing warnings, standalone type check passed, and the production build, authenticated HTTP, Chromium, and disposable database migration and restore passed after correcting source encoding. Chromium verified German event dates and JPY formatting in saved listings and event details. Unit tests were not rerun.
+
+## M10 merchant catalog incident rehearsal
+
+- The synthetic HTTP verifier restarted the same candidate with the catalog disabled, with referrals disabled, and with its original configuration against one disposable database. It verified shutdown on the API and uncached page, owner access to the preserved draft, selective removal of referral links, and recovery of the original listing and link.
+- Scoped lint, production build, authenticated HTTP and disposable PostgreSQL migration and restore passed after correcting the raw response assertion. Chromium and unit tests were not rerun. The release runbook documents the operator steps. Hosted incident rehearsal and release approvals remain open.
