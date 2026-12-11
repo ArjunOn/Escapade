@@ -1,4 +1,5 @@
 import { parseISO } from "date-fns";
+import { usdInputToMinor } from "./budget-display.ts";
 
 const hundred = BigInt(100);
 const zero = BigInt(0);
@@ -16,6 +17,16 @@ function legacyCents(dollars: number): bigint {
   const cents = BigInt(whole) * hundred + BigInt(padded.slice(0, 2)) +
     (padded[2] >= "5" ? BigInt(1) : zero);
   return dollars < 0 ? -cents : cents;
+}
+
+// The browser-only account store still uses dollar numbers. Reject new values
+// that would display or reload with a different cent value.
+export function parseBrowserUsd(input: string): number | null {
+  const decimal = input.trim().replace(/^\.(?=\d)/, "0.").replace(/^(\d+)\.$/, "$1");
+  const minor = usdInputToMinor(decimal);
+  if (minor === null || BigInt(minor) > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  const dollars = Number(minor) / 100;
+  return usdInputToMinor(String(dollars)) === minor && usdInputToMinor(dollars.toFixed(2)) === minor ? dollars : null;
 }
 
 function sumCents(values: Iterable<number>): bigint {

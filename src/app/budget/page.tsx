@@ -1,7 +1,7 @@
 "use client";
 
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
-import { expensesInRange, sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
+import { expensesInRange, parseBrowserUsd, sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
 import { SyncedBudgetPanel } from "@/components/features/budget/SyncedBudgetPanel";
 import { useAuth } from "@/contexts/AuthContext";
@@ -34,6 +34,8 @@ function AccountBudget({ subject }: { subject: string }) {
   const { toast } = useToast();
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(weeklySavingsGoal || 0));
+  const [goalError, setGoalError] = useState("");
+  const [expenseError, setExpenseError] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ amount: "", category: "Events" as Category, description: "", date: format(new Date(), "yyyy-MM-dd") });
 
@@ -54,9 +56,23 @@ function AccountBudget({ subject }: { subject: string }) {
       .sort((a, b) => b[1] - a[1]);
   }, [weeklyExpenses]);
 
+  function saveGoal(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amount = parseBrowserUsd(goalInput);
+    if (amount === null) {
+      setGoalError("Enter a nonnegative USD amount in dollars and cents.");
+      return;
+    }
+    setWeeklySavingsGoal(amount);
+    setEditingGoal(false);
+  }
+
   const submit = () => {
-    const amt = parseFloat(form.amount);
-    if (!amt || amt <= 0) return;
+    const amt = parseBrowserUsd(form.amount);
+    if (amt === null || amt <= 0) {
+      setExpenseError("Enter a positive USD amount in dollars and cents.");
+      return;
+    }
     addExpense({ amount: amt, category: form.category, description: form.description, date: form.date });
     toast(`$${amt.toFixed(2)} expense added`);
     setShowAdd(false);
@@ -73,16 +89,20 @@ function AccountBudget({ subject }: { subject: string }) {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Browser budget this week</h2>
           {editingGoal ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-[var(--color-text-secondary)]">$</span>
-              <input type="number" value={goalInput} onChange={e => setGoalInput(e.target.value)}
+            <form className="flex flex-wrap items-center gap-2" onSubmit={saveGoal}>
+              <span aria-hidden="true" className="text-sm text-[var(--color-text-secondary)]">$</span>
+              <input inputMode="decimal" value={goalInput} aria-label="Browser weekly budget in USD"
+                aria-invalid={Boolean(goalError)} onChange={e => { setGoalInput(e.target.value); setGoalError(""); }}
                 className="w-24 px-2 py-1 border border-[var(--color-primary)] rounded-lg text-sm focus:outline-none"
-                autoFocus onKeyDown={e => { if (e.key === "Enter") { setWeeklySavingsGoal(Number(goalInput)); setEditingGoal(false); }}} />
-              <button onClick={() => { setWeeklySavingsGoal(Number(goalInput)); setEditingGoal(false); }} className="p-1 text-[var(--color-text-success)]"><Check className="w-4 h-4" /></button>
-              <button onClick={() => setEditingGoal(false)} className="p-1 text-[var(--color-text-muted)]"><X className="w-4 h-4" /></button>
-            </div>
+                autoFocus />
+              <button type="submit" aria-label="Save browser weekly budget" className="p-1 text-[var(--color-text-success)]"><Check className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setEditingGoal(false)} aria-label="Cancel budget edit"
+                className="p-1 text-[var(--color-text-muted)]"><X className="w-4 h-4" /></button>
+              {goalError && <p className="basis-full text-sm" role="alert">{goalError}</p>}
+            </form>
           ) : (
-            <button onClick={() => { setGoalInput(String(weeklySavingsGoal)); setEditingGoal(true); }}
+            <button aria-label="Edit browser weekly budget"
+              onClick={() => { setGoalInput(String(weeklySavingsGoal)); setGoalError(""); setEditingGoal(true); }}
               className="flex items-center gap-1 text-sm text-[var(--color-primary)] font-medium">
               <Edit2 className="w-3.5 h-3.5" /> ${weeklySavingsGoal}
             </button>
@@ -138,7 +158,7 @@ function AccountBudget({ subject }: { subject: string }) {
       <div className="card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Transactions</h2>
-          <button onClick={() => setShowAdd(true)} className="flex items-center gap-1.5 btn-primary text-xs rounded-full px-3 py-1.5">
+          <button onClick={() => { setExpenseError(""); setShowAdd(true); }} className="flex items-center gap-1.5 btn-primary text-xs rounded-full px-3 py-1.5">
             <Plus className="w-3.5 h-3.5" /> Add Expense
           </button>
         </div>
@@ -170,15 +190,16 @@ function AccountBudget({ subject }: { subject: string }) {
       {/* Add Expense Modal */}
       {showAdd && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
-            <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Add Expense</h3>
+          <div role="dialog" aria-modal="true" aria-labelledby="browser-expense-heading" className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+            <h3 id="browser-expense-heading" className="text-base font-semibold text-[var(--color-text-primary)]">Add Expense</h3>
             <div className="space-y-3">
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--color-text-muted)]">$</span>
-                <input type="number" min={0} placeholder="0.00" value={form.amount}
-                  onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
+                <input inputMode="decimal" aria-label="Browser expense amount in USD" placeholder="0.00" value={form.amount}
+                  aria-invalid={Boolean(expenseError)} onChange={e => { setForm(f => ({ ...f, amount: e.target.value })); setExpenseError(""); }}
                   className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-[var(--color-border)] text-lg font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
               </div>
+              {expenseError && <p className="text-sm" role="alert">{expenseError}</p>}
               <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as Category }))}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none">
                 {CATEGORIES.map(c => <option key={c}>{c}</option>)}

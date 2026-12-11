@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sumUsd, summarizeUsdBudget, summarizePlannerBudget } from '../src/lib/usd-budget.ts';
+import { parseBrowserUsd, sumUsd, summarizeUsdBudget, summarizePlannerBudget } from '../src/lib/usd-budget.ts';
 
 test('expense sums and remaining budget are calculated before converting back to dollars', () => {
   assert.equal(sumUsd([0.1, 0.2]), 0.3);
@@ -37,4 +37,14 @@ test('planner spending is scoped to the displayed week and paid activities remai
     from: new Date(2026, 10, 30), to: new Date(2026, 11, 7),
   });
   assert.deepEqual(result, { outstanding: 5, remaining: 70, overBudget: false });
+});
+
+test('new browser USD entries require exact nonnegative dollars and cents', () => {
+  assert.equal(parseBrowserUsd('12.34'), 12.34);
+  assert.equal(parseBrowserUsd(' 0 '), 0);
+  assert.equal(parseBrowserUsd('.5'), 0.5);
+  assert.equal(parseBrowserUsd('12.'), 12);
+  for (const invalid of ['', '-1', '1e2', '1.005', '90071992547409.90', '90071992547409.93']) {
+    assert.equal(parseBrowserUsd(invalid), null);
+  }
 });

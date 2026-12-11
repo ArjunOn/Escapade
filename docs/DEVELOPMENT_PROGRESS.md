@@ -1822,3 +1822,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Shared itinerary timestamps, private group message dates, and reservation expiry times respond to browser language changes. Shared activities keep their recorded IANA time zone and expose machine-readable timestamps.
 - Scoped lint, type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium switched to German while each view was open and checked the displayed timestamp against the same underlying instant. Unit tests were not rerun for this presentation change.
+
+## M4 exact entry for the browser budget
+
+- The browser budget accepts USD amounts only when they can round-trip to the same cents in existing browser storage. Expense amounts must be positive and the budget may be zero. Sub-cent, exponent, negative and unrepresentable amounts produce a field error. Historical browser records keep their existing rounding behavior.
+- All 99 unit tests, scoped lint, production build, authenticated HTTP, Chromium and disposable PostgreSQL verification passed. Chromium rejected an exponent budget and a sub-cent expense without changing storage, then saved exact amounts and verified the budget after navigation.

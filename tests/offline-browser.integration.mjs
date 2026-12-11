@@ -2326,6 +2326,47 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'recorded spending does not count as savings progress');
     assert.equal(await evaluate(`(${savingsCard}).textContent.includes("0%")`), true);
 
+    await send('Page.navigate', { url: origin + '/budget' });
+    const editBrowserBudget = `document.querySelector('button[aria-label="Edit browser weekly budget"]')`;
+    await until(() => evaluate(`Boolean(${editBrowserBudget})`), 'browser budget edit available');
+    const readBrowserAccount = async () => (await evaluate(browserState)).accounts[accountIds[0]];
+    const priorBrowserBudget = (await readBrowserAccount()).weeklySavingsGoal;
+    await evaluate(`${editBrowserBudget}.click()`);
+    const budgetInput = `document.querySelector('input[aria-label="Browser weekly budget in USD"]')`;
+    async function enterAmount(field, text) {
+      await evaluate(`${field}.focus(); ${field}.select()`);
+      await send('Input.insertText', { text });
+    }
+    await enterAmount(budgetInput, '1e2');
+    const saveBrowserBudget = `document.querySelector('button[aria-label="Save browser weekly budget"]')`;
+    await evaluate(`${saveBrowserBudget}.click()`);
+    await until(() => evaluate('document.body.textContent.includes("Enter a nonnegative USD amount in dollars and cents.")'),
+      'exponent budget rejected');
+    assert.equal((await readBrowserAccount()).weeklySavingsGoal, priorBrowserBudget);
+    await enterAmount(budgetInput, '123.45');
+    await evaluate(`${saveBrowserBudget}.click()`);
+    await until(async () => (await readBrowserAccount()).weeklySavingsGoal === 123.45, 'exact browser budget saved');
+    await clickButton('Add Expense');
+    const expenseDialog = `document.querySelector('[aria-labelledby="browser-expense-heading"]')`;
+    const expenseInput = `${expenseDialog}.querySelector('input[aria-label="Browser expense amount in USD"]')`;
+    const saveExpense = `${expenseDialog}.querySelector('button + button').click()`;
+    const priorExpenseCount = (await readBrowserAccount()).expenses.length;
+    await enterAmount(expenseInput, '1.005');
+    await evaluate(saveExpense);
+    await until(() => evaluate(`${expenseDialog}.textContent.includes("Enter a positive USD amount in dollars and cents.")`),
+      'sub-cent browser expense rejected');
+    assert.equal((await readBrowserAccount()).expenses.length, priorExpenseCount);
+    await enterAmount(expenseInput, '12.34');
+    await evaluate(saveExpense);
+    await until(async () => {
+      const expenses = (await readBrowserAccount()).expenses;
+      return expenses.length === priorExpenseCount + 1 && expenses.at(-1).amount === 12.34;
+    }, 'exact browser expense saved');
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate(`${editBrowserBudget}?.textContent.includes("$123.45") && !${expenseDialog}`),
+      'browser budget persisted after navigation');
+
+
 
     await evaluate(`(() => {
       const name = "escapade-v2-auth-storage";
