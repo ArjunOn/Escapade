@@ -34,6 +34,7 @@ model User {
   adultEligibilityVerified Boolean @default(false)
   merchantApplication MerchantApplication?
   planningGroupReports PlanningGroupReport[]
+  planningGroupMessages PlanningGroupMessage[]
   plannerMemories PlannerMemory[]
   itineraryDrafts ItineraryDraft[]
   budgetLogs   BudgetLog[]
@@ -221,10 +222,27 @@ model PlanningGroup {
   expenseAllocations GroupExpenseAllocation[]
   expenseOperations GroupExpenseOperation[]
   reports PlanningGroupReport[]
+  messages PlanningGroupMessage[]
   suspendedAt DateTime?
   safetyActions PlanningGroupSafetyAction[]
 
   @@index([ownerId])
+}
+
+model PlanningGroupMessage {
+  id String @id @default(cuid())
+  groupId String
+  authorId String
+  operationId String @db.Uuid
+  body String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  withdrawnAt DateTime? @db.Timestamptz(3)
+  group PlanningGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, authorId, operationId])
+  @@index([groupId, createdAt, id])
+  @@index([authorId, id])
 }
 
 model PlanningGroupSafetyAction {

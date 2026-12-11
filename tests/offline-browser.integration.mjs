@@ -1736,6 +1736,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await send('Input.insertText', { text: fixture.users[1].id });
       await groupButton('Invite member');
       await until(() => evaluate(`${groupPanel}.textContent.includes("Invitation available to the selected account.")`), 'owner reissued private invitation');
+      const messagePanel = `${groupPanel}.querySelector('section[aria-label="Group messages"]')`;
+      const sharedMessage = 'Synthetic browser group message';
+      await clickButton('View messages for Browser private group');
+      await until(() => evaluate(`Boolean(${messagePanel}?.querySelector("textarea"))`), 'owner message composer');
+      await evaluate(`${messagePanel}.querySelector("textarea").focus()`);
+      await send('Input.insertText', { text: sharedMessage });
+      await clickButton('Send to group');
+      await until(() => evaluate(`${messagePanel}?.textContent.includes(${JSON.stringify(sharedMessage)})`), 'owner sent group message');
       await clickButton('View itinerary for Browser private group');
       await until(() => evaluate(`[...${groupPanel}.querySelectorAll("select option")]
         .some(option => option.textContent.includes(${JSON.stringify(sharedTitle)}))`), 'shareable synced slot loaded');
@@ -1759,7 +1767,17 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await clickButton('Submit group report');
       await until(() => evaluate(`${groupPanel}.querySelector('[role="status"]')?.textContent === "Group report submitted."`),
         'private group report accepted');
+      await clickButton('View messages for Browser private group');
+      await until(() => evaluate(`${messagePanel}?.textContent.includes(${JSON.stringify(sharedMessage)})`), 'viewer read group message');
+      assert.equal(await evaluate(`Boolean(${messagePanel}.querySelector("textarea"))`), false);
+      assert.equal(await evaluate(`${messagePanel}.textContent.includes("Withdraw message")`), false);
       await openPlannerAs(0);
+      await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · owner")`), 'owner group reopened');
+      await clickButton('View messages for Browser private group');
+      await until(() => evaluate(`${messagePanel}?.textContent.includes(${JSON.stringify(sharedMessage)})`), 'owner opened sent message');
+      await clickButton('Withdraw message');
+      await clickButton('Confirm withdrawal');
+      await until(() => evaluate(`${messagePanel}?.textContent.includes("No group messages yet.")`), 'owner withdrew message');
       await send('Page.navigate', { url: origin + '/budget' });
       await until(() => evaluate(`[...document.querySelector(${JSON.stringify(selectPeriod)})?.options ?? []]
         .some(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)})`), 'USD budget is available');

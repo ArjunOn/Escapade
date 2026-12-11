@@ -1805,3 +1805,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard shows the three most recently created synced goals using the same derived completion progress as Goals. The dashboard view is account-bound and limits the response to display fields.
 - Type checking, scoped lint with one existing image warning, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified the minimized response and account binding. Chromium showed the owner's completed goal and the second account's empty state. Unit tests were not rerun.
+
+## M5 private planning-group messaging
+
+- Added opt-in plain-text messages for eligible adult private groups. Owners and editors can send, and viewers can read. Server checks bind requests to the authenticated subject and active group membership. Sending is replay-safe. Author withdrawal, departure, and revocation erase the message body and retain the replay marker.
+- Group suspension blocks reads and sends while preserving author withdrawal. Account archives contain only the account holder’s unwithdrawn authored messages. The planner controls are gated separately at build time.
+- All 98 unit tests, scoped lint, the production build, and authenticated HTTP assertions passed. The server checks covered viewer restrictions, replay, pause, withdrawal, departure, and author-scoped export. The Chromium fixture reached the owner send and viewer read assertions, then stopped on a malformed browser expression. The expression was corrected and the full verification is being rerun.

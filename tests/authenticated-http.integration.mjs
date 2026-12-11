@@ -140,9 +140,11 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_MERCHANT_REVIEW_ENABLED: 'true',
   ESCAPADE_MERCHANT_REVIEW_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
+  ESCAPADE_GROUP_MESSAGES_ENABLED: 'true',
   ESCAPADE_GROUP_REPORTS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: 'true',
   ESCAPADE_GROUP_REPORT_REVIEW_SUBJECTS: reviewOperators.map(user => user.id).join(','),
+  NEXT_PUBLIC_ESCAPADE_GROUP_MESSAGES_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
   NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
   ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
@@ -1291,6 +1293,25 @@ try {
   assert.deepEqual((await request(reviewer, 'GET', escalatedPath, 200, undefined, reviewerSubject)).reports, []);
   const memberPage = await request(other, 'GET', groupPath, 200, undefined, inviteeSubject);
   assert.deepEqual(memberPage.groups, [{ id: membership.groupId, name: groupDraft.name, role: 'VIEWER' }]);
+  const groupMessages = groupPath + '/messages';
+  const groupMessageQuery = groupMessages + '?groupId=' + membership.groupId;
+  const newMessage = { groupId: membership.groupId, operationId: crypto.randomUUID(), confirmed: true,
+    body: 'Synthetic private planning message' };
+  await request('', 'GET', groupMessageQuery, 401);
+  await request(reviewer, 'GET', groupMessageQuery, 404, undefined, reviewerSubject);
+  await request(other, 'POST', groupMessages, 404, newMessage, inviteeSubject);
+  await request(owner, 'POST', groupMessages, 400, { ...newMessage, confirmed: false }, ownerSubject);
+  const sentMessage = await request(owner, 'POST', groupMessages, 201, newMessage, ownerSubject);
+  assert.deepEqual(await request(owner, 'POST', groupMessages, 200, newMessage, ownerSubject), sentMessage);
+  const { message } = sentMessage;
+  assert.equal(message.mine, true);
+  assert.deepEqual(await request(other, 'GET', groupMessageQuery, 200, undefined, inviteeSubject),
+    { messages: [{ ...message, mine: false }], nextCursor: null });
+  await request(owner, 'POST', groupMessages, 409, { ...newMessage, body: 'Different text' }, ownerSubject);
+  assert.deepEqual((await request(other, 'GET', accountExport, 200, undefined, inviteeSubject)).groups.messages, []);
+  assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).groups.messages, [
+    { id: message.id, groupId: membership.groupId, body: message.body, createdAt: message.createdAt },
+  ]);
   const groupItinerary = groupPath + '/itinerary';
   const itineraryQuery = groupItinerary + '?' + new URLSearchParams({ ...Object.fromEntries(approvedRange), groupId: membership.groupId });
   const share = { groupId: membership.groupId, slotId: approvedSlots[0].id, confirmed: true };
@@ -1336,6 +1357,13 @@ try {
   assert.equal((await request(other, 'GET', groupPath, 200, undefined, inviteeSubject)).groups[0].suspended, true);
   await request(other, 'GET', itineraryQuery, 404, undefined, inviteeSubject);
   await request(owner, 'POST', groupItinerary, 404, share, ownerSubject);
+  await request(other, 'GET', groupMessageQuery, 404, undefined, inviteeSubject);
+  await request(owner, 'POST', groupMessages, 404, newMessage, ownerSubject);
+  const withdrawMessage = { groupId: membership.groupId, id: message.id, confirmed: true };
+  await request(other, 'DELETE', groupMessages, 404, withdrawMessage, inviteeSubject);
+  await request(owner, 'DELETE', groupMessages, 204, withdrawMessage, ownerSubject);
+  await request(owner, 'DELETE', groupMessages, 204, withdrawMessage, ownerSubject);
+
   await request(other, 'GET', shareQuery, 404, undefined, inviteeSubject);
   await request(owner, 'POST', groupExpenses, 404, split, ownerSubject);
   await request(owner, 'PUT', groupPath, 404, invite, ownerSubject);
@@ -1355,6 +1383,12 @@ try {
     ...resume, expectedSuspendedAt: new Date(Date.parse(resume.expectedSuspendedAt) - 1).toISOString(),
   }, secondReviewerSubject);
   await request(secondReviewer, 'PATCH', reviewPath, 204, resume, secondReviewerSubject);
+  assert.deepEqual(await request(other, 'GET', groupMessageQuery, 200, undefined, inviteeSubject),
+    { messages: [], nextCursor: null });
+  await request(owner, 'POST', groupMessages, 409, newMessage, ownerSubject);
+  const withdrawnMessage = await fixtureDb.planningGroupMessage.findUniqueOrThrow({ where: { id: message.id } });
+  assert.equal(withdrawnMessage.body, "");
+
   await request(reviewer, 'PATCH', reviewPath, 204, suspend, reviewerSubject);
   assert.deepEqual(await request(secondReviewer, 'GET', pausedPath, 200, undefined, secondReviewerSubject),
     { groups: [], nextCursor: null });
@@ -1375,11 +1409,18 @@ try {
     { ...split, operationId: 'http-replacement-allocation' }, ownerSubject);
   await request(owner, 'POST', groupExpenses, 409, split, ownerSubject);
   assert.notEqual(replacementAllocation.allocationId, allocated.allocationId);
+  const departingMessage = await fixtureDb.planningGroupMessage.create({
+    data: { groupId: membership.groupId, authorId: invitee.id, operationId: crypto.randomUUID(),
+      body: 'Synthetic message to retract on departure' },
+  });
   await request(other, 'DELETE', groupPath, 400, { groupId: membership.groupId }, inviteeSubject);
   await fixtureDb.user.update({ where: { id: invitee.id }, data: { adultEligibilityVerified: false } });
   await request(other, 'POST', reportsPath, 404, report, inviteeSubject);
   assert.deepEqual(await request(owner, "GET", shareList, 200, undefined, ownerSubject), { shares: [], nextCursor: null });
   await request(other, 'DELETE', groupPath, 204, { groupId: membership.groupId, confirmed: true }, inviteeSubject);
+  const retractedMessage = await fixtureDb.planningGroupMessage.findUniqueOrThrow({ where: { id: departingMessage.id } });
+  assert.equal(retractedMessage.body, '');
+  assert.ok(retractedMessage.withdrawnAt);
   await request(other, 'PATCH', groupPath, 404, membership, inviteeSubject);
   await request(other, 'GET', itineraryQuery, 404, undefined, inviteeSubject);
   const replacementShareQuery = shareList + '&allocationId=' + replacementAllocation.allocationId;

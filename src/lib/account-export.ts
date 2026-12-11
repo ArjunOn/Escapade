@@ -32,7 +32,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
     };
     const [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, merchantListingDrafts] = await Promise.all([
+      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, groupMessages, merchantListingDrafts] = await Promise.all([
       tx.userAvailability.findMany({ where: owned, ...page, select: { dayOfWeek: true, startHour: true, endHour: true, label: true } }),
       tx.activity.findMany({ where: owned, ...page, select: { id: true, title: true, description: true, category: true,
         costMinor: true, baseCost: true, lat: true, lng: true, createdAt: true } }),
@@ -83,11 +83,13 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         cancelledAt: true, quoteCurrency: true, quoteTotalMinor: true,
       } }),
       tx.planningGroupReport.findMany({ where: owned, ...page, select: { groupId: true, category: true, createdAt: true } }),
+      tx.planningGroupMessage.findMany({ where: { authorId: userId, withdrawnAt: null }, ...page,
+        select: { id: true, groupId: true, body: true, createdAt: true } }),
       tx.merchantListingDraft.findMany({ where: { application: owned, withdrawnAt: null }, ...page, select: merchantDraftFields }),
     ]);
     const collections = [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
       devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, merchantListingDrafts];
+      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, groupMessages, merchantListingDrafts];
     const hasMore = collections.some(rows => rows.length > limit);
     if (part === undefined && hasMore) return { outcome: "too_large" } as const;
     for (const rows of collections) if (rows.length > limit) rows.pop();
@@ -96,7 +98,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
       ...(part !== undefined && { pagination: { part, nextPart: hasMore ? part + 1 : null } }),
       privacy: { devices, grants, grantAccesses, deletionRequests },
       legacy: { weekends, plannedActivities, budgetHistory },
-      groups: { ownedGroups, memberships, publications, reports: groupReports, expenseShares: shares
+      groups: { ownedGroups, memberships, publications, reports: groupReports, messages: groupMessages, expenseShares: shares
         .filter(({ allocation }) => allocation._count.shares === allocation.participantCount)
         .map(({ allocationId, amountMinor, allocation }) => ({
           allocationId, groupId: allocation.groupId, amountMinor: amountMinor.toString(), currency: allocation.sourceExpense.period.currency,

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { PrivateGroupExpenseShares } from "./PrivateGroupExpenseShares";
 import { PrivateGroupItinerary } from "./PrivateGroupItinerary";
+import { PrivateGroupMessages } from "./PrivateGroupMessages";
 import { groupReportCategories } from "@/lib/group-report-categories";
 
 type Group = { id: string; name: string; role: "OWNER" | "VIEWER" | "EDITOR";
@@ -15,6 +16,7 @@ const endpoint = "/api/v1/planning-groups";
 export function PrivatePlanningGroups({ subject, from, to }: { subject: string; from: string; to: string }) {
   const [page, setPage] = useState<GroupPage | null>(null);
   const [openItinerary, setOpenItinerary] = useState<string | null>(null);
+  const [openMessages, setOpenMessages] = useState<string | null>(null);
   const [openShares, setOpenShares] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [confirmDeparture, setConfirmDeparture] = useState<string | null>(null);
@@ -128,6 +130,14 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
             onClick={() => setOpenShares(current => current === group.id ? null : group.id)}>
             {openShares === group.id ? "Hide expense shares" : "View expense shares"} for {group.name}
           </button>
+          {process.env.NEXT_PUBLIC_ESCAPADE_GROUP_MESSAGES_ENABLED === "true" && <>
+            <button type="button" className="btn-secondary ml-2" aria-expanded={openMessages === group.id}
+              onClick={() => setOpenMessages(current => current === group.id ? null : group.id)}>
+              {openMessages === group.id ? "Hide messages" : "View messages"} for {group.name}
+            </button>
+            {openMessages === group.id && <PrivateGroupMessages groupId={group.id} subject={subject}
+              canSend={group.role !== "VIEWER"} />}
+          </>}
           {openShares === group.id && <PrivateGroupExpenseShares groupId={group.id} subject={subject} />}
           {openItinerary === group.id && <PrivateGroupItinerary key={from + to} groupId={group.id}
             role={group.role} subject={subject} from={from} to={to} />}
@@ -173,7 +183,7 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
             </fieldset>
           </form>
           {revocation?.groupId === group.id && <div className="space-y-2">
-            <p>Revoke this account’s invitation or access and retract its shared activities and expense splits?</p>
+            <p>Revoke this account’s invitation or access and retract its shared activities, expense splits, and messages?</p>
             <button type="button" className="btn-secondary" disabled={busy}
               onClick={() => void modify("DELETE", { ...revocation, confirmed: true }, "Group access revoked.")}>Confirm revoke access</button>
             <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setRevocation(null)}>Cancel revocation</button>
@@ -184,7 +194,7 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
             onClick={() => void modify("PATCH", { groupId: group.id, invitationId: group.invitation?.id })}>Accept invitation</button>
           : group.role !== "OWNER" && (confirmDeparture === group.id
             ? <div className="space-y-2">
-              <p>Leaving removes your shared activities and expense splits from this group.</p>
+              <p>Leaving removes your shared activities, expense splits, and messages from this group.</p>
               <button type="button" className="btn-secondary" disabled={busy}
                 onClick={() => void modify("DELETE", { groupId: group.id, confirmed: true })}>Confirm leave group</button>
               <button type="button" className="btn-secondary ml-2" disabled={busy}
