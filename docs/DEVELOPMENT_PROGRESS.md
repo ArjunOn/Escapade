@@ -1719,3 +1719,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Availability sharing now tells the owner how to retry when it cannot confirm revocation. Chromium discarded the first successful response, verified the database had recorded revocation, then retried from the still-open confirmation. The second response preserved the first timestamp and the 26 retained access records.
 - All 92 unit tests, scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed.
+
+## M5/M10 group report reviewer access removal
+
+- The HTTP fixture removed one reviewer's subject from the runtime allowlist and restarted the same application build against the same disposable database. The removed reviewer's existing session lost read, write, and page access to group report review. The second reviewer still saw the pending report. The removed reviewer's separately assigned inventory permission continued to work. Restoring the allowlist restored queue access.
+- Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration and restore passed. This checkpoint changed tests and documentation. Chromium and unit tests were not rerun. Hosted permission verification and operator ownership remain open.

@@ -193,14 +193,14 @@ async function stopApp() {
 async function startApp(databaseUrl = env.DATABASE_URL, transport = env.ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED,
   groups = env.ESCAPADE_PRIVATE_GROUPS_ENABLED, reservations = env.ESCAPADE_RESERVATIONS_ENABLED,
   hashes = env.ESCAPADE_AVAILABILITY_CONSUMER_HASHES, localModelOrigin, review = env.ESCAPADE_GROUP_REPORT_REVIEW_ENABLED,
-  inventoryOperations = env.ESCAPADE_INVENTORY_OPERATIONS_ENABLED, marketplace = {}) {
+  inventoryOperations = env.ESCAPADE_INVENTORY_OPERATIONS_ENABLED, featureOverrides = {}) {
   app = spawn(process.execPath, [next, 'start', '--hostname', '127.0.0.1', '--port', port], {
     env: { ...env, DATABASE_URL: databaseUrl, ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: transport,
       ESCAPADE_PRIVATE_GROUPS_ENABLED: groups, ESCAPADE_RESERVATIONS_ENABLED: reservations,
       ESCAPADE_AVAILABILITY_CONSUMER_HASHES: hashes,
       ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: review,
       ESCAPADE_INVENTORY_OPERATIONS_ENABLED: inventoryOperations,
-      ...marketplace,
+      ...featureOverrides,
       ...(localModelOrigin && { ESCAPADE_LOCAL_AI_ENABLED: 'true', OLLAMA_BASE_URL: localModelOrigin }) },
     stdio: 'inherit', windowsHide: true,
   });
@@ -1020,7 +1020,7 @@ try {
   assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, publishListing, ownerSubject), { draft: publishedListing });
   const publicListing = { id: merchantListing.id, title: listingDraft.title, description: listingDraft.description, referralUrl: listingDraft.referralUrl };
   assert.deepEqual(await readCohortListings(), { listings: [publicListing], nextCursor: null });
-  async function restartMarketplace(config) {
+  async function restartWithFeatureOverrides(config) {
     await stopApp();
     await startApp(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, config);
     await verifyHealth(200, 'healthy');
@@ -1034,19 +1034,19 @@ try {
   }
   assert.ok((await readListingDocument(other)).includes(publicListing.title), "cohort document contains the published listing");
 
-  await restartMarketplace({ ESCAPADE_MERCHANT_LISTINGS_ENABLED: 'false' });
+  await restartWithFeatureOverrides({ ESCAPADE_MERCHANT_LISTINGS_ENABLED: 'false' });
   await request(other, 'GET', cohortListingPath, 404, undefined, otherMerchantSubject);
   await request(owner, 'PATCH', merchantDraftPath, 404, { ...publishListing, version: 1, published: false }, ownerSubject);
   assert.ok(!(await readListingDocument(other)).includes(publicListing.title), "paused catalog document omits the listing");
   assert.deepEqual((await request(owner, 'GET', merchantDraftPath, 200, undefined, ownerSubject)).drafts, [publishedListing]);
 
-  await restartMarketplace({ ESCAPADE_MERCHANT_REFERRAL_ORIGINS: '' });
+  await restartWithFeatureOverrides({ ESCAPADE_MERCHANT_REFERRAL_ORIGINS: '' });
   assert.deepEqual(await readCohortListings(), { listings: [{ ...publicListing, referralUrl: null }], nextCursor: null });
   const pageWithoutReferral = await readListingDocument(other);
   assert.ok(pageWithoutReferral.includes(publicListing.title), "listing remains available after referral suppression");
   assert.ok(!pageWithoutReferral.includes("merchant.example"), "catalog document omits the disabled origin");
 
-  await restartMarketplace();
+  await restartWithFeatureOverrides();
   assert.deepEqual(await readCohortListings(), { listings: [publicListing], nextCursor: null });
   assert.ok((await readListingDocument(other)).includes(publicListing.referralUrl), "restored catalog document contains the referral");
   console.log('Verified marketplace feature shutdown, referral suppression and recovery with preserved draft state.');
@@ -1224,6 +1224,23 @@ try {
   assert.deepEqual(Object.keys(queuedReport).sort(), ['category', 'createdAt', 'groupId', 'id']);
   assert.equal(queuedReport.groupId, invite.groupId);
   const acknowledge = { id: queuedReport.id, confirmed: true };
+  await restartWithFeatureOverrides({ ESCAPADE_GROUP_REPORT_REVIEW_SUBJECTS: reviewOperators[1].id });
+  await request(reviewer, 'GET', reviewPath, 404, undefined, reviewerSubject);
+  await request(reviewer, 'PATCH', reviewPath, 404, acknowledge, reviewerSubject);
+  const removedReviewerPage = await fetch(origin + '/operations/group-reports', {
+    headers: { Cookie: reviewer }, signal: AbortSignal.timeout(15000),
+  });
+  assert.match(removedReviewerPage.headers.get('cache-control'), /no-store/);
+  const removedReviewerDocument = await removedReviewerPage.text();
+  assert.ok(removedReviewerDocument.includes('This page could not be found'));
+  assert.ok(!removedReviewerDocument.includes('Group report review'));
+  assert.deepEqual((await request(secondReviewer, 'GET', reviewPath, 200, undefined, secondReviewerSubject)).reports, [queuedReport]);
+  await request(reviewer, 'GET', inventoryDetailPath, 200, undefined, reviewerSubject);
+
+  await restartWithFeatureOverrides();
+  assert.deepEqual((await request(reviewer, 'GET', reviewPath, 200, undefined, reviewerSubject)).reports, [queuedReport]);
+  console.log('Verified group report reviewer removal and restoration with preserved queue and separate inventory access.');
+
   await request(other, 'PATCH', reviewPath, 404, acknowledge, inviteeSubject);
   await request(reviewer, 'PATCH', reviewPath, 400, { id: queuedReport.id }, reviewerSubject);
   await Promise.all([1, 2].map(() => request(reviewer, 'PATCH', reviewPath, 204, acknowledge, reviewerSubject)));

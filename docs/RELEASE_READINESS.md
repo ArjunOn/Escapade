@@ -39,6 +39,9 @@ Keep group reporting off until the release owner approves the operator review pr
 
 The private operator screen at `/operations/group-reports` shows pending and escalated queues. It requires confirmation before operators acknowledge, escalate, or resolve a report. Escalation is recorded in the queue for follow-up. Before enabling review, assign operator subjects through the server-only allowlist, rehearse removing an operator, and assign responsibility for following up on escalations and recording enforcement decisions. Review and intake have separate runtime flags so operators can continue processing an existing backlog if intake is paused.
 
+To remove a reviewer, remove their subject from ESCAPADE_GROUP_REPORT_REVIEW_SUBJECTS and apply the runtime configuration to all serving instances. Recheck with an existing session for the removed account. The review API should return 404 for reads and decisions, and the private page should omit review content. A remaining reviewer should still see the backlog. Check the removed account's separately assigned scopes before deciding whether to remove those too. The authenticated HTTP verifier rehearses the change and restoration locally.
+
+
 The operator screen supports pausing sharing from an unresolved escalation and resuming it from the Paused groups queue. Audit records retain the operator, operation ID, timestamp, and report reference for pauses. Before activation, establish the criteria for pausing and resuming and approve audit retention.
 
 The private `/operations/inventory` screen lets approved operators look up an internal inventory code and confirm a pause or reopening. Use the inventory-specific allowlist and verify a group review operator cannot access this screen without that separate assignment. Before production activation, verify inventory operator removal and the release database permissions for the audit table.
