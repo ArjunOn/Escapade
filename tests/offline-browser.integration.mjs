@@ -1549,6 +1549,31 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/merchant/application' });
     await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Approved in internal review")`),
       'merchant sees the recorded decision after navigation');
+    await clickButton('Publish listing');
+    await clickButton('Cancel publication change');
+    await clickButton('Publish listing');
+    await clickButton('Confirm publication');
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Published to the catalog cohort")`),
+      'merchant sees publication status');
+    await setFixtureSession(fixture.cookies[1]);
+    await send('Page.navigate', { url: origin + '/merchant/listings' });
+    const listingCatalog = 'document.querySelector("#merchant-catalog-heading")?.parentElement';
+    await until(() => evaluate(`${listingCatalog}?.textContent.includes("Edited browser listing draft")`), 'cohort sees the published listing');
+    await setFixtureSession(fixture.cookies[0]);
+    await send('Page.navigate', { url: origin + '/merchant/application' });
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Published to the catalog cohort")`),
+      'publication state persists on return');
+    await clickButton('Unpublish listing');
+    await clickButton('Confirm unpublish');
+    await until(() => evaluate(`${draftsPanel}?.querySelector('[role="status"]')?.textContent === "Listing unpublished."`),
+      'merchant confirms unpublish');
+    await setFixtureSession(fixture.cookies[1]);
+    await send('Page.navigate', { url: origin + '/merchant/listings' });
+    await until(() => evaluate(`${listingCatalog}?.textContent.includes("No published merchant listings.")`), 'unpublished listing leaves the catalog');
+    await setFixtureSession(fixture.cookies[0]);
+    await send('Page.navigate', { url: origin + '/merchant/application' });
+    await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Edited browser listing draft")`),
+      'unpublished listing remains editable by the merchant');
     await clickButton('Withdraw listing draft');
     await clickButton('Keep listing draft');
     await clickButton('Withdraw listing draft');

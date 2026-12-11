@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { isAllowlistedOperator } from "./operator-subject.ts";
 import { merchantOnboardingEnabled, parseBusinessName } from "./merchant-application.ts";
 
 export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true, reviewDecision: true, reviewedAt: true, publishedAt: true, publicationVersion: true } as const;
@@ -120,4 +121,19 @@ export function setMerchantListingPublication(db: Pick<PrismaClient, "$transacti
     }
     return { outcome: "conflict" } as const;
   }, { isolationLevel: "ReadCommitted" });
+}
+
+export function canReadMerchantListings(subject: string) {
+  return merchantListingsEnabled() && isAllowlistedOperator(subject, process.env.ESCAPADE_MERCHANT_LISTING_READER_SUBJECTS);
+}
+
+export const listingCursorPattern = /^[a-z0-9]{1,100}$/;
+
+export async function listPublishedMerchantListings(db: Pick<PrismaClient, "merchantListingDraft">, after: string | null) {
+  const limit = 25;
+  const rows = await db.merchantListingDraft.findMany({
+    where: { publishedAt: { not: null }, application: { status: "APPROVED" }, ...(after !== null && { id: { gt: after } }) },
+    orderBy: { id: "asc" }, take: limit + 1, select: { id: true, title: true, description: true },
+  });
+  return { listings: rows.slice(0, limit), nextCursor: rows.length > limit ? rows[limit - 1].id : null };
 }

@@ -1679,3 +1679,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Owners can publish or unpublish an approved revision with confirmation and a publication version. Editing or withdrawing removes it from the cohort. Migration 55 enforces approval for published records. The default-off listing API returns only the title, description and ID to authenticated members of the configured reader cohort.
 - Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered cohort denial, ownership, approval and confirmation, publish replay, unpublish, stale replay denial, and removal on edit. Chromium and unit tests were not rerun. Merchant controls, the cohort catalog screen, and live release remain open.
+
+## M6 merchant publication and cohort catalog screens
+
+- Merchants can confirm publication or removal of an approved listing. Eligible readers can browse the paginated cohort catalog. The server-rendered catalog and API share the same authorization and listing fields.
+- Scoped lint, type check, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed after correcting catalog cursor typing. Chromium verified cancellation, publication, visibility to an eligible reader, and removal after unpublishing. Unit tests were not rerun. Merchant identity verification, referrals, live inventory, and payments remain open.

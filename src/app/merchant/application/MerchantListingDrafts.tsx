@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type Draft = { id: string; title: string; description: string; revision: number; submittedRevision: number | null;
-  reviewDecision: "APPROVED" | "DECLINED" | null };
+  publishedAt: string | null; publicationVersion: number; reviewDecision: "APPROVED" | "DECLINED" | null };
 type Page = { drafts: Draft[]; nextCursor: string | null };
 const endpoint = "/api/v1/merchant/listing-drafts";
 
@@ -15,9 +15,10 @@ async function readDrafts(subject: string, after?: string, signal?: AbortSignal)
   return response.json();
 }
 
-export function MerchantListingDrafts({ subject }: { subject: string }) {
+export function MerchantListingDrafts({ subject, publicationEnabled }: { subject: string; publicationEnabled: boolean }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
+  const [publication, setPublication] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
@@ -90,6 +91,31 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
     finally { setBusy(false); }
   }
 
+  async function changePublication(draft: Draft) {
+    if (busy) return;
+    const published = draft.publishedAt === null;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "PATCH", headers: { "X-Escapade-Subject": subject, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publication", id: draft.id, revision: draft.revision,
+          version: draft.publicationVersion, published, confirmed: true }),
+      });
+      if (response.status === 409 || response.status === 404) {
+        setPage(await readDrafts(subject));
+        setPublication(null);
+        setError("This listing changed. Check its current status before trying again.");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const { draft: saved } = await response.json() as { draft: Draft };
+      setPage(old => old && { ...old, drafts: old.drafts.map(item => item.id === draft.id ? saved : item) });
+      setPublication(null);
+      setMessage(published ? "Listing published to the catalog cohort." : "Listing unpublished.");
+    } catch { setError("Could not verify the publication change. Retry or reload the page."); }
+    finally { setBusy(false); }
+  }
+
   async function withdraw(id: string) {
     if (busy) return;
     setBusy(true); setError(""); setMessage("");
@@ -128,7 +154,14 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
         <p className="whitespace-pre-wrap">{draft.description}</p>
         {draft.submittedRevision === draft.revision && <p>{draft.reviewDecision === "APPROVED" ? "Approved in internal review" :
           draft.reviewDecision === "DECLINED" ? "Declined in internal review" : "Submitted for internal review"}</p>}
-        {submitting === draft.id ? <>
+        {publicationEnabled && draft.publishedAt && <p>Published to the catalog cohort</p>}
+        {publication === draft.id ? <>
+          <p>{draft.publishedAt ? "Remove this listing from the catalog?" : "Share this approved revision with the catalog cohort?"}</p>
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => void changePublication(draft)}>
+            {draft.publishedAt ? "Confirm unpublish" : "Confirm publication"}
+          </button>
+          <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setPublication(null)}>Cancel publication change</button>
+        </> : submitting === draft.id ? <>
           <p>Submit this version for internal review? Editing the draft will require a new submission.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void submitForReview(draft)}>Confirm review submission</button>
           <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setSubmitting(null)}>Cancel submission</button>
@@ -136,18 +169,24 @@ export function MerchantListingDrafts({ subject }: { subject: string }) {
           <p>Withdrawal erases the title and description.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void withdraw(draft.id)}>Confirm withdrawal</button>
           <button type="button" className="btn-secondary ml-2" disabled={busy} onClick={() => setRemoving(null)}>Keep listing draft</button>
-        </> : <div className="flex gap-2">
-          <button type="button" className="btn-secondary" disabled={busy || editing !== null || submitting !== null || removing !== null}
+        </> : <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" disabled={busy || editing !== null || submitting !== null || removing !== null || publication !== null}
             onClick={() => { setEditing(draft); setError(""); setMessage(""); }}>Edit listing draft</button>
-          <button type="button" className="btn-secondary" disabled={busy || editing !== null || submitting !== null || removing !== null}
+          <button type="button" className="btn-secondary" disabled={busy || editing !== null || submitting !== null || removing !== null || publication !== null}
             onClick={() => setRemoving(draft.id)}>Withdraw listing draft</button>
+          {publicationEnabled && draft.reviewDecision === "APPROVED" && <button type="button" className="btn-secondary"
+            disabled={busy || editing !== null || submitting !== null || removing !== null || publication !== null}
+            onClick={() => { setPublication(draft.id); setError(""); setMessage(""); }}>
+            {draft.publishedAt ? "Unpublish listing" : "Publish listing"}
+          </button>}
           {draft.submittedRevision !== draft.revision && <button type="button" className="btn-secondary"
-            disabled={busy || editing !== null || submitting !== null || removing !== null}
+            disabled={busy || editing !== null || submitting !== null || removing !== null || publication !== null}
             onClick={() => { setSubmitting(draft.id); setError(""); setMessage(""); }}>Submit for review</button>}
         </div>}
       </li>)}
     </ul>}
     {page?.nextCursor && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void more()}>Load more drafts</button>}
+    {editing?.publishedAt && <p>Saving an edit removes the current listing from the catalog and requires a new review.</p>}
     {page && <form key={editing?.id ?? "new"} onSubmit={create} className="space-y-2">
       <fieldset className="space-y-2" disabled={busy}>
         <label className="block text-sm">Listing title<input name="title" className="block w-full rounded border px-2 py-1"
