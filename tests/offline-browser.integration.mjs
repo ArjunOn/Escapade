@@ -2090,13 +2090,40 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         document.body.textContent.includes("Synthetic previous-week expense");
     })()`), 'current browser budget excludes historical transactions while retaining their history');
     await send('Page.navigate', { url: origin + '/' });
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    const dashboardSynced = 'document.querySelector(\'section[aria-label="Synced activities this week"]\')';
+    const dashboardTitle = 'Synthetic owner-only upcoming activity';
+    const candidate = await evaluate(`(async () => {
+      const firstDay = Number(localStorage.getItem("escapade-planner-week-start") ?? 1);
+      const end = new Date();
+      end.setHours(0, 0, 0, 0);
+      end.setDate(end.getDate() + 7 - (end.getDay() - firstDay + 7) % 7);
+      const from = new Date();
+      const query = new URLSearchParams({ from: from.toISOString(), to: end.toISOString() });
+      const { slots } = await fetch("/api/v1/planner/slots?" + query).then(response => response.json());
+      let start = +from + 120_000;
+      for (const slot of slots) {
+        if (Date.parse(slot.startsAt) >= start + 30_000) break;
+        start = Math.max(start, Date.parse(slot.endsAt));
+      }
+      return start + 30_000 <= +end ? new Date(start).toISOString() : null;
+    })()`);
+    assert.ok(candidate, 'dashboard fixture has a free interval this week');
+    await fixture.createSlot({ operationId: crypto.randomUUID(), title: dashboardTitle, startsAt: candidate,
+      endsAt: new Date(Date.parse(candidate) + 30_000).toISOString(), timeZone: 'UTC' });
+    await send('Page.reload');
     await until(() => evaluate('document.querySelector("h1")?.textContent.includes("ArchiveOwner")'), 'first account dashboard profile');
+    await until(() => evaluate(`${dashboardSynced}?.textContent.includes(${JSON.stringify(dashboardTitle)})`),
+      'owner dashboard shows the synced activity');
     await send('Page.navigate', { url: origin + '/journal' });
     await until(() => evaluate('document.body?.textContent.includes("Keep this entry after archiving")'), 'owner can read private journal entry');
     await openPlannerAs(1);
     await send('Page.navigate', { url: origin + '/' });
     await until(() => evaluate('document.body?.textContent.includes("Weekly Budget")'), 'second account dashboard loaded');
     assert.equal(await evaluate('document.querySelector("h1").textContent.includes("ArchiveOwner")'), false);
+    await until(() => evaluate(`Boolean(${dashboardSynced}?.querySelector("ul")) ||
+      ${dashboardSynced}?.textContent.includes("No remaining synced activities this week.")`), 'second account synced schedule resolved');
+    assert.equal(await evaluate(`${dashboardSynced}.textContent.includes(${JSON.stringify(dashboardTitle)})`), false);
     assert.equal(await evaluate('document.body.textContent.includes("Synthetic activity to retain")'), false);
     await send('Page.navigate', { url: origin + '/journal' });
     await until(() => evaluate('document.querySelector("h1")?.textContent === "Journal"'), 'second account journal loaded');

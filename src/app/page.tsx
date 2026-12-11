@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardSyncedActivities } from "@/components/features/planner/DashboardSyncedActivities";
 import { CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import { listUpcomingActivities } from "@/lib/planner-schedule";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
@@ -436,13 +437,16 @@ export default function Dashboard() {
             ) : (
               <div className="p-6 text-center">
                 <Calendar className="w-8 h-8 text-[var(--color-text-muted)] mx-auto mb-2" />
-                <p className="text-sm text-[var(--color-text-secondary)] mb-3">Nothing planned yet</p>
+                <p className="text-sm text-[var(--color-text-secondary)] mb-3">No browser activities planned this week</p>
                 <Link href="/planner" className="btn-ghost text-xs rounded-full px-3 py-1.5 inline-flex items-center gap-1">
                   <Plus className="w-3 h-3" /> Add activity
                 </Link>
               </div>
             )}
           </div>
+
+          <DashboardSyncedActivities key={JSON.stringify([user.id, currentWeek.from, currentWeek.to])}
+            subject={user.id} from={currentWeek.from.toISOString()} to={currentWeek.to.toISOString()} />
 
           {/* Quick AI suggestion */}
           <div className="card p-4 border-[var(--color-primary)] border-opacity-30 bg-[var(--color-primary-light)]">

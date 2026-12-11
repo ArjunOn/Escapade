@@ -1790,3 +1790,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The synced planner can download a calendar of merged busy intervals clipped to the selected week. The file says Busy for each interval and omits titles, reflections and slot identifiers. The calendar endpoint keeps the existing owner scope and private cache policy.
 - All 98 unit tests, scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Unit tests verified clipping and merging. HTTP verified private response headers and account isolation. Chromium downloaded the busy calendar and verified activity details were absent. External calendar-client interoperability remains open.
+
+## M1 dashboard synced activities for the current week
+
+- The dashboard shows up to five remaining synced activities for the account and configured week. It uses the existing authenticated planner endpoint and offers retry when the schedule cannot be loaded. The browser activity empty state now identifies its source.
+- Type checking, scoped lint with one existing image warning, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. After removing a leftover offline network block from the fixture, Chromium verified that an owned synced activity appears on the dashboard and is absent for the second account. Unit tests were not rerun.
