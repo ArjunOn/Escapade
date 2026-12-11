@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCatalogPrice } from "@/lib/catalog-price";
+import { CatalogDateTime, CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useState, useEffect } from "react";
 import { useAppStore } from "@/store";
@@ -11,7 +11,6 @@ import {
   CalendarPlus, Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { format, parseISO } from "date-fns";
 
 const CAT_COLORS: Record<string, string> = {
   "Music":"#e91e63","Sports & Fitness":"#f57c00","Arts":"#00838f",
@@ -122,7 +121,7 @@ export default function SavedPage() {
                   </h3>
                   <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
                     <Clock className="w-3 h-3 flex-shrink-0" />
-                    <span>{format(parseISO(ev.startDateTime), "EEE, MMM d · h:mm a")}</span>
+                    <span><CatalogDateTime startsAt={ev.startDateTime} /></span>
                   </div>
                   {ev.locationName && (
                     <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
@@ -133,7 +132,7 @@ export default function SavedPage() {
                   <div className="flex items-center gap-2 pt-1">
                     <span className={cn("text-xs font-semibold",
                       ev.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-primary)]")}>
-                      {formatCatalogPrice(ev)}
+                      <CatalogPrice price={ev} />
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full"
                       style={{ background: color + "18", color }}>

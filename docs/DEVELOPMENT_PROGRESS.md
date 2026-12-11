@@ -1689,3 +1689,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - An optional HTTPS website link is reviewed with the listing revision. The catalog exposes it only when the listing is published and its exact origin is still allowlisted. Links omit the referrer. Escapade neither contacts the destination on the server nor tracks clicks. Migration 56 preserves existing drafts with no link and withdrawal erases the URL.
 - Scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP rejected unapproved schemes, lookalike domains, credentials, unexpected ports, query parameters and fragments. Chromium verified the destination and noreferrer without navigating externally. Unit tests were not rerun. Live merchant identity, organization ownership, inventory and payments remain open.
+
+## M8 locale-aware catalog display
+
+- Discovery cards, saved listings and event details use browser locale and time zone for event dates. Listed prices use browser formatting and retain the source currency code. Event details use a consistent server fallback until browser preferences are available.
+- Scoped lint completed with three existing warnings, standalone type check passed, and the production build, authenticated HTTP, Chromium, and disposable database migration and restore passed after correcting source encoding. Chromium verified German event dates and JPY formatting in saved listings and event details. Unit tests were not rerun.

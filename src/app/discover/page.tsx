@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCatalogPrice } from "@/lib/catalog-price";
+import { CatalogDateTime, CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
@@ -17,7 +17,6 @@ import {
   CalendarPlus, Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { format, parseISO } from "date-fns";
 
 const CATEGORIES = ["All","Music","Sports & Fitness","Arts","Food & Drink","Community","Outdoor","Tech","Family","Wellness"];
 const SORT_OPTIONS = [
@@ -91,7 +90,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
         </h3>
         <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
           <Clock className="w-3 h-3 flex-shrink-0" />
-          <span className="truncate">{format(parseISO(event.startDateTime), "EEE, MMM d · h:mm a")}</span>
+          <span className="truncate"><CatalogDateTime startsAt={event.startDateTime} /></span>
         </div>
         {event.locationName && (
           <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
@@ -107,7 +106,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
         <div className="flex items-center justify-between pt-2 border-t border-[var(--color-border-light)]">
           <span className={cn("text-xs font-semibold",
             event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-primary)]")}>
-            {formatCatalogPrice(event)}
+            <CatalogPrice price={event} />
           </span>
           <div className="flex items-center gap-1">
             {event.url && <a href={event.url} target="_blank" rel="noopener noreferrer"

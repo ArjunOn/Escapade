@@ -1,9 +1,8 @@
-import { formatCatalogPrice } from "@/lib/catalog-price";
+import { CatalogDateTime, CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import { db } from "@/lib/db";
 import { eventSourceLabel, eventSourceMessage, eventSourceStatus, safeEventUrl } from "@/lib/event-source";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { format } from "date-fns";
 import type { Metadata } from "next";
 import { Calendar, MapPin, DollarSign, ExternalLink, ArrowLeft, Compass } from "lucide-react";
 
@@ -91,15 +90,7 @@ export default async function EventPage({ params }: Props) {
           </p>
           <div className="flex items-center gap-3 text-sm text-[var(--color-text-secondary)]">
             <Calendar className="w-4 h-4 flex-shrink-0 text-[var(--color-primary)]" />
-            <div>
-              <p className="font-medium text-[var(--color-text-primary)]">
-                {format(new Date(event.startDateTime), "EEEE, MMMM d, yyyy")}
-              </p>
-              <p className="text-xs">
-                {format(new Date(event.startDateTime), "h:mm a")}
-                {event.endDateTime && ` – ${format(new Date(event.endDateTime), "h:mm a")}`}
-              </p>
-            </div>
+            <CatalogDateTime startsAt={event.startDateTime.toISOString()} endsAt={event.endDateTime?.toISOString()} detailed />
           </div>
 
           {(event.locationName || event.address) && (
@@ -118,7 +109,7 @@ export default async function EventPage({ params }: Props) {
               <span className="font-semibold text-[var(--color-text-success)]">Free</span>
             ) : (
               <span className="font-medium text-[var(--color-text-primary)]">
-                {formatCatalogPrice(event, "en-US")}
+                <CatalogPrice price={event} />
               </span>
             )}
           </div>

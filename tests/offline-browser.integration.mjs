@@ -1814,6 +1814,26 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         && document.body?.textContent.includes(${JSON.stringify(label)})`), label);
     }
     await openSaved('Synthetic art itinerary saved far away');
+    const eventLocaleMatches = (detailed) => `(async () => {
+      const response = await fetch("/api/events?id=" + ${JSON.stringify(distantEvent)});
+      const { events: [event] } = await response.json();
+      if (!event) return false;
+      const dateOptions = ${detailed ? '{ dateStyle: "full", timeStyle: "short" }' :
+        '{ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }'};
+      const expectedDate = new Intl.DateTimeFormat("de-DE", dateOptions).format(new Date(event.startDateTime));
+      const expectedPrice = new Intl.NumberFormat("de-DE", { style: "currency", currency: "JPY", currencyDisplay: "code" })
+        .format(event.cost);
+      return [...document.querySelectorAll("time")].some(node => node.textContent === expectedDate) &&
+        document.body.textContent.includes(expectedPrice);
+    })()`;
+    await setBrowserLanguage('de-DE');
+    await openSaved('Synthetic art itinerary saved far away');
+    await until(() => evaluate(eventLocaleMatches(false)), 'saved catalog date and JPY amount follow the browser locale');
+    await send('Page.navigate', { url: origin + '/events/' + distantEvent });
+    await until(() => evaluate(eventLocaleMatches(true)), 'event details use the same browser locale');
+    await setBrowserLanguage('en-US');
+    await openSaved('Synthetic art itinerary saved far away');
+
     const addListing = 'document.querySelector(\'button[title="Add to My Week"]\')';
     await evaluate(`${addListing}.focus()`);
     await press('Enter', 'Enter', 13);
