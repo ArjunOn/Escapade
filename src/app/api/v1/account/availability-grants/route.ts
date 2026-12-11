@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
 import {
   availabilityGrantId, configuredAvailabilityConsumers, createPsAiaAvailabilityGrant, listPsAiaAvailabilityAccess,
@@ -22,7 +23,12 @@ async function handle(request: Request) {
     const consumers = configuredAvailabilityConsumers(process.env.ESCAPADE_AVAILABILITY_CONSUMERS);
     if (request.method === "POST") {
       if (query.size) return respond({ code: "invalid_grant_query" }, 400);
-      const input = await request.json().catch(() => null);
+      const payload = await readBoundedJson(request.body, 4096);
+      if (payload.outcome === "too_large") return respond({ code: "request_too_large" }, 413);
+      if (payload.outcome !== "ready" || !payload.body || typeof payload.body !== "object") {
+        return respond({ code: "invalid_consent" }, 400);
+      }
+      const input = payload.body;
       const from = parseAvailabilityUtc(input?.from);
       const to = parseAvailabilityUtc(input?.to);
       const expiresAt = parseAvailabilityUtc(input?.expiresAt);

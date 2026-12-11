@@ -1709,3 +1709,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium opened the same activity in two tabs sharing one account and browser profile. One tab staged an edit while the other queued a cancellation. The stale editor then tried to submit and displayed the pending-update message. IndexedDB contained only the cancellation for the activity. The existing stale-replay checks continued through recovery.
 - Scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. This checkpoint changed the fixture and documentation. Simultaneous writes and unit tests were not rerun.
+
+## M9 availability grant revocation retries
+
+- Owners can retry revocation after an uncertain response. Concurrent and repeated revocations return success while preserving the original timestamp and access history. Other accounts still receive 404. Grant consent bodies are limited to 4 KiB.
+- Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified competing owner revocations, timestamp stability, cross-account denial after revocation, retained history, refusal of consumer access after revocation, and HTTP 413 for oversized consent. Chromium and unit tests were not rerun.

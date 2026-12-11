@@ -91,11 +91,15 @@ export async function createPsAiaAvailabilityGrant(
 export async function revokePsAiaAvailabilityGrant(
   db: Pick<PrismaClient, "psAiaAvailabilityGrant">, ownerId: string, grantId: string, now = new Date(),
 ) {
+  const owned = { id: grantId, userId: ownerId, user: { authUserId: { not: null } } };
   const result = await db.psAiaAvailabilityGrant.updateMany({
-    where: { id: grantId, userId: ownerId, revokedAt: null, user: { authUserId: { not: null } } },
+    where: { ...owned, revokedAt: null },
     data: { revokedAt: now },
   });
-  return result.count === 1;
+  if (result.count === 1) return true;
+  return Boolean(await db.psAiaAvailabilityGrant.findFirst({
+    where: { ...owned, revokedAt: { not: null } }, select: { id: true },
+  }));
 }
 
 export async function readGrantedPsAiaAvailability(

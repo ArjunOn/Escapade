@@ -1349,6 +1349,7 @@ try {
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: false } });
   assert.deepEqual(await request(owner, 'GET', groupPath, 200, undefined, ownerSubject), { groups: [], nextCursor: null, canCreate: false });
   const grantsPath = '/api/v1/account/availability-grants';
+  await request(owner, 'POST', grantsPath, 413, { consumerId: 'x'.repeat(4096) }, ownerSubject);
   const accessTime = new Date();
   const seededGrant = await fixtureDb.psAiaAvailabilityGrant.create({
     data: { userId: exportOwner.id, consumerId: 'fixture-consumer', startsAt: accessTime,
@@ -1368,9 +1369,16 @@ try {
     await request(other, 'DELETE', grantPath, 404, undefined, grantOtherSubject);
     assert.deepEqual(await request(owner, 'GET', grantPath, 200, undefined, ownerSubject),
       { access: { consumerId: 'fixture-consumer', accessedAt: [accessTime.toISOString()] } });
-    await request(owner, 'DELETE', grantPath, 204, undefined, ownerSubject);
+    await Promise.all([
+      request(owner, 'DELETE', grantPath, 204, undefined, ownerSubject),
+      request(owner, 'DELETE', grantPath, 204, undefined, ownerSubject),
+    ]);
     const revoked = await request(owner, 'GET', grantsPath, 200, undefined, ownerSubject);
     assert.ok(revoked.grants[0].revokedAt);
+    await request(owner, 'DELETE', grantPath, 204, undefined, ownerSubject);
+    await request(other, 'DELETE', grantPath, 404, undefined, grantOtherSubject);
+    assert.equal((await request(owner, 'GET', grantsPath, 200, undefined, ownerSubject)).grants[0].revokedAt,
+      revoked.grants[0].revokedAt);
     assert.equal((await request(owner, 'GET', grantPath, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
     const older = new Date(+accessTime - 1000);
     await fixtureDb.psAiaAvailabilityAccess.createMany({
