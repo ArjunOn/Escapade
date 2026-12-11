@@ -44,3 +44,25 @@ export function renderPlannerCalendar(slots: readonly CalendarSlot[], exportedAt
   }
   return lines.concat("END:VCALENDAR").map(fold).join("\r\n") + "\r\n";
 }
+
+export function renderPlannerBusyCalendar(
+  slots: readonly Pick<CalendarSlot, "startsAt" | "endsAt">[],
+  range: { from: Date; to: Date }, exportedAt: Date,
+) {
+  const intervals = slots.map(slot => ({
+    start: Math.max(Math.floor(+slot.startsAt / 1000), Math.ceil(+range.from / 1000)),
+    end: Math.min(Math.ceil(+slot.endsAt / 1000), Math.floor(+range.to / 1000)),
+  })).filter(({ start, end }) => start < end).sort((a, b) => a.start - b.start);
+  const merged: typeof intervals = [];
+  for (const interval of intervals) {
+    const previous = merged.at(-1);
+    if (previous && interval.start <= previous.end) {
+      previous.end = Math.max(previous.end, interval.end);
+    } else {
+      merged.push(interval);
+    }
+  }
+  return merged.length ? renderPlannerCalendar(merged.map(({ start, end }) => ({
+    id: `busy:${start}:${end}`, title: "Busy", startsAt: new Date(start * 1000), endsAt: new Date(end * 1000),
+  })), exportedAt) : null;
+}

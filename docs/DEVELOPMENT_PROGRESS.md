@@ -1785,3 +1785,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Chromium previewed a timed repeat with a 25-minute, 15-second duration, selected only that occurrence, and saved its exact start and end to the synced planner. Importing the same occurrence again returned the existing slot. The overlap recovery fixture still passed.
 - Scoped lint, production build, authenticated HTTP, Chromium and disposable PostgreSQL migration and restore passed. This checkpoint changed the browser fixture and documentation. Unit tests were not rerun. External calendar-client interoperability remains open.
+
+## M3 busy-only calendar export
+
+- The synced planner can download a calendar of merged busy intervals clipped to the selected week. The file says Busy for each interval and omits titles, reflections and slot identifiers. The calendar endpoint keeps the existing owner scope and private cache policy.
+- All 98 unit tests, scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Unit tests verified clipping and merging. HTTP verified private response headers and account isolation. Chromium downloaded the busy calendar and verified activity details were absent. External calendar-client interoperability remains open.

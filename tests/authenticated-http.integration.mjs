@@ -804,6 +804,20 @@ try {
   assert.match(calendar, /SUMMARY:Private activity\r\n/);
   assert.match(calendar, /SUMMARY:Synthetic art itinerary available\r\n/);
   assert.doesNotMatch(calendar, /Fixture-only private reflection|\r\n(?:DESCRIPTION|X-BUDGET):|http-slot|Synthetic art itinerary unavailable/);
+  const busyCalendarPath = calendarPath + '&mode=busy';
+  await request(other, 'GET', busyCalendarPath, 404);
+  await request(owner, 'GET', calendarPath + '&mode=unknown', 400);
+  const busyCalendarResponse = await fetch(origin + busyCalendarPath, {
+    headers: { Cookie: owner }, signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(busyCalendarResponse.status, 200);
+  assert.equal(busyCalendarResponse.headers.get('cache-control'), 'private, no-store');
+  assert.match(busyCalendarResponse.headers.get('content-disposition'), /escapade-busy-times\.ics/);
+  const busyCalendar = await busyCalendarResponse.text();
+  assert.match(busyCalendar, /SUMMARY:Busy\r\n/);
+  assert.doesNotMatch(busyCalendar, /Private activity|Synthetic art itinerary|Fixture-only private reflection|http-slot/);
+  const originalUIDs = new Set(calendar.match(/^UID:.+$/gm));
+  assert.ok(busyCalendar.match(/^UID:.+$/gm).every(id => !originalUIDs.has(id)));
   const reflectionExport = '/api/v1/planner/reflections/export?' + calendarRange;
   const ownerSubject = { 'X-Escapade-Subject': users[0].id };
   await request('', 'GET', reflectionExport, 401);

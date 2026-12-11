@@ -335,16 +335,17 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     finally { setBusy(false); }
   }
 
-  async function downloadPlannerFile(kind: "calendar" | "reflections" | "account data") {
+  async function downloadPlannerFile(kind: "calendar" | "busy times" | "reflections" | "account data") {
     const signal = syncController.current?.signal;
     if (!signal || signal.aborted || exporting || connectionLost) return;
     setExporting(true);
     setError("");
     try {
-      const calendar = kind === "calendar";
+      const busyOnly = kind === "busy times";
+      const calendar = kind === "calendar" || busyOnly;
       const part = kind === "account data" ? archivePart : null;
       const path = kind === "account data" ? "/api/v1/account/export" + (part === null ? "" : `?part=${part}`)
-        : "/api/v1/planner/" + (calendar ? "calendar" : "reflections/export") + "?" + range;
+        : "/api/v1/planner/" + (calendar ? "calendar" : "reflections/export") + "?" + range + (busyOnly ? "&mode=busy" : "");
       const response = await fetch(path, {
         cache: "no-store", signal, headers: { "X-Escapade-Subject": subject },
       });
@@ -365,7 +366,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       const link = document.createElement("a");
       link.href = url;
       link.download = kind === "account data" ? (part === null ? "escapade-account.json" : `escapade-account-part-${part}.json`)
-        : calendar ? "escapade-planner.ics" : "escapade-reflections.json";
+        : busyOnly ? "escapade-busy-times.ics" : calendar ? "escapade-planner.ics" : "escapade-reflections.json";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       if (part !== null) {
@@ -386,6 +387,8 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       {!connectionLost && <div className="flex flex-wrap gap-2">
         {slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
           onClick={() => void downloadPlannerFile("calendar")}>Download week as calendar file</button>}
+        {slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
+          onClick={() => void downloadPlannerFile("busy times")}>Download busy times only</button>}
         {slots.some(slot => slot.completedAt) && <button type="button" className="btn-secondary" disabled={exporting}
           onClick={() => void downloadPlannerFile("reflections")}>Download private reflections for this week</button>}
         <button type="button" className="btn-secondary" disabled={exporting}

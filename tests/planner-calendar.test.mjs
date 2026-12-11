@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calendarImportOperationId, parsePlannerCalendar } from '../src/lib/planner-calendar-import.ts';
-import { renderPlannerCalendar } from '../src/lib/planner-calendar.ts';
+import { renderPlannerBusyCalendar, renderPlannerCalendar } from '../src/lib/planner-calendar.ts';
 
 test('calendar export escapes event text, folds UTF-8 and preserves stable event identifiers', () => {
   const title = '🎨'.repeat(40) + '\\,;\r\nATTENDEE:synthetic';
@@ -30,4 +30,23 @@ test('calendar round trip keeps absolute times through the fall-back hour and yi
   assert.equal(imported.startsAt, slot.startsAt.toISOString());
   assert.equal(imported.endsAt, slot.endsAt.toISOString());
   assert.equal(await calendarImportOperationId(imported), await calendarImportOperationId(reexported));
+});
+
+test('busy exports clip to the requested range and merge adjacent slots without title or identifier disclosure', () => {
+  const slots = [
+    { id: 'private-a', title: 'Confidential first event', startsAt: new Date('2026-11-01T05:15:00Z'), endsAt: new Date('2026-11-01T05:45:00Z') },
+    { id: 'private-b', title: 'Confidential second event', startsAt: new Date('2026-11-01T05:45:00Z'), endsAt: new Date('2026-11-01T06:45:00Z') },
+  ];
+  const now = new Date('2026-10-31T23:00:00Z');
+  const range = { from: new Date('2026-11-01T05:30:00Z'), to: new Date('2026-11-01T06:30:00Z') };
+  const busy = renderPlannerBusyCalendar(slots, range, now);
+  assert.doesNotMatch(busy, /Confidential|private-[ab]/);
+  const named = parsePlannerCalendar(renderPlannerCalendar(slots, now)).events;
+  const { events: [event], skipped } = parsePlannerCalendar(busy);
+  assert.equal(skipped, 0);
+  assert.equal(event.startsAt, range.from.toISOString());
+  assert.equal(event.endsAt, range.to.toISOString());
+  assert.equal(event.title, 'Busy');
+  assert.ok(named.every(slot => slot.uid !== event.uid));
+  assert.equal(renderPlannerBusyCalendar(slots, { from: range.to, to: range.to }, now), null);
 });

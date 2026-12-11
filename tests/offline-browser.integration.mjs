@@ -780,6 +780,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       throw error;
     }), 'calendar download created');
     assert.match(downloaded, /SUMMARY:Browser offline completion fixture\r\n/);
+    await clickButton('Download busy times only');
+    const busyFile = await until(() => readFile(join(profile, 'escapade-busy-times.ics'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'busy-only calendar download created');
+    assert.match(busyFile, /SUMMARY:Busy\r\n/);
+    assert.doesNotMatch(busyFile, /Browser offline completion fixture|Synthetic reflection/);
     await clickButton('Download private reflections for this week');
     const reflectionFile = await until(() => readFile(join(profile, 'escapade-reflections.json'), 'utf8').catch(error => {
       if (error.code === 'ENOENT') return null;
