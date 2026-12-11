@@ -178,6 +178,24 @@ test('daily weekday filters apply after the interval and before counting occurre
   assert.deepEqual(starts('weekend'), ['2026-10-30T09:00:00.000Z']);
 });
 
+test('month filters preserve daily, weekly, and monthly interval steps', () => {
+  const make = (uid, start, rule) => event(uid, ':' + start + 'T090000Z', ':' + start + 'T093000Z', ['RRULE:' + rule]);
+  const result = parsePlannerCalendar(calendar(
+    make('daily', '20261030', 'FREQ=DAILY;INTERVAL=2;BYMONTH=10,12;BYDAY=MO,TU,WE,TH,FR;COUNT=3'),
+    make('weekly', '20261127', 'FREQ=WEEKLY;INTERVAL=2;BYMONTH=11,1;BYDAY=FR;COUNT=3'),
+    make('month-day', '20260131', 'FREQ=MONTHLY;BYMONTH=1,3,5;BYMONTHDAY=-1;UNTIL=20260531T090000Z'),
+    make('cutoff', '20261127', 'FREQ=WEEKLY;BYMONTH=11,1;UNTIL=20261231T090000Z'),
+    make('invalid', '20261127', 'FREQ=DAILY;BYMONTH=11,13;COUNT=2'),
+    make('mismatch', '20261127', 'FREQ=MONTHLY;BYMONTH=12;COUNT=2'),
+  ));
+  assert.equal(result.skipped, 2);
+  const dates = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt.slice(0, 10));
+  assert.deepEqual(dates('daily'), ['2026-10-30', '2026-12-01', '2026-12-03']);
+  assert.deepEqual(dates('weekly'), ['2026-11-27', '2027-01-08', '2027-01-22']);
+  assert.deepEqual(dates('month-day'), ['2026-01-31', '2026-03-31', '2026-05-31']);
+  assert.deepEqual(dates('cutoff'), ['2026-11-27']);
+});
+
 test('weekly weekday rules use the configured week start for interval and count', () => {
   const weekly = (uid, weekStart = '') => event(uid, ':20261104T090000Z', ':20261104T093000Z',
     ['RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3;BYDAY=WE,SU' + weekStart]);

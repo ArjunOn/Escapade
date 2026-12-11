@@ -188,9 +188,11 @@ function ruleDates(
   const wallDate = start.value.slice(0, 8).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
   const startMonth = Number(wallDate.slice(5, 7));
   const monthFields = fields.get("BYMONTH")?.split(",");
-  if (monthFields && (frequency !== "YEARLY" || monthFields.some(month => !/^(?:[1-9]|1[0-2])$/.test(month)))) return null;
+  if (monthFields?.some(month => !/^(?:[1-9]|1[0-2])$/.test(month))) return null;
   const months = monthFields ? [...new Set(monthFields.map(Number))].sort((a, b) => a - b) : [startMonth];
-  if (!months.includes(startMonth)) return null;
+  const selectedMonths = new Set(months);
+  if (!selectedMonths.has(startMonth)) return null;
+  const filterMonths = Boolean(monthFields) && frequency !== "YEARLY";
   const usesMonthFilters = frequency === "MONTHLY" || (frequency === "YEARLY" && Boolean(monthFields));
   if (byDay && frequency !== "DAILY" && frequency !== "WEEKLY" && !usesMonthFilters) return null;
   const dailyWeekdays = frequency === "DAILY" && byDay
@@ -247,12 +249,15 @@ function ruleDates(
     for (const date of days) {
       if (!date) return last ? dates : null;
       if (date <= wallDate) continue;
+      const matchesMonth = !filterMonths || selectedMonths.has(Number(date.slice(5, 7)));
+      const matchesWeekday = !dailyWeekdays || dailyWeekdays.has(new Date(date).getUTCDay());
+      if (!last && (!matchesMonth || !matchesWeekday)) continue;
       const candidate = candidateAt(date);
       const key = positions ? resolvedPositions.get(date) : resolve(candidate);
       // An ambiguous or missing local start does not consume an occurrence.
       if (!key) continue;
       if (last && key > last) return dates;
-      if (dailyWeekdays && !dailyWeekdays.has(new Date(date).getUTCDay())) continue;
+      if (!matchesMonth || !matchesWeekday) continue;
       if (dates.length === 99) return null;
       dates.push(candidate);
       if (dates.length + 1 === limit) return dates;

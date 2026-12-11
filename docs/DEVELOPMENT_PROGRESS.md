@@ -1740,3 +1740,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The local calendar importer accepts unnumbered BYDAY filters on daily rules. It applies the interval first, then counts matching occurrences while preserving local start times and existing exclusion and override rules.
 - All 93 unit tests, scoped lint, type check, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Tests covered count, interval, inclusive cutoff, exclusions, daylight-saving changes, and invalid filters. Chromium previewed a weekday-filtered series with a range override. External calendar-client interoperability remains open.
+
+## M3 calendar recurrence month filters
+
+- The local calendar importer accepts BYMONTH on daily, weekly, and monthly rules. Matching months filter the original interval sequence and count only admitted occurrences. Yearly month selection keeps its existing behavior.
+- All 94 unit tests, scoped lint, and type checking passed. Focused tests covered cross-year weekly intervals, daily weekday intersections, monthly last-day selection, inclusive cutoffs, and invalid fields. The production build, HTTP, Chromium, and database verifier were not rerun for these parser cases.
