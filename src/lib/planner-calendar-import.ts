@@ -192,7 +192,10 @@ function ruleDates(
   const months = monthFields ? [...new Set(monthFields.map(Number))].sort((a, b) => a - b) : [startMonth];
   if (!months.includes(startMonth)) return null;
   const usesMonthFilters = frequency === "MONTHLY" || (frequency === "YEARLY" && Boolean(monthFields));
-  if (byDay && frequency !== "WEEKLY" && !usesMonthFilters) return null;
+  if (byDay && frequency !== "DAILY" && frequency !== "WEEKLY" && !usesMonthFilters) return null;
+  const dailyWeekdays = frequency === "DAILY" && byDay
+    ? new Set(byDay.split(",").map(day => weekDays.indexOf(day))) : null;
+  if (dailyWeekdays && (dailyWeekdays.has(-1) || !dailyWeekdays.has(new Date(wallDate).getUTCDay()))) return null;
   const monthDayRule = fields.get("BYMONTHDAY");
   const positionFields = fields.get("BYSETPOS")?.split(",");
   if (monthDayRule && !usesMonthFilters) return null;
@@ -249,6 +252,7 @@ function ruleDates(
       // An ambiguous or missing local start does not consume an occurrence.
       if (!key) continue;
       if (last && key > last) return dates;
+      if (dailyWeekdays && !dailyWeekdays.has(new Date(date).getUTCDay())) continue;
       if (dates.length === 99) return null;
       dates.push(candidate);
       if (dates.length + 1 === limit) return dates;

@@ -833,6 +833,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const exportEvent = (title, hour, uid = hour, duration = 'PT30M') => ['BEGIN:VEVENT', 'UID:' + uid + '@example.test', 'SUMMARY:' + title,
       'DTSTART:' + basicDay + 'T' + hour + '0000Z', 'DURATION:' + duration, 'END:VEVENT'];
     const overrideTitle = 'Synthetic moved calendar occurrence';
+    const importWeekday = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][new Date(importDay).getUTCDay()];
     const calendarInput = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...exportEvent(importItem, '18'),
       ...exportEvent(skippedItem, '19'), ...exportEvent(overlappingItem, '18', 'overlap', 'PT30M30S'),
       'BEGIN:VEVENT', 'UID:all-day@example.test', 'SUMMARY:' + allDayTitle, 'DTSTART;VALUE=DATE:' + allDayDate, 'DURATION:P2D', 'END:VEVENT',
@@ -840,7 +841,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       'DTSTART:' + floatingDate + 'T130015', 'DTEND:' + floatingDate + 'T140000',
       'RRULE:FREQ=MONTHLY;COUNT=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:moved@example.test', 'SUMMARY:' + overrideTitle,
-      'DTSTART:' + basicDay + 'T130000Z', 'DURATION:PT30M', 'RRULE:FREQ=DAILY;COUNT=2', 'END:VEVENT',
+      'DTSTART:' + basicDay + 'T130000Z', 'DURATION:PT30M', 'RRULE:FREQ=DAILY;COUNT=2;BYDAY=' + importWeekday, 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:moved@example.test', 'RECURRENCE-ID;RANGE=THISANDFUTURE:' + basicDay + 'T130000Z',
       'DTSTART:' + basicDay + 'T150000Z', 'DURATION:PT30M', 'END:VEVENT',
       'END:VCALENDAR', ''].join('\r\n');
@@ -880,7 +881,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const movedLabels = `[...(${importControls}).querySelectorAll("label")].filter(label => label.textContent.includes(${JSON.stringify(overrideTitle)}))`;
     assert.deepEqual(await evaluate(`(${movedLabels}).map(label => label.querySelector("time").dateTime)`), [
       importDay + 'T15:00:00.000Z',
-      new Date(Date.parse(importDay + 'T15:00:00Z') + 86_400_000).toISOString(),
+      new Date(Date.parse(importDay + 'T15:00:00Z') + 7 * 86_400_000).toISOString(),
     ]);
     assert.deepEqual(await fixture.verify(importItem, importDay), []);
     const allDayLabel = `[...(${importControls}).querySelectorAll("label")].find(label => label.textContent.includes(${JSON.stringify(allDayTitle)}))`;

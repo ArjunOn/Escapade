@@ -1735,3 +1735,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Removed unused imports, catch bindings and one obsolete ESLint directive. Repository lint passed with zero errors and five warnings, down from fifteen. The remaining warnings concern the landing-page image element, the unused BudgetTracker compact prop, and unused parameters in feature-tier stubs.
 - Standalone type checking and all 92 unit tests passed. Production build, HTTP, Chromium and database checks were not rerun for this cleanup.
+
+## M3 daily calendar recurrence weekday filters
+
+- The local calendar importer accepts unnumbered BYDAY filters on daily rules. It applies the interval first, then counts matching occurrences while preserving local start times and existing exclusion and override rules.
+- All 93 unit tests, scoped lint, type check, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Tests covered count, interval, inclusive cutoff, exclusions, daylight-saving changes, and invalid filters. Chromium previewed a weekday-filtered series with a range override. External calendar-client interoperability remains open.

@@ -156,6 +156,28 @@ test('bounded daily and weekly rules preserve wall time and apply exclusions aft
     ['2026-10-31T13:00:00.000Z', '2026-11-01T14:00:00.000Z']);
 });
 
+test('daily weekday filters apply after the interval and before counting occurrences', () => {
+  const zoned = ';TZID=America/New_York:';
+  const filtered = event('filtered', zoned + '20261030T090000', zoned + '20261030T093000', [
+    'RRULE:FREQ=DAILY;INTERVAL=2;COUNT=4;BYDAY=MO,TU,WE,TH,FR',
+    'EXDATE;TZID=America/New_York:20261103T090000',
+  ]);
+  const inclusive = event('cutoff', ':20261030T090000Z', ':20261030T093000Z',
+    ['RRULE:FREQ=DAILY;BYDAY=FR,MO;UNTIL=20261102T090000Z']);
+  const weekend = event('weekend', ':20261030T090000Z', ':20261030T093000Z',
+    ['RRULE:FREQ=DAILY;BYDAY=FR,MO;UNTIL=20261101T090000Z']);
+  const invalid = event('ordinal', ':20261030T090000Z', ':20261030T093000Z',
+    ['RRULE:FREQ=DAILY;COUNT=2;BYDAY=1FR']);
+  const mismatch = event('mismatch', ':20261030T090000Z', ':20261030T093000Z',
+    ['RRULE:FREQ=DAILY;COUNT=2;BYDAY=MO']);
+  const result = parsePlannerCalendar(calendar(filtered, inclusive, weekend, invalid, mismatch));
+  assert.equal(result.skipped, 2);
+  const starts = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt);
+  assert.deepEqual(starts('filtered'), ['2026-10-30T13:00:00.000Z', '2026-11-05T14:00:00.000Z', '2026-11-09T14:00:00.000Z']);
+  assert.deepEqual(starts('cutoff'), ['2026-10-30T09:00:00.000Z', '2026-11-02T09:00:00.000Z']);
+  assert.deepEqual(starts('weekend'), ['2026-10-30T09:00:00.000Z']);
+});
+
 test('weekly weekday rules use the configured week start for interval and count', () => {
   const weekly = (uid, weekStart = '') => event(uid, ':20261104T090000Z', ':20261104T093000Z',
     ['RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3;BYDAY=WE,SU' + weekStart]);
