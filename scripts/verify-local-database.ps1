@@ -76,6 +76,8 @@ VALUES ('goal-a', 'test-a', 'Synthetic goal', 'short_term', 1, 'events', CURRENT
     Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--file', 'tests/database-budget.integration.sql')
     Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1',
       '--file', 'tests/database-group-report-policy.integration.sql')
+    Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1',
+      '--file', 'tests/database-group-message-policy.integration.sql')
     Invoke-Checked (Join-Path $bin 'pg_dump') @('--format=custom', '--file', $dump, '--dbname', $databaseUrl)
     Invoke-Checked (Join-Path $bin 'pg_restore') @('--exit-on-error', '--dbname', $restoreUrl, $dump)
     $query = @"
@@ -93,6 +95,8 @@ WHERE "Goal"."id" = 'goal-a'
     if ($restored -cne 'Synthetic goal') { throw 'Restored fixture did not match' }
     Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--set', 'ON_ERROR_STOP=1',
       '--file', 'tests/database-group-report-policy.integration.sql')
+    Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--set', 'ON_ERROR_STOP=1',
+      '--file', 'tests/database-group-message-policy.integration.sql')
     Invoke-Checked node @($prisma, 'migrate', 'diff', '--from-url', $restoreUrl, '--to-schema-datamodel', 'prisma/schema.prisma', '--exit-code')
     Invoke-Checked node @('--experimental-strip-types', 'tests/database-identity.integration.mjs')
     Invoke-Checked node @('--experimental-strip-types', 'tests/database-settlement.integration.mjs')

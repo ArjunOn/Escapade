@@ -1812,3 +1812,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Group suspension blocks reads and sends while preserving author withdrawal. Account archives contain only the account holder’s unwithdrawn authored messages. The planner controls are gated separately at build time.
 - All 98 unit tests, scoped lint, the production build, and authenticated HTTP assertions passed. The server checks covered viewer restrictions, replay, pause, withdrawal, departure, and author-scoped export. The Chromium fixture reached the owner send and viewer read assertions, then stopped on a malformed browser expression. The expression was corrected and the full verification is being rerun.
 - The corrected Chromium run passed. An owner sent and withdrew a message, and the invited viewer could read it with neither a composer nor a withdrawal action. The same run passed the production build, authenticated HTTP suite, and disposable PostgreSQL migration, replay, parity, and restore checks. Hosted moderation and public community features remain open.
+
+## M5/M10 database isolation for private messages
+
+- The disposable database verifier now checks message privacy on the migrated database and again after restore. A restricted role with table grants could neither read, insert, update, nor delete private messages. Author deletion removed only that author’s messages, and group deletion removed the remaining messages.
+- Disposable PostgreSQL verification passed, including the direct policy assertions, migration replay, schema parity, and synthetic restore. Hosted database roles remain unverified.
