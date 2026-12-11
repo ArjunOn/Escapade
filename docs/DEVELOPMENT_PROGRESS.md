@@ -1724,3 +1724,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The HTTP fixture removed one reviewer's subject from the runtime allowlist and restarted the same application build against the same disposable database. The removed reviewer's existing session lost read, write, and page access to group report review. The second reviewer still saw the pending report. The removed reviewer's separately assigned inventory permission continued to work. Restoring the allowlist restored queue access.
 - Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration and restore passed. This checkpoint changed tests and documentation. Chromium and unit tests were not rerun. Hosted permission verification and operator ownership remain open.
+
+## M0/M10 integrated local verification at fd8f89e
+
+- Verified candidate fd8f89e411c3e2eda741fa2707b000a69c363ddf on Windows with Node 22.12.0 and npm 11.12.0. Repository-wide npm run lint exited zero with 15 warnings and no errors. npm run type-check exited zero, and all 92 unit tests passed.
+- The full local verifier exited zero. It built the production app, ran the authenticated HTTP and Chromium workflows together, and verified all 56 migrations, schema parity, and disposable backup and restore. The run included the merchant catalog shutdown rehearsal, group reviewer removal, two-tab planner contention, and availability revocation retry.
+- This checkpoint records local evidence. Hosted CI, deployed identity and roles, external service verification, and release authorization remain open.
