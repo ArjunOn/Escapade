@@ -1750,3 +1750,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The local calendar importer accepts BYSETPOS on weekly rules. Positions select matching dates within the week defined by WKST and honor weekday and month filters. Missing or ambiguous local start times are skipped before selection.
 - All 95 unit tests, scoped lint, and standalone type checking passed. Focused tests covered alternate week starts, fortnightly intervals, month edges, inclusive cutoffs, and a daylight-saving gap. Production build, HTTP, Chromium and database verification were not rerun for this parser slice.
+
+## M3 browser verification of month and weekly position filters
+
+- Chromium uploaded a calendar file with a January-only weekly rule selecting the last matching weekday. The preview showed the two expected Friday occurrences across a year boundary, both unchecked. Existing selected-event import and queue checks continued through replay.
+- Scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. This checkpoint changed only the browser fixture and documentation. Unit tests were not rerun. External calendar-client interoperability remains open.
