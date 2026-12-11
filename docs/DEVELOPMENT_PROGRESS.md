@@ -1817,3 +1817,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The disposable database verifier now checks message privacy on the migrated database and again after restore. A restricted role with table grants could neither read, insert, update, nor delete private messages. Author deletion removed only that author’s messages, and group deletion removed the remaining messages.
 - Disposable PostgreSQL verification passed, including the direct policy assertions, migration replay, schema parity, and synthetic restore. Hosted database roles remain unverified.
+
+## M8 locale-aware shared planner timestamps
+
+- Shared itinerary timestamps, private group message dates, and reservation expiry times respond to browser language changes. Shared activities keep their recorded IANA time zone and expose machine-readable timestamps.
+- Scoped lint, type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium switched to German while each view was open and checked the displayed timestamp against the same underlying instant. Unit tests were not rerun for this presentation change.

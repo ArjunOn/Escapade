@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
+import { useBrowserLocales } from "@/lib/browser-locales";
 
 type Reservation = {
   id: string; inventoryId: string; quantity: number; expiresAt: string;
@@ -23,6 +24,8 @@ async function readReservations(subject: string, after?: string, signal?: AbortS
 }
 
 export function PlannerReservations({ subject }: { subject: string }) {
+  const browserLocales = useBrowserLocales();
+  const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
   const [page, setPage] = useState<Page | null>(null);
   const draft = useRef<{ key: string; operationId: string }>(null);
   const [inventoryCode, setInventoryCode] = useState("");
@@ -158,7 +161,7 @@ export function PlannerReservations({ subject }: { subject: string }) {
           ? <p>Quoted total <LedgerAmount currency={row.quoteCurrency} amountMinor={row.quoteTotalMinor} /></p>
           : <p>Quote unavailable</p>}
         {row.status === "paused" && <p>Inventory is paused. This hold cannot be confirmed while inventory is paused.</p>}
-        {(row.status === "held" || row.status === "paused") && <p>Hold expires <time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleString()}</time></p>}
+        {(row.status === "held" || row.status === "paused") && <p>Hold expires <time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleString(locales)}</time></p>}
         {confirmation?.id === row.id
           ? <div className="space-y-2">
             <p>{confirmation.action === "confirm" ? "Accept the quoted total and confirm this internal reservation?" :

@@ -68,6 +68,20 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return result.result?.value;
     }
 
+    async function verifyGermanTimestamp(selector, options, label) {
+      await evaluate(`Object.defineProperty(navigator, "languages", { configurable: true, value: ["de-DE"] });
+        window.dispatchEvent(new Event("languagechange"));`);
+      try {
+        await until(() => evaluate(`(() => {
+          const time = ${selector};
+          return Boolean(time?.dateTime && time.textContent ===
+            new Date(time.dateTime).toLocaleString("de-DE", ${JSON.stringify(options)}));
+        })()`), label);
+      } finally {
+        await evaluate(`delete navigator.languages; window.dispatchEvent(new Event("languagechange"));`);
+      }
+    }
+
     const setBrowserLanguage = async acceptLanguage => send('Network.setUserAgentOverride', {
       userAgent: await evaluate('navigator.userAgent'), acceptLanguage,
     });
@@ -1508,6 +1522,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await openPlannerAs(0);
       await createHoldInPlanner(true);
       await until(() => evaluate(`${reservations}?.textContent.includes("held · 1 place")`), 'owned hold visible');
+      await verifyGermanTimestamp(`${reservations}.querySelector("time")`, {}, 'hold expiry uses German formatting');
       await setFixtureSession(fixture.inventoryOperatorCookie);
       await send('Page.navigate', { url: origin + '/operations/inventory' });
       const createInventory = 'document.querySelector(\'section[aria-labelledby="inventory-operations-heading"] details\')';
@@ -1744,6 +1759,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await send('Input.insertText', { text: sharedMessage });
       await clickButton('Send to group');
       await until(() => evaluate(`${messagePanel}?.textContent.includes(${JSON.stringify(sharedMessage)})`), 'owner sent group message');
+      await verifyGermanTimestamp(`${messagePanel}.querySelector("time")`, {}, 'message timestamp uses German formatting');
       await clickButton('View itinerary for Browser private group');
       await until(() => evaluate(`[...${groupPanel}.querySelectorAll("select option")]
         .some(option => option.textContent.includes(${JSON.stringify(sharedTitle)}))`), 'shareable synced slot loaded');
@@ -1756,6 +1772,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       })()`);
       await clickButton('Share selected activity');
       await until(() => evaluate(`${groupPanel}.textContent.includes("Activity shared.")`), 'owner shared the synced activity');
+      await verifyGermanTimestamp(`${groupPanel}.querySelector('time[datetime="${weekSlot.toISOString()}"]')`, {
+        timeZone: "UTC", calendar: "gregory", month: "short", day: "numeric",
+        hour: "numeric", minute: "2-digit", timeZoneName: "short",
+      }, 'shared activity uses German formatting and its recorded time zone');
       await openPlannerAs(1);
       await until(() => evaluate(`${groupPanel}?.textContent.includes("Browser private group · viewer invitation")`), 'private invitation shown');
       await clickButton('Accept invitation');

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useBrowserLocales } from "@/lib/browser-locales";
 
 type Message = { id: string; body: string; createdAt: string; mine: boolean };
 type MessagePage = { messages: Message[]; nextCursor: string | null };
@@ -9,6 +10,8 @@ const endpoint = "/api/v1/planning-groups/messages";
 export function PrivateGroupMessages({ groupId, subject, canSend }: {
   groupId: string; subject: string; canSend: boolean;
 }) {
+  const browserLocales = useBrowserLocales();
+  const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
   const [page, setPage] = useState<MessagePage | null>(null);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(true);
@@ -103,7 +106,7 @@ export function PrivateGroupMessages({ groupId, subject, canSend }: {
     {page && (page.messages.length ? <ul className="space-y-2">
       {page.messages.map(message => <li key={message.id} className="rounded border p-2">
         <p className="text-sm">{message.mine ? "You" : "Group member"} ·{" "}
-          <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time></p>
+          <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(locales)}</time></p>
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.body}</p>
         {message.mine && (withdrawal === message.id ? <div>
           <button type="button" className="btn-secondary" disabled={busy}

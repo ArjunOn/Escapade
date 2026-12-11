@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useBrowserLocales } from "@/lib/browser-locales";
 
 type Item = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string };
 type SharedItem = Item & { canRetract: boolean };
@@ -9,6 +10,8 @@ const endpoint = "/api/v1/planning-groups/itinerary";
 export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
   groupId: string; role: "OWNER" | "EDITOR" | "VIEWER"; subject: string; from: string; to: string;
 }) {
+  const browserLocales = useBrowserLocales();
+  const locales = browserLocales ? browserLocales.split(",") : ["en-US"];
   const [items, setItems] = useState<SharedItem[] | null>(null);
   const [slots, setSlots] = useState<Item[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -90,7 +93,11 @@ export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
     {items?.length === 0 && <p>No shared activities this week.</p>}
     {!!items?.length && <ul className="space-y-2">{items.map(item => <li key={item.id}>
       <p>{item.title}</p>
-      <p className="text-sm text-[var(--color-text-secondary)]">{formatTime(item.startsAt, item.timeZone)} to {formatTime(item.endsAt, item.timeZone)}</p>
+      <p className="text-sm text-[var(--color-text-secondary)]">
+        <time dateTime={item.startsAt}>{formatTime(item.startsAt, item.timeZone, locales)}</time>
+        {" to "}
+        <time dateTime={item.endsAt}>{formatTime(item.endsAt, item.timeZone, locales)}</time>
+      </p>
       {item.canRetract && (retract === item.id ? <div>
         <p>Remove this activity from the group itinerary?</p>
         <button type="button" className="btn-secondary" disabled={busy}
@@ -107,7 +114,7 @@ export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
         <select className="block rounded border px-2 py-1" disabled={busy} value={selected}
           onChange={event => setSelected(event.target.value)}>
           <option value="">Choose an activity</option>
-          {slots.map(slot => <option key={slot.id} value={slot.id}>{slot.title} · {formatTime(slot.startsAt, slot.timeZone)}</option>)}
+          {slots.map(slot => <option key={slot.id} value={slot.id}>{slot.title} · {formatTime(slot.startsAt, slot.timeZone, locales)}</option>)}
         </select>
       </label>
       {cursor && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void loadMore()}>Load more synced activities</button>}
@@ -117,8 +124,8 @@ export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
   </div>;
 }
 
-function formatTime(instant: string, timeZone: string) {
-  return new Date(instant).toLocaleString(undefined, {
-    timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+function formatTime(instant: string, timeZone: string, locales: string[]) {
+  return new Date(instant).toLocaleString(locales, {
+    timeZone, calendar: "gregory", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
   });
 }
