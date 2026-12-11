@@ -7,7 +7,7 @@ import { defaultTravelMode, isTravelMode, travelModes, type TravelMode } from "@
 
 type Preferences = { interests: string[]; vibes: string[]; travelMode: TravelMode };
 
-export function SyncedPreferences() {
+export function SyncedPreferences({ subject }: { subject: string }) {
   const profile = useAppStore(state => state.userProfile);
   const [interests, setInterests] = useState("");
   const [vibes, setVibes] = useState("");
@@ -19,7 +19,7 @@ export function SyncedPreferences() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/v1/planner/preferences", { cache: "no-store", signal: controller.signal })
+    fetch("/api/v1/planner/preferences", { cache: "no-store", signal: controller.signal, headers: { "X-Escapade-Subject": subject } })
       .then(async response => {
         if (!response.ok) throw new Error("Preferences unavailable");
         const data: { preferences: Preferences | null } = await response.json();
@@ -30,7 +30,7 @@ export function SyncedPreferences() {
         setReady(true);
       }).catch(() => { if (!controller.signal.aborted) setError("Could not load synced preferences. Reload to try again."); });
     return () => controller.abort();
-  }, []);
+  }, [subject]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,9 +39,14 @@ export function SyncedPreferences() {
     setSaving(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/v1/planner/preferences", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
+        method: "PUT", headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject },
         body: JSON.stringify({ interests: lines(interests), vibes: lines(vibes), travelMode }),
       });
+      if (response.status === 401 || response.status === 403) {
+        setReady(false);
+        setError("Your session changed. Reload to view the current account.");
+        return;
+      }
       if (!response.ok) {
         setError(response.status === 400 ? "Use up to 24 labels per list, with at most 48 characters each."
           : "Could not save synced preferences. Try again.");

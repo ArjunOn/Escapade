@@ -9,6 +9,7 @@ import { scoreEvents, type RecommendationContext, type ScoredEvent } from "../li
 import type { AvailabilityWindow } from "@/lib/types";
 
 export interface LocalRecommendationParams {
+  subject: string;
   userPreferences: string[];
   userVibes: string[];
   weeklyBudgetRemaining: number;
@@ -46,7 +47,9 @@ export async function fetchAndScoreRecommendations(
 
     const [res, synced] = await Promise.all([
       fetch(`/api/events?${query}`, { signal }),
-      fetch("/api/v1/planner/preferences", { signal, cache: "no-store" }).then(async response => {
+      fetch("/api/v1/planner/preferences", {
+        signal, cache: "no-store", headers: { "X-Escapade-Subject": params.subject },
+      }).then(async response => {
         if (!response.ok) return null;
         const data: { preferences: { interests: string[]; vibes: string[] } | null } = await response.json();
         return data.preferences;

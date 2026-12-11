@@ -1827,3 +1827,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The browser budget accepts USD amounts only when they can round-trip to the same cents in existing browser storage. Expense amounts must be positive and the budget may be zero. Sub-cent, exponent, negative and unrepresentable amounts produce a field error. Historical browser records keep their existing rounding behavior.
 - All 99 unit tests, scoped lint, production build, authenticated HTTP, Chromium and disposable PostgreSQL verification passed. Chromium rejected an exponent budget and a sub-cent expense without changing storage, then saved exact amounts and verified the budget after navigation.
+
+## M0/M1 session-bound planner settings
+
+- Planner availability and preferences bind each read or update to the verified session and the expected account. Both endpoints send private no-store responses and reject oversized bodies. Planner forms and dashboard recommendations send the signed-in subject.
+- Scoped lint passed with the existing dashboard image warning. Type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL verification passed. HTTP rejected missing or stale account headers and oversized updates and verified that owner settings were unchanged. Unit tests were not rerun for this transport change.

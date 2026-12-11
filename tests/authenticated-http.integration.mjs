@@ -418,12 +418,14 @@ try {
   assert.equal((await request(owner, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 1);
   assert.equal((await request(other, 'GET', '/api/v1/planner/progress', 200)).summary.completed, 0);
 
+  const ownerSubject = { 'X-Escapade-Subject': users[0].id };
+  const inviteeSubject = { 'X-Escapade-Subject': users[1].id };
   const preferencesPath = '/api/v1/planner/preferences';
   const preferences = { interests: ['Art'], vibes: ['Culture'], travelMode: 'standard' };
-  await request(owner, 'PUT', preferencesPath, 400, { ...preferences, travelMode: 'jetpack' });
-  await request(owner, 'PUT', preferencesPath, 200, preferences);
-  assert.deepEqual((await request(await signIn(users[0]), 'GET', preferencesPath, 200)).preferences, preferences);
-  assert.equal((await request(other, 'GET', preferencesPath, 200)).preferences, null);
+  await request(owner, 'PUT', preferencesPath, 400, { ...preferences, travelMode: 'jetpack' }, ownerSubject);
+  await request(owner, 'PUT', preferencesPath, 200, preferences, ownerSubject);
+  assert.deepEqual((await request(await signIn(users[0]), 'GET', preferencesPath, 200, undefined, ownerSubject)).preferences, preferences);
+  assert.equal((await request(other, 'GET', preferencesPath, 200, undefined, inviteeSubject)).preferences, null);
 
   const hourMs = 3_600_000;
   const candidateHour = Math.ceil(Date.now() / hourMs) * hourMs + 3 * hourMs;
@@ -434,9 +436,20 @@ try {
   const availability = { timeZone: 'UTC', windows: [{
     dayOfWeek: start.getUTCDay(), startHour: start.getUTCHours(), endHour: start.getUTCHours() + 1,
   }] };
-  await request(owner, 'PUT', availabilityPath, 200, availability);
-  assert.deepEqual((await request(owner, 'GET', availabilityPath, 200)).availability, availability);
-  assert.equal((await request(other, 'GET', availabilityPath, 200)).availability, null);
+  await request(owner, 'PUT', availabilityPath, 200, availability, ownerSubject);
+  assert.deepEqual((await request(owner, 'GET', availabilityPath, 200, undefined, ownerSubject)).availability, availability);
+  assert.equal((await request(other, 'GET', availabilityPath, 200, undefined, inviteeSubject)).availability, null);
+
+  for (const [path, saved] of [[availabilityPath, availability], [preferencesPath, preferences]]) {
+    await request('', 'GET', path, 401);
+    await request(owner, 'GET', path, 403);
+    await request(other, 'GET', path, 403, undefined, ownerSubject);
+    await request(other, 'PUT', path, 403, saved, ownerSubject);
+    await request(owner, 'PUT', path, 413, { ...saved, excess: 'x'.repeat(16384) }, ownerSubject);
+    const response = await fetch(origin + path, { headers: { Cookie: owner, ...ownerSubject } });
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    assert.deepEqual(Object.values(await response.json()), [saved]);
+  }
 
   const fixtureDb = new PrismaClient();
   const memoryPath = '/api/v1/ai/memory';
@@ -630,14 +643,14 @@ try {
   const travelDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
   assert.deepEqual(travelDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-first', 'http-itinerary-travel-second']);
   const walking = { ...preferences, travelMode: 'walk' };
-  await request(owner, 'PUT', preferencesPath, 200, walking);
+  await request(owner, 'PUT', preferencesPath, 200, walking, ownerSubject);
   const walkingDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 50, lng: 10 });
   assert.deepEqual(walkingDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-travel-first']);
   assert.match(walkingDraft.plan, /straight-line estimates \(Walking\)/);
   assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
     budgetId: travelDraft.approvalBudgetId, operationId: travelDraft.approvalId, items: travelDraft.itinerary.items,
   }, ownerBinding)).code, 'itinerary_stale');
-  await request(owner, 'PUT', preferencesPath, 200, preferences);
+  await request(owner, 'PUT', preferencesPath, 200, preferences, ownerSubject);
   try {
     await fixtureDb.externalEvent.update({ where: { id: 'http-itinerary-travel-second' }, data: { lng: 10.3 } });
     assert.equal((await request(owner, 'POST', '/api/v1/planner/itineraries', 409, {
@@ -708,9 +721,9 @@ try {
     assert.equal((await request(owner, 'PATCH', anchorPath, 200, allowed, ownerBinding)).slot.revision, 1);
     const safeManual = { ...manual, lng: 10.01, startsAt: new Date(hour + 70 * 60_000).toISOString(),
       endsAt: new Date(hour + 80 * 60_000).toISOString() };
-    await request(owner, 'PUT', preferencesPath, 200, walking);
+    await request(owner, 'PUT', preferencesPath, 200, walking, ownerSubject);
     assert.equal((await request(owner, 'POST', '/api/v1/planner/slots', 409, safeManual, ownerBinding)).code, 'slot_travel_conflict');
-    await request(owner, 'PUT', preferencesPath, 200, preferences);
+    await request(owner, 'PUT', preferencesPath, 200, preferences, ownerSubject);
     const savedManual = (await request(owner, 'POST', '/api/v1/planner/slots', 201, safeManual, ownerBinding)).slot;
     manualVenueSlotId = savedManual.id;
     assert.deepEqual([savedManual.lat, savedManual.lng], [50, 10.01]);
@@ -771,10 +784,10 @@ try {
   await request(other, 'POST', approvalPath, 404, approval);
   await request(owner, 'PUT', availabilityPath, 200, {
     timeZone: 'UTC', windows: [{ ...availability.windows[0], dayOfWeek: (start.getUTCDay() + 1) % 7 }],
-  });
+  }, ownerSubject);
   await request(owner, 'POST', approvalPath, 409, approval);
   assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '0');
-  await request(owner, 'PUT', availabilityPath, 200, availability);
+  await request(owner, 'PUT', availabilityPath, 200, availability, ownerSubject);
   try {
     await fixtureDb.externalEvent.update({
       where: { id: 'http-itinerary-available' }, data: { sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
@@ -831,7 +844,6 @@ try {
   const originalUIDs = new Set(calendar.match(/^UID:.+$/gm));
   assert.ok(busyCalendar.match(/^UID:.+$/gm).every(id => !originalUIDs.has(id)));
   const reflectionExport = '/api/v1/planner/reflections/export?' + calendarRange;
-  const ownerSubject = { 'X-Escapade-Subject': users[0].id };
   await request('', 'GET', reflectionExport, 401);
   await request(owner, 'GET', reflectionExport, 403);
   await request(other, 'GET', reflectionExport, 403, undefined, ownerSubject);
@@ -1193,7 +1205,6 @@ try {
   const invitee = await fixtureDb.user.update({
     where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true }, select: { id: true },
   });
-  const inviteeSubject = { 'X-Escapade-Subject': users[1].id };
   const invite = { groupId: privateGroup.group.id, memberSubject: users[1].id, role: 'VIEWER' };
   const reportsPath = groupPath + '/reports';
   const report = { groupId: invite.groupId, category: 'PRIVACY' };

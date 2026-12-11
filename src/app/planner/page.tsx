@@ -387,8 +387,8 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
       {user && <PrivatePlanningGroups key={user.id} subject={user.id}
         from={weekStart.toISOString()} to={nextWeekStart.toISOString()} />}
       {user && <PlannerReservations key={user.id} subject={user.id} />}
-      {user && <SyncedAvailability key={user.id} />}
-      {user && <SyncedPreferences key={user.id} />}
+      {user && <SyncedAvailability key={user.id} subject={user.id} />}
+      {user && <SyncedPreferences key={user.id} subject={user.id} />}
       {user && <PlannerBudgetPanel key={user.id} />}
       {user && <AccountDeletionRequest key={user.id} subject={user.id}
         verifiedEmail={user.email_confirmed_at ? user.email : undefined} />}

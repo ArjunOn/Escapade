@@ -248,6 +248,7 @@ export default function Dashboard() {
     try {
       const { fetchAndScoreRecommendations } = await import("@/services/recommendation-service");
       const results = await fetchAndScoreRecommendations({
+        subject: user.id,
         userPreferences: userProfile.preferences || [],
         userVibes: userProfile.vibes || [],
         weeklyBudgetRemaining: budgetRemaining,

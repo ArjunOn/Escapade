@@ -9,7 +9,7 @@ type Availability = { timeZone: string; windows: Window[] };
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const field = "rounded-lg border border-[var(--color-border)] px-2 py-1 text-sm";
 
-export function SyncedAvailability() {
+export function SyncedAvailability({ subject }: { subject: string }) {
   const browserWindows = useAppStore(state => state.availabilityWindows);
   const [draft, setDraft] = useState<Availability>({ timeZone: "UTC", windows: [] });
   const [ready, setReady] = useState(false);
@@ -19,7 +19,7 @@ export function SyncedAvailability() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/v1/planner/availability", { signal: controller.signal, cache: "no-store" }).then(async response => {
+    fetch("/api/v1/planner/availability", { signal: controller.signal, headers: { "X-Escapade-Subject": subject }, cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error("Availability unavailable");
       const data: { availability: Availability | null } = await response.json();
       if (controller.signal.aborted) return;
@@ -29,7 +29,7 @@ export function SyncedAvailability() {
       if (!controller.signal.aborted) setError("Could not load saved availability. Reload to try again.");
     });
     return () => controller.abort();
-  }, []);
+  }, [subject]);
 
   function changeWindow(index: number, patch: Partial<Window>) {
     setDraft(previous => ({ ...previous, windows: previous.windows.map((row, i) => i === index ? { ...row, ...patch } : row) }));
@@ -42,8 +42,13 @@ export function SyncedAvailability() {
     setSaving(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/v1/planner/availability", {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft),
+        method: "PUT", headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject }, body: JSON.stringify(draft),
       });
+      if (response.status === 401 || response.status === 403) {
+        setReady(false);
+        setError("Your session changed. Reload to view the current account.");
+        return;
+      }
       if (!response.ok) {
         setError(response.status === 400 ? "Check the timezone and make sure hours are valid and do not overlap."
           : "Could not save availability. Try again.");

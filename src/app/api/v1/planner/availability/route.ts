@@ -1,33 +1,34 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
 import { parseAvailability, readAvailability, replaceAvailability } from "@/lib/owned-availability";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function GET() {
+const headers = { "Cache-Control": "private, no-store" };
+const error = (code: string, status: number) => NextResponse.json({ code }, { status, headers });
+
+async function handle(request: Request) {
   try {
     const client = await createServerSupabaseClient();
-    const { data: { user }, error } = await client.auth.getUser();
-    if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
-    const actor = await resolveAppUser(db.user, user);
-    return NextResponse.json({ availability: actor ? await readAvailability(db, actor.id) : null });
+    const { data: { user }, error: authError } = await client.auth.getUser();
+    if (authError || !user) return error("unauthorized", 401);
+    if (request.headers.get("X-Escapade-Subject") !== user.id) return error("session_changed", 403);
+    if (request.method === "GET") {
+      const actor = await resolveAppUser(db.user, user);
+      return NextResponse.json({ availability: actor ? await readAvailability(db, actor.id) : null }, { headers });
+    }
+    const payload = await readBoundedJson(request.body, 8192);
+    if (payload.outcome === "too_large") return error("request_too_large", 413);
+    const input = payload.outcome === "ready" ? parseAvailability(payload.body) : null;
+    if (!input) return error("invalid_availability", 400);
+    const actor = await resolveAppUser(db.user, user, true);
+    if (!actor) return error("profile_unavailable", 409);
+    await replaceAvailability(db, actor.id, input);
+    return NextResponse.json({ availability: input }, { headers });
   } catch {
-    return NextResponse.json({ code: "availability_unavailable" }, { status: 500 });
+    return error("availability_unavailable", 500);
   }
 }
 
-export async function PUT(request: Request) {
-  try {
-    const client = await createServerSupabaseClient();
-    const { data: { user }, error } = await client.auth.getUser();
-    if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
-    const availability = parseAvailability(await request.json().catch(() => null));
-    if (!availability) return NextResponse.json({ code: "invalid_availability" }, { status: 400 });
-    const actor = await resolveAppUser(db.user, user, true);
-    if (!actor) return NextResponse.json({ code: "profile_unavailable" }, { status: 409 });
-    await replaceAvailability(db, actor.id, availability);
-    return NextResponse.json({ availability });
-  } catch {
-    return NextResponse.json({ code: "availability_unavailable" }, { status: 500 });
-  }
-}
+export { handle as GET, handle as PUT };
