@@ -1142,11 +1142,35 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
     await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Transport¥25")`),
       'JPY amount displayed under the saved expense category');
+    await evaluate(`(() => {
+      const original = window.fetch;
+      window.fetch = async function(input, init) {
+        const target = new URL(input, location.href);
+        if (target.pathname.endsWith("/expenses") && target.searchParams.get("category") === "Transport") {
+          if (target.searchParams.has("after")) {
+            window.fetch = original;
+            return Response.json({ code: "invalid_cursor" }, { status: 400 });
+          }
+          const response = await original.call(this, input, init);
+          const data = await response.json();
+          return Response.json({ ...data, nextCursor: "stale-category-cursor" });
+        }
+        return original.call(this, input, init);
+      };
+    })()`);
     await evaluate(`[...document.querySelectorAll('[aria-label="Spending by category"] a[href="#budget-expense-history"]')]
       .find(link => link.textContent === "View Transport expenses").click()`);
     await until(() => evaluate(`${history}?.textContent.includes("Category: Transport") &&
       ${history}.textContent.includes("Synthetic direct expense") && !${history}.textContent.includes("Commitment settlement")`),
       'category total opens only its matching expenses');
+    await clickButton('Load more expenses');
+    await until(() => evaluate(`${history}?.querySelector('[role="alert"]')?.textContent.includes("Expense history changed.")`),
+      'stale category cursor offers a reload');
+    await clickButton('Reload expense history');
+    await until(() => evaluate(`${history}?.textContent.includes("Category: Transport") &&
+      ${history}.textContent.includes("Synthetic direct expense") && !${history}.textContent.includes("Load more expenses")`),
+      'reloading starts from the first page of the same category');
+
     const expenseCategoryFilter = 'document.querySelector(\'form[aria-label="Filter expenses"] input\')';
     await evaluate(`${expenseCategoryFilter}.focus(); ${expenseCategoryFilter}.select()`);
     await send('Input.insertText', { text: 'missing category' });

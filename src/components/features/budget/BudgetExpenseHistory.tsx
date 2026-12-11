@@ -9,6 +9,7 @@ import { ExpenseSplitPreview } from "./ExpenseSplitPreview";
 type Expense = { id: string; commitmentId: string | null; description: string | null; category: string | null;
   categoryRevision: number; amountMinor: string; occurredAt: string };
 type Page = { expenses: Expense[]; nextCursor: string | null };
+class StaleExpenseCursor extends Error {}
 
 async function loadExpenses(periodId: string, subject: string, cursor: string | null, category: string | null, signal?: AbortSignal): Promise<Page> {
   const url = "/api/v1/budgets/" + encodeURIComponent(periodId) + "/expenses";
@@ -18,7 +19,12 @@ async function loadExpenses(periodId: string, subject: string, cursor: string | 
   const response = await fetch(url + (query.size ? "?" + query : ""), {
     signal, cache: "no-store", headers: { "X-Escapade-Subject": subject },
   });
-  if (!response.ok) throw new Error("Expense history unavailable");
+  if (!response.ok) {
+    if (cursor && response.status === 400 && (await response.json().catch(() => null))?.code === "invalid_cursor") {
+      throw new StaleExpenseCursor();
+    }
+    throw new Error("Expense history unavailable");
+  }
   return response.json();
 }
 
@@ -51,14 +57,19 @@ export function BudgetExpenseHistory({ periodId, subject, currency, categoryFilt
   }, [periodId, subject, categoryFilter]);
 
   async function more() {
-    if (!page?.nextCursor || loadingMore) return;
+    if (!page?.nextCursor || loadingMore || stale) return;
     setLoadingMore(true);
     setError("");
     try {
       const next = await loadExpenses(periodId, subject, page.nextCursor, categoryFilter);
       setPage({ expenses: [...page.expenses, ...next.expenses.filter(expense => !page.expenses.some(item => item.id === expense.id))], nextCursor: next.nextCursor });
-    } catch {
-      setError("Could not load more expenses. Try again.");
+    } catch (error) {
+      if (error instanceof StaleExpenseCursor) {
+        setStale(true);
+        setError("Expense history changed. Reload it to continue with this category.");
+      } else {
+        setError("Could not load more expenses. Try again.");
+      }
     } finally { setLoadingMore(false); }
   }
 
@@ -135,7 +146,7 @@ export function BudgetExpenseHistory({ periodId, subject, currency, categoryFilt
           onClick={() => { setError(""); setEditingId(expense.id); }}>Edit category</button>}
       </li>)}
     </ul>}
-    {page?.nextCursor && <button type="button" className="btn-secondary" disabled={loadingMore}
+    {page?.nextCursor && <button type="button" className="btn-secondary" disabled={loadingMore || stale}
       onClick={() => void more()}>{loadingMore ? "Loading…" : "Load more expenses"}</button>}
   </section>;
 }

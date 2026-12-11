@@ -1765,3 +1765,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Spending by category links to the matching entries in the selected budget. Uncategorized totals link to uncategorized entries. Switching the filter loads a fresh history page, while clearing it restores all entries.
 - Scoped lint, type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed on the final category query. Chromium verified the Transport drill-down, empty results for a missing category, and recovery to all expenses. Unit tests were not rerun for this UI change.
+
+## M4 recovery after a stale filtered expense cursor
+
+- Expense history offers a reload when its pagination cursor no longer belongs to the selected category. Reloading starts from page one and preserves the filter.
+- All 95 unit tests, scoped lint, type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP recategorized the cursor expense and confirmed the old cursor was rejected. Chromium simulated that response and verified the reload recovered the same category.

@@ -1729,6 +1729,14 @@ try {
   const transportExpenses = [...filteredExpenses.expenses, ...olderTransport.expenses];
   assert.deepEqual(transportExpenses, all.filter(expense => expense.category === 'Transport'));
   assert.equal(olderTransport.nextCursor, null);
+  const anchorExpense = filteredExpenses.expenses.at(-1);
+  const anchorCategoryPath = expensePath + '/' + anchorExpense.id + '/category';
+  await request(owner, 'PATCH', anchorCategoryPath, 204, { category: 'Transit', expectedRevision: anchorExpense.categoryRevision }, ownerSubject);
+  await request(owner, 'GET', transportQuery + '&after=' + anchorExpense.id, 400);
+  const refreshedTransport = await request(owner, 'GET', transportQuery, 200);
+  assert.ok(refreshedTransport.expenses.every(expense => expense.id !== anchorExpense.id));
+  await request(owner, 'PATCH', anchorCategoryPath, 204, { category: 'Transport', expectedRevision: anchorExpense.categoryRevision + 1 }, ownerSubject);
+
   const uncategorized = await request(owner, 'GET', expensePath + '?category=', 200);
   assert.deepEqual(uncategorized.expenses, all.filter(expense => expense.category === null));
   await request(owner, 'GET', expensePath + '?category=&after=' + filteredExpenses.nextCursor, 400);
