@@ -64,7 +64,6 @@ export function BudgetExpenseHistory({ periodId, subject, currency, categoryFilt
 
   function filterHistory(category: string | null) {
     if (category === categoryFilter || loadingMore || savingCategory) return;
-    setPage(null); setError(""); setEditingId(null); setSplitExpenseId(null); setStale(false);
     onFilter(category);
   }
 

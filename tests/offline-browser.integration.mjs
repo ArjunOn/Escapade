@@ -1142,8 +1142,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ${history}?.textContent.includes("Commitment settlement")`), 'JPY expense history refreshed');
     await until(() => evaluate(`document.querySelector('[aria-label="Spending by category"]')?.textContent.includes("Transport¥25")`),
       'JPY amount displayed under the saved expense category');
+    await evaluate(`[...document.querySelectorAll('[aria-label="Spending by category"] a[href="#budget-expense-history"]')]
+      .find(link => link.textContent === "View Transport expenses").click()`);
+    await until(() => evaluate(`${history}?.textContent.includes("Category: Transport") &&
+      ${history}.textContent.includes("Synthetic direct expense") && !${history}.textContent.includes("Commitment settlement")`),
+      'category total opens only its matching expenses');
     const expenseCategoryFilter = 'document.querySelector(\'form[aria-label="Filter expenses"] input\')';
-    await evaluate(`${expenseCategoryFilter}.focus()`);
+    await evaluate(`${expenseCategoryFilter}.focus(); ${expenseCategoryFilter}.select()`);
     await send('Input.insertText', { text: 'missing category' });
     await clickButton('Filter expenses');
     await until(() => evaluate(`${history}?.textContent.includes("No expenses match this category.")`),

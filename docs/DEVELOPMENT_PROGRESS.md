@@ -1760,3 +1760,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The synced budget screen can show one exact category, uncategorized expenses, or all entries. Pagination remains scoped to the selected budget and category, and the filter stays selected when the ledger refreshes.
 - All 95 unit tests, scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration and restore passed. HTTP verified filtered pagination, literal matching, uncategorized entries, and cross-account denial. Chromium verified applying and clearing the filter on the earlier query build. The final adjustment to match the ledger's case-sensitive labels was verified with HTTP.
+
+## M4 spending category drill-down
+
+- Spending by category links to the matching entries in the selected budget. Uncategorized totals link to uncategorized entries. Switching the filter loads a fresh history page, while clearing it restores all entries.
+- Scoped lint, type checking, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed on the final category query. Chromium verified the Transport drill-down, empty results for a missing category, and recovery to all expenses. Unit tests were not rerun for this UI change.

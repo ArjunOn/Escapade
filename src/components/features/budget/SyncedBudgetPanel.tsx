@@ -40,6 +40,11 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
   const [listError, setListError] = useState("");
   const [formError, setFormError] = useState("");
   const [historyFilter, setHistoryFilter] = useState<{ periodId: string; category: string | null } | null>(null);
+  const categoryFilter = historyFilter?.periodId === selected ? historyFilter.category : null;
+  function selectHistoryCategory(category: string | null) {
+    setHistoryFilter({ periodId: selected, category });
+  }
+
   const [summaryRevision, setSummaryRevision] = useState(0);
   const [summaryState, setSummaryState] = useState<{ id: string; value?: Balance }>({ id: "" });
 
@@ -179,17 +184,22 @@ export function SyncedBudgetPanel({ subject }: { subject: string }) {
           {balance.categories.map(({ category, spentMinor }) => <div key={category === null ? "untagged" : "category:" + category}>
             <dt>{category ?? "Uncategorized"}</dt>
             <dd><LedgerAmount amountMinor={spentMinor} currency={summary.currency} /></dd>
+            <dd>
+              <a href="#budget-expense-history" className="underline"
+                onClick={() => selectHistoryCategory(category ?? "")}>View {category ?? "uncategorized"} expenses</a>
+            </dd>
           </div>)}
         </dl>
       </section> : null}
 
       {summary && <DirectExpenseForm key={"expense:" + selected} periodId={selected} subject={subject}
         currency={summary.currency} onSaved={() => setSummaryRevision(value => value + 1)} />}
-      {summary && <BudgetExpenseHistory key={`history:${selected}:${summaryRevision}`}
-        periodId={selected} subject={subject} currency={summary.currency}
-        categoryFilter={historyFilter?.periodId === selected ? historyFilter.category : null}
-        onFilter={category => setHistoryFilter({ periodId: selected, category })}
-        onCategoryChange={() => setSummaryRevision(value => value + 1)} />}
+      {summary && <div id="budget-expense-history" tabIndex={-1}>
+        <BudgetExpenseHistory key={JSON.stringify([selected, summaryRevision, categoryFilter])}
+          periodId={selected} subject={subject} currency={summary.currency}
+          categoryFilter={categoryFilter} onFilter={selectHistoryCategory}
+          onCategoryChange={() => setSummaryRevision(value => value + 1)} />
+      </div>}
       {summary && <BudgetLedgerExport key={"export:" + selected} periodId={selected} subject={subject} />}
       {selected && <BudgetCommitments key={"commitments:" + selected} periodId={selected}
         currency={periods.find(period => period.id === selected)?.currency ?? ""}
