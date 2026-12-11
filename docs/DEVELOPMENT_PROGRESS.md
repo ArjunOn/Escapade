@@ -1795,3 +1795,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The dashboard shows up to five remaining synced activities for the account and configured week. It uses the existing authenticated planner endpoint and offers retry when the schedule cannot be loaded. The browser activity empty state now identifies its source.
 - Type checking, scoped lint with one existing image warning, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. After removing a leftover offline network block from the fixture, Chromium verified that an owned synced activity appears on the dashboard and is absent for the second account. Unit tests were not rerun.
+
+## M1 dashboard active synced budgets
+
+- The dashboard shows up to five active synced budgets and their exact remaining balances in the recorded currencies. The account-bound API orders active periods by end date and uses the same ledger calculation as the budget detail page.
+- Type checking, scoped lint with one existing image warning, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP verified owner binding, exclusion of past and future budgets, and exact parity with the ledger summary. Chromium verified the owner's JPY balance and the second account's isolated USD balance. Unit tests were not rerun.

@@ -2115,6 +2115,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate('document.querySelector("h1")?.textContent.includes("ArchiveOwner")'), 'first account dashboard profile');
     await until(() => evaluate(`${dashboardSynced}?.textContent.includes(${JSON.stringify(dashboardTitle)})`),
       'owner dashboard shows the synced activity');
+    const activeDashboardBudgets = 'document.querySelector(\'section[aria-label="Active synced budgets"]\')';
+    await until(() => evaluate(`${activeDashboardBudgets}?.textContent.includes("¥1,100 remaining of ¥1,250")`),
+      'owner dashboard shows the exact JPY remainder');
+
     await send('Page.navigate', { url: origin + '/journal' });
     await until(() => evaluate('document.body?.textContent.includes("Keep this entry after archiving")'), 'owner can read private journal entry');
     await openPlannerAs(1);
@@ -2124,6 +2128,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`Boolean(${dashboardSynced}?.querySelector("ul")) ||
       ${dashboardSynced}?.textContent.includes("No remaining synced activities this week.")`), 'second account synced schedule resolved');
     assert.equal(await evaluate(`${dashboardSynced}.textContent.includes(${JSON.stringify(dashboardTitle)})`), false);
+    await until(() => evaluate(`${activeDashboardBudgets}?.textContent.includes("$100.00 remaining of $100.00")`),
+      'second dashboard shows its own exact budget');
+    assert.equal(await evaluate(`${activeDashboardBudgets}.textContent.includes("JPY")`), false);
     assert.equal(await evaluate('document.body.textContent.includes("Synthetic activity to retain")'), false);
     await send('Page.navigate', { url: origin + '/journal' });
     await until(() => evaluate('document.querySelector("h1")?.textContent === "Journal"'), 'second account journal loaded');

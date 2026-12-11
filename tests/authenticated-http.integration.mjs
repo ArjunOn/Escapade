@@ -1757,6 +1757,24 @@ try {
   await request(owner, 'GET', transportQuery + '&category=other', 400);
   await request(other, 'GET', transportQuery, 404);
   assert.deepEqual((await request(owner, 'GET', expensePath + '?category=%25', 200)).expenses, []);
+  const activeBudgetPath = '/api/v1/budgets/active';
+  const foreignBudgetSubject = { 'X-Escapade-Subject': users[1].id };
+  const inactivePeriods = [];
+  for (const offset of [-3, 2]) {
+    const startsAt = new Date(Date.now() + offset * 86_400_000);
+    const endsAt = new Date(+startsAt + 86_400_000);
+    const { budget: inactive } = await request(owner, 'POST', '/api/v1/budgets', 201,
+      { ...budget, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() });
+    inactivePeriods.push(inactive.id);
+  }
+  await request('', 'GET', activeBudgetPath, 401);
+  await request(owner, 'GET', activeBudgetPath, 403);
+  await request(other, 'GET', activeBudgetPath, 403, undefined, ownerSubject);
+  const activeBudgets = await request(owner, 'GET', activeBudgetPath, 200, undefined, ownerSubject);
+  assert.deepEqual(activeBudgets.budgets.find(row => row.id === created.budget.id), categoryBalance.budget);
+  assert.ok(activeBudgets.budgets.every(row => !inactivePeriods.includes(row.id)));
+  const otherActiveBudgets = await request(other, 'GET', activeBudgetPath, 200, undefined, foreignBudgetSubject);
+  assert.deepEqual(otherActiveBudgets.budgets.map(row => row.id), [otherBudget.budget.id]);
   const exportPath = path + '/export';
   await request('', 'GET', exportPath, 401);
   await request(other, 'GET', exportPath, 404);

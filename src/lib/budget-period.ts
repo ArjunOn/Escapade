@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 function utcInstant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return null;
@@ -46,12 +46,12 @@ type BudgetSummary = {
   remainingMinor: string;
 };
 
-export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string) {
-  const [summary] = await db.$queryRaw<BudgetSummary[]>`
+function budgetSummaries(db: Pick<PrismaClient, "$queryRaw">, periods: Prisma.Sql) {
+  return db.$queryRaw<BudgetSummary[]>`
     SELECT p.id, p.currency, p."startsAt", p."endsAt", p."limitMinor"::text AS "limitMinor",
       actual.amount::text AS "spentMinor", pending.amount::text AS "outstandingMinor",
       (p."limitMinor" - actual.amount - pending.amount)::text AS "remainingMinor"
-    FROM "BudgetPeriod" p
+    FROM (${periods}) p
     CROSS JOIN LATERAL (
       SELECT COALESCE(SUM(e."amountMinor"), 0) AS amount
       FROM "BudgetExpense" e WHERE e."periodId" = p.id
@@ -62,9 +62,26 @@ export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, user
         SELECT 1 FROM "BudgetExpense" e WHERE e."periodId" = p.id AND e."commitmentId" = c.id
       )
     ) pending
-    WHERE p.id = ${id} AND p."userId" = ${userId}
+    ORDER BY p."endsAt", p.id
   `;
+}
+
+export async function getBudgetSummary(db: Pick<PrismaClient, "$queryRaw">, userId: string, id: string) {
+  const [summary] = await budgetSummaries(db, Prisma.sql`
+    SELECT id, currency, "startsAt", "endsAt", "limitMinor"
+    FROM "BudgetPeriod" WHERE id = ${id} AND "userId" = ${userId}
+  `);
   return summary ?? null;
+}
+
+export async function listActiveBudgetSummaries(db: Pick<PrismaClient, "$queryRaw">, userId: string, at = new Date()) {
+  const budgets = await budgetSummaries(db, Prisma.sql`
+    SELECT id, currency, "startsAt", "endsAt", "limitMinor"
+    FROM "BudgetPeriod" WHERE "userId" = ${userId} AND "startsAt" <= ${at} AND "endsAt" > ${at}
+    ORDER BY "endsAt", id
+    LIMIT 6
+  `);
+  return { budgets: budgets.slice(0, 5), hasMore: budgets.length > 5 };
 }
 
 export async function getBudgetSpendingPace(
