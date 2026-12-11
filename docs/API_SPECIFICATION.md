@@ -208,4 +208,8 @@ GET /api/v1/operations/merchant-listing-reviews lists up to 25 undecided submiss
 
 When merchant listings are enabled, the owner can PATCH the draft with action=publication, id, revision, version (the current publicationVersion), published (a boolean), and confirmed=true. Publication requires approval of the current revision. A successful toggle increments publicationVersion. An exact retry of the last toggle returns the saved state. Editing or withdrawing removes the listing from the cohort view.
 
-GET /api/v1/merchant/listings requires the server-side listing reader cohort and a verified session with a matching X-Escapade-Subject. It returns at most 25 published listings with only id, title and description and supports an after cursor. ESCAPADE_MERCHANT_LISTINGS_ENABLED and ESCAPADE_MERCHANT_LISTING_READER_SUBJECTS control the feature and its audience.
+GET /api/v1/merchant/listings requires the server-side listing reader cohort and a verified session with a matching X-Escapade-Subject. It returns at most 25 published listings with only id, title, description and an optional approved referral URL and supports an after cursor. ESCAPADE_MERCHANT_LISTINGS_ENABLED and ESCAPADE_MERCHANT_LISTING_READER_SUBJECTS control the feature and its audience.
+
+### Merchant referrals
+
+Draft creation and editing accept an optional referralUrl. The URL must use HTTPS, match an exact origin in ESCAPADE_MERCHANT_REFERRAL_ORIGINS, and omit credentials, query parameters and fragments. The URL is part of the reviewed revision. Withdrawal erases it and edits invalidate review and publication. The catalog suppresses links whose origins are removed from the allowlist. Links use noreferrer. Escapade makes no server request to the destination and records no click or commission.

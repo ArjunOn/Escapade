@@ -7,7 +7,7 @@ type Application = { businessName: string; status: "PENDING" | "APPROVED" | "DEC
 const labels = { PENDING: "Pending review", APPROVED: "Approved", DECLINED: "Declined" } as const;
 const endpoint = "/api/v1/merchant/application";
 
-export function MerchantApplicationForm({ subject, draftsEnabled, publicationEnabled }: { subject: string; draftsEnabled: boolean; publicationEnabled: boolean }) {
+export function MerchantApplicationForm({ subject, draftsEnabled, publicationEnabled, referralsEnabled }: { subject: string; draftsEnabled: boolean; publicationEnabled: boolean; referralsEnabled: boolean }) {
   const [application, setApplication] = useState<Application | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,7 @@ export function MerchantApplicationForm({ subject, draftsEnabled, publicationEna
       <h2 className="font-semibold">{application.businessName}</h2>
       <p role="status">{labels[application.status]}</p>
     </div>}
-    {draftsEnabled && application?.status === "APPROVED" && <MerchantListingDrafts subject={subject} publicationEnabled={publicationEnabled} />}
+    {draftsEnabled && application?.status === "APPROVED" && <MerchantListingDrafts subject={subject} publicationEnabled={publicationEnabled} referralsEnabled={referralsEnabled} />}
     {ready && !application && <form onSubmit={submit} className="space-y-3">
       <label className="block text-sm">Business name
         <input className="block w-full rounded border px-2 py-1" required maxLength={120}

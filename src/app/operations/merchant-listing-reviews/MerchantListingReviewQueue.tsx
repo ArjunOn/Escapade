@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Draft = { id: string; title: string; description: string; revision: number };
+type Draft = { id: string; title: string; description: string; referralUrl: string | null; revision: number };
 type Page = { drafts: Draft[]; nextCursor: string | null };
 const endpoint = "/api/v1/operations/merchant-listing-reviews";
 
@@ -59,6 +59,7 @@ export function MerchantListingReviewQueue({ subject }: { subject: string }) {
       {page.drafts.map(draft => <li key={draft.id} className="space-y-2 py-3">
         <p className="font-semibold">{draft.title}</p>
         <p className="whitespace-pre-wrap break-words">{draft.description}</p>
+        {draft.referralUrl && <p className="break-all">{draft.referralUrl}</p>}
         {choice?.id === draft.id ? <>
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void review()}>
             {choice.decision === "APPROVED" ? "Confirm listing approval" : "Confirm listing decline"}

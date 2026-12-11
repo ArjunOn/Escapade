@@ -1684,3 +1684,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Merchants can confirm publication or removal of an approved listing. Eligible readers can browse the paginated cohort catalog. The server-rendered catalog and API share the same authorization and listing fields.
 - Scoped lint, type check, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed after correcting catalog cursor typing. Chromium verified cancellation, publication, visibility to an eligible reader, and removal after unpublishing. Unit tests were not rerun. Merchant identity verification, referrals, live inventory, and payments remain open.
+
+## M6 reviewed merchant referral links
+
+- An optional HTTPS website link is reviewed with the listing revision. The catalog exposes it only when the listing is published and its exact origin is still allowlisted. Links omit the referrer. Escapade neither contacts the destination on the server nor tracks clicks. Migration 56 preserves existing drafts with no link and withdrawal erases the URL.
+- Scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. HTTP rejected unapproved schemes, lookalike domains, credentials, unexpected ports, query parameters and fragments. Chromium verified the destination and noreferrer without navigating externally. Unit tests were not rerun. Live merchant identity, organization ownership, inventory and payments remain open.

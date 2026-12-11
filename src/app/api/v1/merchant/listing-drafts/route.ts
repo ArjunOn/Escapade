@@ -34,7 +34,7 @@ async function handle(request: NextRequest) {
       const where = { id, application: { userId: actor.id } };
       const withdrawn = await db.merchantListingDraft.updateMany({
         where: { ...where, withdrawnAt: null },
-        data: { title: "", description: "", withdrawnAt: new Date(), creationFingerprint: null, lastEditId: null, submittedRevision: null,
+        data: { title: "", description: "", referralUrl: null, withdrawnAt: new Date(), creationFingerprint: null, lastEditId: null, submittedRevision: null,
           reviewDecision: null, reviewedAt: null, reviewedBySubject: null, publishedAt: null },
       });
       if (!withdrawn.count && !await db.merchantListingDraft.findFirst({ where, select: { id: true } })) {

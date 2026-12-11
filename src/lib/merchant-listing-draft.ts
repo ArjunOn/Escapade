@@ -3,11 +3,11 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { isAllowlistedOperator } from "./operator-subject.ts";
 import { merchantOnboardingEnabled, parseBusinessName } from "./merchant-application.ts";
 
-export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true, reviewDecision: true, reviewedAt: true, publishedAt: true, publicationVersion: true } as const;
-type DraftInput = { title: string; description: string };
+export const merchantDraftFields = { id: true, title: true, description: true, referralUrl: true, createdAt: true, revision: true, submittedRevision: true, reviewDecision: true, reviewedAt: true, publishedAt: true, publicationVersion: true } as const;
+type DraftInput = { title: string; description: string; referralUrl: string | null };
 
 function fingerprint(operationId: string, input: DraftInput) {
-  return createHash("sha256").update(JSON.stringify([operationId, input.title, input.description])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([operationId, input.title, input.description, ...(input.referralUrl ? [input.referralUrl] : [])])).digest("hex");
 }
 
 async function lockApprovedApplicant(tx: Prisma.TransactionClient, userId: string) {
@@ -21,11 +21,30 @@ export function merchantDraftsEnabled() {
   return merchantOnboardingEnabled() && process.env.ESCAPADE_MERCHANT_DRAFTS_ENABLED === "true";
 }
 
+export function merchantReferralsEnabled() {
+  return Boolean(process.env.ESCAPADE_MERCHANT_REFERRAL_ORIGINS?.trim());
+}
+
+function allowedReferral(value: unknown) {
+  if (typeof value !== "string" || value.length > 1024 || /[\s\\?#]/.test(value) || !value.startsWith("https://")) return null;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || !process.env.ESCAPADE_MERCHANT_REFERRAL_ORIGINS
+      ?.split(",").some(origin => origin.trim() === url.origin)) return null;
+    return url.href.length <= 1024 ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseMerchantDraft(input: Record<string, unknown>) {
   const title = parseBusinessName(input.title);
   const description = typeof input.description === "string" ? input.description.trim() : "";
+  const suppliedReferral = input.referralUrl !== undefined && input.referralUrl !== null && input.referralUrl !== "";
+  const referralUrl = suppliedReferral ? allowedReferral(input.referralUrl) : null;
+  if (suppliedReferral && !referralUrl) return null;
   return title && description && description.length <= 2000 && !description.includes("\u0000")
-    ? { title, description } : null;
+    ? { title, description, referralUrl } : null;
 }
 
 export async function listMerchantDrafts(db: Pick<PrismaClient, "merchantListingDraft">, userId: string, after: string | null) {
@@ -66,12 +85,12 @@ export function editMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId
     const { creationFingerprint, operationId, lastEditId, ...draft } = await tx.merchantListingDraft.findUniqueOrThrow({
       where: { id }, select: { ...merchantDraftFields, creationFingerprint: true, operationId: true, lastEditId: true },
     });
-    const { editId, expectedRevision, title, description } = input;
-    if (lastEditId === editId) return draft.revision === expectedRevision + 1 && draft.title === title && draft.description === description
+    const { editId, expectedRevision, title, description, referralUrl } = input;
+    if (lastEditId === editId) return draft.revision === expectedRevision + 1 && draft.title === title && draft.description === description && draft.referralUrl === referralUrl
       ? { outcome: "saved", draft } as const : { outcome: "conflict" } as const;
     if (draft.revision !== expectedRevision) return { outcome: "conflict" } as const;
     const updated = await tx.merchantListingDraft.update({
-      where: { id }, data: { title, description, lastEditId: editId, revision: { increment: 1 },
+      where: { id }, data: { title, description, referralUrl, lastEditId: editId, revision: { increment: 1 },
         publishedAt: null, submittedRevision: null, reviewDecision: null, reviewedAt: null, reviewedBySubject: null,
         creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
     });
@@ -133,7 +152,8 @@ export async function listPublishedMerchantListings(db: Pick<PrismaClient, "merc
   const limit = 25;
   const rows = await db.merchantListingDraft.findMany({
     where: { publishedAt: { not: null }, application: { status: "APPROVED" }, ...(after !== null && { id: { gt: after } }) },
-    orderBy: { id: "asc" }, take: limit + 1, select: { id: true, title: true, description: true },
+    orderBy: { id: "asc" }, take: limit + 1, select: { id: true, title: true, description: true, referralUrl: true },
   });
-  return { listings: rows.slice(0, limit), nextCursor: rows.length > limit ? rows[limit - 1].id : null };
+  const listings = rows.slice(0, limit).map(row => ({ ...row, referralUrl: allowedReferral(row.referralUrl) }));
+  return { listings, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-type Draft = { id: string; title: string; description: string; revision: number; submittedRevision: number | null;
+type Draft = { id: string; title: string; description: string; referralUrl: string | null; revision: number; submittedRevision: number | null;
   publishedAt: string | null; publicationVersion: number; reviewDecision: "APPROVED" | "DECLINED" | null };
 type Page = { drafts: Draft[]; nextCursor: string | null };
 const endpoint = "/api/v1/merchant/listing-drafts";
@@ -15,7 +15,7 @@ async function readDrafts(subject: string, after?: string, signal?: AbortSignal)
   return response.json();
 }
 
-export function MerchantListingDrafts({ subject, publicationEnabled }: { subject: string; publicationEnabled: boolean }) {
+export function MerchantListingDrafts({ subject, publicationEnabled, referralsEnabled }: { subject: string; publicationEnabled: boolean; referralsEnabled: boolean }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
   const [publication, setPublication] = useState<string | null>(null);
@@ -44,7 +44,8 @@ export function MerchantListingDrafts({ subject, publicationEnabled }: { subject
       setError("Enter a title and description.");
       return;
     }
-    const changes = editing ? { ...input, id: editing.id, expectedRevision: editing.revision } : input;
+    const referralUrl = String(fields.get("referralUrl") ?? "").trim() || null;
+    const changes = editing ? { ...input, referralUrl, id: editing.id, expectedRevision: editing.revision } : { ...input, referralUrl };
     const key = JSON.stringify(changes);
     if (retry.current?.key !== key) retry.current = { key, operationId: crypto.randomUUID() };
     setBusy(true); setError(""); setMessage("");
@@ -56,6 +57,10 @@ export function MerchantListingDrafts({ subject, publicationEnabled }: { subject
       if (editing && (response.status === 409 || response.status === 404)) {
         setPage(await readDrafts(subject));
         setError("This draft changed. Copy your edits if needed, then reopen the latest draft.");
+        return;
+      }
+      if (response.status === 400 && referralUrl) {
+        setError("Check the title, description, and website URL. Use an approved HTTPS address without query parameters or a fragment.");
         return;
       }
       if (!response.ok) throw new Error();
@@ -152,6 +157,7 @@ export function MerchantListingDrafts({ subject, publicationEnabled }: { subject
       {page.drafts.map(draft => <li className="space-y-2 border-b pb-3" key={draft.id}>
         <h3 className="font-medium">{draft.title}</h3>
         <p className="whitespace-pre-wrap">{draft.description}</p>
+        {draft.referralUrl && <p className="break-all">{draft.referralUrl}</p>}
         {draft.submittedRevision === draft.revision && <p>{draft.reviewDecision === "APPROVED" ? "Approved in internal review" :
           draft.reviewDecision === "DECLINED" ? "Declined in internal review" : "Submitted for internal review"}</p>}
         {publicationEnabled && draft.publishedAt && <p>Published to the catalog cohort</p>}
@@ -193,6 +199,10 @@ export function MerchantListingDrafts({ subject, publicationEnabled }: { subject
           maxLength={120} defaultValue={editing?.title} required /></label>
         <label className="block text-sm">Listing description<textarea name="description" className="block w-full rounded border px-2 py-1"
           maxLength={2000} defaultValue={editing?.description} required /></label>
+        {referralsEnabled && <label className="block text-sm">Merchant website URL (optional)
+          <input name="referralUrl" type="url" maxLength={1024} defaultValue={editing?.referralUrl ?? ""}
+            className="block w-full rounded border px-2 py-1" />
+        </label>}
         <button type="submit" className="btn-primary">{editing ? "Save listing changes" : "Save listing draft"}</button>
         {editing && <button type="button" className="btn-secondary ml-2" onClick={() => { setEditing(null); setError(""); }}>Cancel listing edit</button>}
       </fieldset>

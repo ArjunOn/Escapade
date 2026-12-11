@@ -135,6 +135,7 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_MERCHANT_ONBOARDING_ENABLED: 'true',
   ESCAPADE_MERCHANT_DRAFTS_ENABLED: 'true',
   ESCAPADE_MERCHANT_LISTINGS_ENABLED: 'true',
+  ESCAPADE_MERCHANT_REFERRAL_ORIGINS: 'https://merchant.example',
   ESCAPADE_MERCHANT_LISTING_READER_SUBJECTS: users[1].id,
   ESCAPADE_MERCHANT_REVIEW_ENABLED: 'true',
   ESCAPADE_MERCHANT_REVIEW_SUBJECTS: reviewOperators[0].id,
@@ -971,9 +972,14 @@ try {
   assert.ok(!('reviewedBySubject' in approvedMerchant));
   assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).profile.merchantApplication, approvedMerchant);
   const merchantDraftPath = '/api/v1/merchant/listing-drafts';
-  const listingDraft = { operationId: crypto.randomUUID(), title: 'Synthetic merchant draft', description: 'Private listing description' };
+  const listingDraft = { operationId: crypto.randomUUID(), title: 'Synthetic merchant draft', description: 'Private listing description', referralUrl: 'https://merchant.example/weekend' };
   await request(inventoryOperator, 'POST', merchantDraftPath, 404, listingDraft, inventoryOperatorSubject);
   await request(owner, 'POST', merchantDraftPath, 400, { ...listingDraft, title: ' ' }, ownerSubject);
+  for (const referralUrl of ['http://merchant.example/', 'https://merchant.example.evil.example/',
+    'https://merchant.example/?tracking=1', 'https://merchant.example/#fragment',
+    'https://user@merchant.example/', 'https://merchant.example:8443/', 'javascript:alert(1)']) {
+    await request(owner, 'POST', merchantDraftPath, 400, { ...listingDraft, referralUrl }, ownerSubject);
+  }
   const { draft: merchantListing } = await request(owner, 'POST', merchantDraftPath, 201, listingDraft, ownerSubject);
   assert.deepEqual(await request(owner, 'POST', merchantDraftPath, 200, listingDraft, ownerSubject), { draft: merchantListing });
   await request(owner, 'POST', merchantDraftPath, 409, { ...listingDraft, title: 'Different title' }, ownerSubject);
@@ -1011,17 +1017,18 @@ try {
   const { draft: publishedListing } = await request(owner, 'PATCH', merchantDraftPath, 200, publishListing, ownerSubject);
   assert.equal(publishedListing.publicationVersion, 1);
   assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, publishListing, ownerSubject), { draft: publishedListing });
-  const publicListing = { id: merchantListing.id, title: listingDraft.title, description: listingDraft.description };
+  const publicListing = { id: merchantListing.id, title: listingDraft.title, description: listingDraft.description, referralUrl: listingDraft.referralUrl };
   assert.deepEqual(await readCohortListings(), { listings: [publicListing], nextCursor: null });
   await request(owner, 'PATCH', merchantDraftPath, 200, { ...publishListing, version: 1, published: false }, ownerSubject);
   assert.deepEqual((await readCohortListings()).listings, []);
   await request(owner, 'PATCH', merchantDraftPath, 409, publishListing, ownerSubject);
   await request(owner, 'PATCH', merchantDraftPath, 200, { ...publishListing, version: 2 }, ownerSubject);
   const listingEdit = { ...listingDraft, id: merchantListing.id, expectedRevision: 0,
-    operationId: crypto.randomUUID(), title: 'Edited private listing' };
+    operationId: crypto.randomUUID(), title: 'Edited private listing', referralUrl: null };
   await request(other, 'PATCH', merchantDraftPath, 404, listingEdit, otherMerchantSubject);
   const { draft: editedListing } = await request(owner, 'PATCH', merchantDraftPath, 200, listingEdit, ownerSubject);
   assert.equal(editedListing.title, listingEdit.title);
+  assert.equal(editedListing.referralUrl, null);
   assert.equal(editedListing.revision, 1);
   assert.equal(editedListing.submittedRevision, null);
   assert.equal(editedListing.reviewDecision, null);

@@ -18,6 +18,7 @@ export default async function MerchantListingsPage({ searchParams }: { searchPar
       {listings.map(listing => <li key={listing.id} className="card space-y-2 p-4">
         <h2 className="font-semibold">{listing.title}</h2>
         <p className="whitespace-pre-wrap break-words">{listing.description}</p>
+        {listing.referralUrl && <a className="underline" href={listing.referralUrl} rel="noreferrer">Visit merchant website</a>}
       </li>)}
     </ul> : <p>No published merchant listings.</p>}
     <div className="flex flex-wrap gap-2">

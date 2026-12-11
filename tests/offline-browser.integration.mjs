@@ -1518,6 +1518,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Input.insertText', { text: browserDraft });
     await evaluate(`${draftsPanel}.querySelector('textarea[name="description"]').focus()`);
     await send('Input.insertText', { text: 'Synthetic private description.' });
+    await evaluate(`${draftsPanel}.querySelector('input[name="referralUrl"]').focus()`);
+    await send('Input.insertText', { text: 'https://merchant.example/weekend' });
     await clickButton('Save listing draft');
     await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes(${JSON.stringify(browserDraft)})`),
       'listing draft saved to the owner list');
@@ -1559,6 +1561,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/merchant/listings' });
     const listingCatalog = 'document.querySelector("#merchant-catalog-heading")?.parentElement';
     await until(() => evaluate(`${listingCatalog}?.textContent.includes("Edited browser listing draft")`), 'cohort sees the published listing');
+    const referralLink = `${listingCatalog}.querySelector('li a')`;
+    assert.equal(await evaluate(`${referralLink}.getAttribute("href")`), 'https://merchant.example/weekend');
+    assert.equal(await evaluate(`${referralLink}.getAttribute("rel")`), 'noreferrer');
+
     await setFixtureSession(fixture.cookies[0]);
     await send('Page.navigate', { url: origin + '/merchant/application' });
     await until(() => evaluate(`${draftsPanel}?.querySelector("ul")?.textContent.includes("Published to the catalog cohort")`),
