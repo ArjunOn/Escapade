@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
-import { editMerchantDraft, listMerchantDrafts, merchantDraftsEnabled, parseMerchantDraft, saveMerchantDraft, submitMerchantDraft } from "@/lib/merchant-listing-draft";
+import { editMerchantDraft, listMerchantDrafts, merchantDraftsEnabled, merchantListingsEnabled, parseMerchantDraft, saveMerchantDraft, setMerchantListingPublication, submitMerchantDraft } from "@/lib/merchant-listing-draft";
 import { operatorSubjectPattern } from "@/lib/operator-subject";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -35,12 +35,25 @@ async function handle(request: NextRequest) {
       const withdrawn = await db.merchantListingDraft.updateMany({
         where: { ...where, withdrawnAt: null },
         data: { title: "", description: "", withdrawnAt: new Date(), creationFingerprint: null, lastEditId: null, submittedRevision: null,
-          reviewDecision: null, reviewedAt: null, reviewedBySubject: null },
+          reviewDecision: null, reviewedAt: null, reviewedBySubject: null, publishedAt: null },
       });
       if (!withdrawn.count && !await db.merchantListingDraft.findFirst({ where, select: { id: true } })) {
         return error("draft_unavailable", 404);
       }
       return new NextResponse(null, { status: 204, headers });
+    }
+
+    if (request.method === "PATCH" && payload.body.action === "publication") {
+      if (!merchantListingsEnabled()) return error("not_found", 404);
+      const { id, confirmed, revision, version, published } = payload.body;
+      if (confirmed !== true || typeof published !== "boolean" || typeof id !== "string" || !idPattern.test(id) ||
+          !Number.isInteger(revision) || revision < 0 || revision > 2147483647 ||
+          !Number.isInteger(version) || version < 0 || version >= 2147483647) {
+        return error("invalid_publication", 400);
+      }
+      const result = await setMerchantListingPublication(db, actor.id, { id, revision, version, published });
+      if (result.outcome === "saved") return NextResponse.json({ draft: result.draft }, { headers });
+      return result.outcome === "conflict" ? error("draft_state_changed", 409) : error("draft_unavailable", 404);
     }
 
     if (request.method === "PATCH" && payload.body.action === "submit") {

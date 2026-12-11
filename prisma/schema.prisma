@@ -145,6 +145,8 @@ model MerchantListingDraft {
   lastEditId String? @db.Uuid
   creationFingerprint String?
   submittedRevision Int?
+  publishedAt DateTime?
+  publicationVersion Int @default(0)
   reviewDecision MerchantListingDecision?
   reviewedAt DateTime?
   reviewedBySubject String? @db.Uuid

@@ -134,6 +134,8 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_INVENTORY_OPERATOR_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_MERCHANT_ONBOARDING_ENABLED: 'true',
   ESCAPADE_MERCHANT_DRAFTS_ENABLED: 'true',
+  ESCAPADE_MERCHANT_LISTINGS_ENABLED: 'true',
+  ESCAPADE_MERCHANT_LISTING_READER_SUBJECTS: users[1].id,
   ESCAPADE_MERCHANT_REVIEW_ENABLED: 'true',
   ESCAPADE_MERCHANT_REVIEW_SUBJECTS: reviewOperators[0].id,
   ESCAPADE_PRIVATE_GROUPS_ENABLED: 'true',
@@ -978,6 +980,12 @@ try {
   assert.deepEqual(await request(other, 'GET', merchantDraftPath, 200, undefined, otherMerchantSubject), { drafts: [], nextCursor: null });
   assert.deepEqual((await request(owner, 'GET', accountExport, 200, undefined, ownerSubject)).merchantListingDrafts, [merchantListing]);
   assert.deepEqual((await request(other, 'GET', accountExport, 200, undefined, otherMerchantSubject)).merchantListingDrafts, []);
+  const cohortListingPath = '/api/v1/merchant/listings';
+  const readCohortListings = () => request(other, 'GET', cohortListingPath, 200, undefined, otherMerchantSubject);
+  const publishListing = { action: 'publication', id: merchantListing.id, revision: 0, version: 0, published: true, confirmed: true };
+  await request(owner, 'GET', cohortListingPath, 404, undefined, ownerSubject);
+  assert.deepEqual(await readCohortListings(), { listings: [], nextCursor: null });
+  await request(owner, 'PATCH', merchantDraftPath, 409, publishListing, ownerSubject);
   const listingSubmission = { action: 'submit', id: merchantListing.id, expectedRevision: 0, confirmed: true };
   await request(other, 'PATCH', merchantDraftPath, 404, listingSubmission, otherMerchantSubject);
   await request(owner, 'PATCH', merchantDraftPath, 400, { ...listingSubmission, confirmed: false }, ownerSubject);
@@ -998,6 +1006,17 @@ try {
   assert.equal(reviewedListing.reviewDecision, 'APPROVED');
   assert.equal(typeof reviewedListing.reviewedAt, 'string');
   assert.equal('reviewedBySubject' in reviewedListing, false);
+  await request(other, 'PATCH', merchantDraftPath, 404, publishListing, otherMerchantSubject);
+  await request(owner, 'PATCH', merchantDraftPath, 400, { ...publishListing, confirmed: false }, ownerSubject);
+  const { draft: publishedListing } = await request(owner, 'PATCH', merchantDraftPath, 200, publishListing, ownerSubject);
+  assert.equal(publishedListing.publicationVersion, 1);
+  assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, publishListing, ownerSubject), { draft: publishedListing });
+  const publicListing = { id: merchantListing.id, title: listingDraft.title, description: listingDraft.description };
+  assert.deepEqual(await readCohortListings(), { listings: [publicListing], nextCursor: null });
+  await request(owner, 'PATCH', merchantDraftPath, 200, { ...publishListing, version: 1, published: false }, ownerSubject);
+  assert.deepEqual((await readCohortListings()).listings, []);
+  await request(owner, 'PATCH', merchantDraftPath, 409, publishListing, ownerSubject);
+  await request(owner, 'PATCH', merchantDraftPath, 200, { ...publishListing, version: 2 }, ownerSubject);
   const listingEdit = { ...listingDraft, id: merchantListing.id, expectedRevision: 0,
     operationId: crypto.randomUUID(), title: 'Edited private listing' };
   await request(other, 'PATCH', merchantDraftPath, 404, listingEdit, otherMerchantSubject);
@@ -1006,6 +1025,7 @@ try {
   assert.equal(editedListing.revision, 1);
   assert.equal(editedListing.submittedRevision, null);
   assert.equal(editedListing.reviewDecision, null);
+  assert.deepEqual((await readCohortListings()).listings, []);
   await request(inventoryOperator, 'PATCH', listingReviewPath, 409, listingDecision, inventoryOperatorSubject);
   await request(owner, 'PATCH', merchantDraftPath, 409, listingSubmission, ownerSubject);
   assert.deepEqual(await request(owner, 'PATCH', merchantDraftPath, 200, listingEdit, ownerSubject), { draft: editedListing });

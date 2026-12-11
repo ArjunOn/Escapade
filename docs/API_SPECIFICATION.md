@@ -203,3 +203,9 @@ GET /api/v1/merchant/listing-drafts lists up to 25 drafts owned by the caller, i
 ### Private merchant listing review
 
 GET /api/v1/operations/merchant-listing-reviews lists up to 25 undecided submissions with an optional after cursor. PATCH accepts id, revision, decision (APPROVED or DECLINED), and confirmed=true. The route requires the merchant reviewer scope and excludes the caller's own drafts. Decisions apply only to the submitted revision. An exact retry by the same reviewer returns 204. A stale or conflicting decision returns 409. The merchant can read the decision with their draft. Editing or withdrawing clears the decision, and approval grants no publication or inventory access.
+
+### Merchant listing publication for a controlled cohort
+
+When merchant listings are enabled, the owner can PATCH the draft with action=publication, id, revision, version (the current publicationVersion), published (a boolean), and confirmed=true. Publication requires approval of the current revision. A successful toggle increments publicationVersion. An exact retry of the last toggle returns the saved state. Editing or withdrawing removes the listing from the cohort view.
+
+GET /api/v1/merchant/listings requires the server-side listing reader cohort and a verified session with a matching X-Escapade-Subject. It returns at most 25 published listings with only id, title and description and supports an after cursor. ESCAPADE_MERCHANT_LISTINGS_ENABLED and ESCAPADE_MERCHANT_LISTING_READER_SUBJECTS control the feature and its audience.

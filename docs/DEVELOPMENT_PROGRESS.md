@@ -1674,3 +1674,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The merchant operations area links to a gated queue for submitted listings. Reviewers can confirm approval or decline for the displayed revision. The queue refreshes after decisions and stale responses. Merchants see the recorded status in their private draft list.
 - All 92 unit tests, scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. Chromium verified that the reviewer can cancel a pending confirmation, then approve the submission, and that the merchant sees the decision after navigation. Listing publication, verified merchant identity and live activation remain open.
+
+## M6 controlled merchant listing publication API
+
+- Owners can publish or unpublish an approved revision with confirmation and a publication version. Editing or withdrawing removes it from the cohort. Migration 55 enforces approval for published records. The default-off listing API returns only the title, description and ID to authenticated members of the configured reader cohort.
+- Scoped lint, production build, authenticated HTTP, and disposable PostgreSQL migration, schema parity and restore passed. HTTP covered cohort denial, ownership, approval and confirmation, publish replay, unpublish, stale replay denial, and removal on edit. Chromium and unit tests were not rerun. Merchant controls, the cohort catalog screen, and live release remain open.

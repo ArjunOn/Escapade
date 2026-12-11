@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { merchantOnboardingEnabled, parseBusinessName } from "./merchant-application.ts";
 
-export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true, reviewDecision: true, reviewedAt: true } as const;
+export const merchantDraftFields = { id: true, title: true, description: true, createdAt: true, revision: true, submittedRevision: true, reviewDecision: true, reviewedAt: true, publishedAt: true, publicationVersion: true } as const;
 type DraftInput = { title: string; description: string };
 
 function fingerprint(operationId: string, input: DraftInput) {
@@ -71,7 +71,7 @@ export function editMerchantDraft(db: Pick<PrismaClient, "$transaction">, userId
     if (draft.revision !== expectedRevision) return { outcome: "conflict" } as const;
     const updated = await tx.merchantListingDraft.update({
       where: { id }, data: { title, description, lastEditId: editId, revision: { increment: 1 },
-        submittedRevision: null, reviewDecision: null, reviewedAt: null, reviewedBySubject: null,
+        publishedAt: null, submittedRevision: null, reviewDecision: null, reviewedAt: null, reviewedBySubject: null,
         creationFingerprint: creationFingerprint ?? fingerprint(operationId, draft) }, select: merchantDraftFields,
     });
     return { outcome: "saved", draft: updated } as const;
@@ -91,5 +91,33 @@ export function submitMerchantDraft(db: Pick<PrismaClient, "$transaction">, user
     if (drafts.length) return { outcome: "submitted", draft: drafts[0] } as const;
     const exists = await tx.merchantListingDraft.count({ where });
     return { outcome: exists ? "conflict" : "unavailable" } as const;
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+export function merchantListingsEnabled() {
+  return merchantDraftsEnabled() && process.env.ESCAPADE_MERCHANT_LISTINGS_ENABLED === "true";
+}
+
+export function setMerchantListingPublication(db: Pick<PrismaClient, "$transaction">, userId: string,
+  input: { id: string; revision: number; version: number; published: boolean }) {
+  return db.$transaction(async tx => {
+    const application = await lockApprovedApplicant(tx, userId);
+    if (!application) return { outcome: "unavailable" } as const;
+    const { id, revision, version, published } = input;
+    const where = { id, applicationId: application.id, withdrawnAt: null };
+    const [draft] = await tx.merchantListingDraft.updateManyAndReturn({
+      where: { ...where, revision, reviewDecision: "APPROVED", publicationVersion: version,
+        publishedAt: published ? null : { not: null } },
+      data: { publishedAt: published ? new Date() : null, publicationVersion: { increment: 1 } },
+      select: merchantDraftFields,
+    });
+    if (draft) return { outcome: "saved", draft } as const;
+    const current = await tx.merchantListingDraft.findFirst({ where, select: merchantDraftFields });
+    if (!current) return { outcome: "unavailable" } as const;
+    if (current.revision === revision && current.reviewDecision === "APPROVED" &&
+        current.publicationVersion === version + 1 && Boolean(current.publishedAt) === published) {
+      return { outcome: "saved", draft: current } as const;
+    }
+    return { outcome: "conflict" } as const;
   }, { isolationLevel: "ReadCommitted" });
 }
