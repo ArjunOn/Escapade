@@ -1775,3 +1775,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Calendar import stops scanning recurrence periods once their earliest possible local start falls beyond UNTIL. A short sparse series no longer spends its expansion budget scanning later months, and a local date on the day after the UTC cutoff can still match the inclusive cutoff instant.
 - All 96 unit tests, scoped lint, and type checking passed. Regression coverage includes a file with 30 sparse monthly series and a UTC cutoff that falls on the preceding local calendar day in the UTC representation. Production build, HTTP, Chromium, and database checks were not rerun for this parser fix.
+
+## M3 repeat dates with explicit durations
+
+- Timed calendar repeat dates can specify an explicit end or a duration. A period on an existing recurrence replaces its end while preserving its import identity. Duplicate periods with different ends are rejected, and exclusions still take precedence.
+- All 97 unit tests, scoped lint, and type checking passed. Focused tests covered explicit ends, duplicate and invalid periods, exclusion, and a duration crossing a daylight-saving change. Production build, HTTP, Chromium, and database verification were not rerun for this parser change.

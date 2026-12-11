@@ -45,6 +45,31 @@ test('explicit recurring dates exclude, deduplicate, and identify occurrences in
   assert.equal(parsePlannerCalendar(calendar(event('series', start, end, ['RDATE:' + Array(101).fill('20261102T063000Z').join(',')]))), null);
 });
 
+test('period-valued repeat dates preserve their durations and occurrence identities', () => {
+  const period = event('period', ':20261101T090000Z', ':20261101T093000Z', [
+    'RRULE:FREQ=DAILY;COUNT=2',
+    'RDATE;VALUE=PERIOD:20261101T090000Z/PT45M,20261102T090000Z/20261102T103000Z,20261103T090000Z/PT2H',
+    'RDATE;VALUE=PERIOD:20261102T090000Z/PT90M',
+    'EXDATE:20261103T090000Z',
+  ]);
+  const invalid = event('invalid-period', ':20261101T090000Z', ':20261101T093000Z',
+    ['RDATE;VALUE=PERIOD:20261102T090000Z/20261102T080000Z']);
+  const conflicting = event('conflicting-period', ':20261101T090000Z', ':20261101T093000Z',
+    ['RDATE;VALUE=PERIOD:20261102T090000Z/PT1H,20261102T090000Z/PT2H']);
+  const zone = ';TZID=America/New_York:';
+  const shifted = event('calendar-day', zone + '20261030T090000', zone + '20261030T093000',
+    ['RDATE;TZID=America/New_York;VALUE=PERIOD:20261031T090000/P1D']);
+  const result = parsePlannerCalendar(calendar(period, invalid, conflicting, shifted));
+  assert.equal(result.skipped, 2);
+  const dates = uid => result.events.filter(row => row.uid === uid).map(({ startsAt, endsAt, occurrence }) => [startsAt, endsAt, occurrence]);
+  assert.deepEqual(dates('period'), [
+    ['2026-11-01T09:00:00.000Z', '2026-11-01T09:45:00.000Z', undefined],
+    ['2026-11-02T09:00:00.000Z', '2026-11-02T10:30:00.000Z', '2026-11-02T09:00:00.000Z'],
+  ]);
+  assert.deepEqual(dates('calendar-day').at(-1),
+    ['2026-10-31T13:00:00.000Z', '2026-11-01T14:00:00.000Z', '2026-10-31T13:00:00.000Z']);
+});
+
 test('individual recurring moves and cancellations preserve the original import identity', async () => {
   const base = event('series', ':20261101T063000Z', ':20261101T073000Z', ['RRULE:FREQ=DAILY;COUNT=3']);
   const moved = event('series', ':20261102T090000Z', ':20261102T100000Z', ['RECURRENCE-ID:20261102T063000Z']);

@@ -304,7 +304,9 @@ function calendarOccurrences(
     exclusions.add(excluded);
   }
   const explicitEnd = properties.get("DTEND");
-  for (const property of [...generated, ...extraDates]) {
+  const periodParameter = /;VALUE=PERIOD(?=;|$)/i;
+  const repeatPeriods = extraDates.filter(property => periodParameter.test(property.parameters));
+  for (const property of [...generated, ...extraDates.filter(property => !periodParameter.test(property.parameters))]) {
     const occurrence = key(property);
     if (!occurrence) return null;
     if (occurrences.has(occurrence)) continue;
@@ -323,6 +325,28 @@ function calendarOccurrences(
     if (!event) return null;
     const floatingStart = !base.allDay && instant(property, browserTimeZone)?.floating;
     occurrences.set(occurrence, { ...event, occurrence: floatingStart ? property.value : occurrence });
+  }
+  const periodEnds = new Map<string, string>();
+  for (const property of repeatPeriods) {
+    const [startValue, endValue, extra] = property.value.split("/");
+    if (base.allDay || !startValue || !endValue || extra !== undefined) return null;
+    const parameters = property.parameters.replace(periodParameter, "");
+    const periodStart = { parameters, value: startValue };
+    const start = instant(periodStart, browserTimeZone);
+    if (!start) return null;
+    const endsAt = /^\+?P/i.test(endValue)
+      ? timedDurationEnd(start, periodStart, { parameters: "", value: endValue })
+      : instant({ parameters, value: endValue }, browserTimeZone)?.iso;
+    if (!endsAt || endsAt <= start.iso) return null;
+    const previousEnd = periodEnds.get(start.iso);
+    if (previousEnd && previousEnd !== endsAt) return null;
+    periodEnds.set(start.iso, endsAt);
+    const previous = occurrences.get(start.iso);
+    occurrences.set(start.iso, previous ? { ...previous, endsAt } : {
+      uid: base.uid, title: base.title, startsAt: start.iso, endsAt, timeZone: start.timeZone,
+      occurrence: start.floating ? startValue : start.iso,
+      ...(start.floating && { floatingTimeZone: browserTimeZone }),
+    });
   }
   const replacements = new Map<string, { replacement: Map<string, Property>; range: boolean }>();
   for (const { properties: replacement, unsupported } of overrides) {
