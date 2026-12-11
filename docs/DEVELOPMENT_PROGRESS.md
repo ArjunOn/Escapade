@@ -1704,3 +1704,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The browser checks for an existing edit, cancellation or completion and enqueues a new update in the same IndexedDB transaction for that account and slot. The planner hides competing actions while the update is pending. Existing conflicted entries remain reviewable.
 - Scoped lint, production build, authenticated HTTP, Chromium and disposable PostgreSQL migration and restore passed. Chromium checked the pending cancellation controls and stale replay recovery. A JSX error was fixed and a later reservation fixture timeout did not recur on the full rerun. Simultaneous tab submission and unit tests were not run.
+
+## M7 two-tab verification of queued slot updates
+
+- Chromium opened the same activity in two tabs sharing one account and browser profile. One tab staged an edit while the other queued a cancellation. The stale editor then tried to submit and displayed the pending-update message. IndexedDB contained only the cancellation for the activity. The existing stale-replay checks continued through recovery.
+- Scoped lint, production build, authenticated HTTP, Chromium, and disposable PostgreSQL migration and restore passed. This checkpoint changed the fixture and documentation. Simultaneous writes and unit tests were not rerun.

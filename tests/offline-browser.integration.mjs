@@ -56,14 +56,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       if (message.error) command.reject(new Error(message.error.message));
       else command.resolve(message.result);
     });
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
       const id = ++nextId;
       const timer = setTimeout(() => { commands.delete(id); reject(new Error(method + ' timed out')); }, 10000);
       commands.set(id, { resolve, reject, timer });
-      socket.send(JSON.stringify({ id, method, params }));
+      socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
-    async function evaluate(expression) {
-      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    async function evaluate(expression, sessionId) {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
       return result.result?.value;
     }
@@ -565,6 +565,22 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate(`Boolean(${hasSavedSlot})`), false);
     await openPlannerAs(0);
     await until(() => evaluate(hasSavedSlot), 'slot rendered for cancellation');
+    const { targetId: competingTab } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId: competingSession } = await send('Target.attachToTarget', { targetId: competingTab, flatten: true });
+    const inCompetingTab = expression => evaluate(expression, competingSession);
+    await send('Network.enable', {}, competingSession);
+    await send('Network.setBlockedURLs', { urls: ['https://*'] }, competingSession);
+    await send('Page.navigate', { url: origin + '/planner' + await evaluate('location.search') }, competingSession);
+    await until(() => inCompetingTab(hasSavedSlot), 'second tab loaded the same activity before queueing');
+    await until(() => inCompetingTab(`(() => {
+      if (document.querySelector('form[aria-label="Edit synced activity"]')) return true;
+      const row = [...${schedule}.querySelectorAll("li")].find(item => item.querySelector("p")?.textContent === ${JSON.stringify(title)});
+      const button = [...(row?.querySelectorAll("button") ?? [])].find(item => item.textContent.trim() === "Edit activity");
+      if (!button || button.disabled) return false;
+      button.click();
+      return Boolean(document.querySelector('form[aria-label="Edit synced activity"]'));
+    })()`), 'second tab staged an activity edit');
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] }, competingSession);
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
     await until(() => evaluate(`${schedule}.textContent.includes("Queue cancellation")`), 'offline cancellation action');
@@ -578,6 +594,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       ![...(${pendingCancellationRow}).querySelectorAll("button")]
         .some(button => ["Edit activity", "Queue completion", "Queue cancellation"].includes(button.textContent.trim()))`),
       'a queued cancellation prevents competing controls for the same slot');
+    try {
+      await inCompetingTab(`document.querySelector('form[aria-label="Edit synced activity"] button[type="submit"]').click()`);
+      await until(() => inCompetingTab(`${schedule}?.textContent.includes("An update is already pending for this activity in this browser.")`),
+        'stale tab cannot enqueue an edit over the pending cancellation');
+      assert.deepEqual((await queue()).filter(row => row.slotId === cancellation.slotId).map(row => row.kind), ['cancel']);
+    } finally {
+      await send('Target.closeTarget', { targetId: competingTab });
+    }
     assert.equal(cancellation.subject, fixture.users[0].id);
     assert.equal(cancellation.version, 1);
     const beforeCancellation = (await fixture.verify(title, day))[0];
