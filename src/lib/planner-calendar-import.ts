@@ -117,19 +117,14 @@ function readEvent(properties: Map<string, Property>, browserTimeZone?: string):
 
 const weekDays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
-function weeklyOffset(wallDate: string, interval: number, byDay?: string, weekStart = "MO") {
+function weeklyOffsets(wallDate: string, byDay?: string, weekStart = "MO") {
   const baseDay = new Date(wallDate).getUTCDay();
   const startOfWeek = weekDays.indexOf(weekStart);
   const weekdays = byDay ? byDay.split(",").map(day => weekDays.indexOf(day)) : [baseDay];
   if (startOfWeek < 0 || weekdays.some(day => day < 0) || !weekdays.includes(baseDay)) return null;
   const relative = (day: number) => (day - startOfWeek + 7) % 7;
-  const offsets = [...new Set(weekdays.map(relative))].sort((a, b) => a - b);
   const baseOffset = relative(baseDay);
-  const firstPosition = offsets.indexOf(baseOffset);
-  return (index: number) => {
-    const position = firstPosition + index;
-    return Math.floor(position / offsets.length) * interval * 7 + offsets[position % offsets.length] - baseOffset;
-  };
+  return [...new Set(weekdays.map(day => relative(day) - baseOffset))].sort((a, b) => a - b);
 }
 
 type MonthlyWeekday = { weekday: number; ordinal: number };
@@ -201,7 +196,8 @@ function ruleDates(
   const monthDayRule = fields.get("BYMONTHDAY");
   const positionFields = fields.get("BYSETPOS")?.split(",");
   if (monthDayRule && !usesMonthFilters) return null;
-  if (positionFields && (!usesMonthFilters || (!monthFields && !monthDayRule && !byDay) ||
+  const weekly = frequency === "WEEKLY";
+  if (positionFields && ((!usesMonthFilters && !weekly) || (!monthFields && !monthDayRule && !byDay) ||
       positionFields.some(value => !/^[+-]?[1-9]\d{0,2}$/.test(value) || Math.abs(Number(value)) > 366))) return null;
   const dayFields = monthDayRule?.split(",");
   if (dayFields?.some(day => !/^[+-]?(?:[1-9]|[12]\d|3[01])$/.test(day))) return null;
@@ -235,18 +231,29 @@ function ruleDates(
     return positions ? selectPositions(candidates.filter(positionKey), positions) : candidates;
   };
   const monthBased = frequency === "MONTHLY" || frequency === "YEARLY";
-  if ((monthDayRule || monthlyWeekdays.length || positions) && !periodDates(0)?.includes(wallDate)) return null;
+  const weekOffsets = weekly ? weeklyOffsets(wallDate, byDay, weekStart) : null;
+  if (weekly && !weekOffsets) return null;
+  const weekPositionDates = (dates: (string | null)[]) => selectPositions(dates.filter((date): date is string =>
+    Boolean(date && (!filterMonths || selectedMonths.has(Number(date.slice(5, 7)))) && positionKey(date))), positions);
+  if ((monthDayRule || monthlyWeekdays.length || (positions && monthBased)) && !periodDates(0)?.includes(wallDate)) return null;
+  if (weekOffsets && positions && !weekPositionDates(weekOffsets.map(day => shiftCalendarDate(wallDate, day))).includes(wallDate)) return null;
   const dates: Property[] = [];
-  const offset = frequency === "WEEKLY" ? weeklyOffset(wallDate, Number(interval), byDay, weekStart)
-    : (index: number) => index * Number(interval);
-  if (!offset) return null;
   const limit = count ? Number(count) : 101;
   for (let index = 0; dates.length + 1 < limit; index++) {
-    const step = offset(index);
-    const days = monthBased ? periodDates(step) : [shiftCalendarDate(wallDate, step)];
+    const step = index * Number(interval);
+    const days = monthBased ? periodDates(step) : weekOffsets
+      ? weekOffsets.map(day => shiftCalendarDate(wallDate, step * 7 + day))
+      : [shiftCalendarDate(wallDate, step)];
     if (!days) return last ? dates : null;
     if (!monthBased && !spendWork(1 + days.length)) return null;
-    for (const date of days) {
+    if (weekOffsets && positions && !days.some(Boolean)) return last ? dates : null;
+    if (weekOffsets && positions && last) {
+      // A local start can fall on the preceding UTC date. Leave that margin before stopping an empty week.
+      const earliest = days[0];
+      const dayBefore = earliest && shiftCalendarDate(earliest, -1);
+      if (dayBefore && dayBefore > last.slice(0, 10)) return dates;
+    }
+    for (const date of weekOffsets && positions ? weekPositionDates(days) : days) {
       if (!date) return last ? dates : null;
       if (date <= wallDate) continue;
       const matchesMonth = !filterMonths || selectedMonths.has(Number(date.slice(5, 7)));

@@ -1745,3 +1745,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - The local calendar importer accepts BYMONTH on daily, weekly, and monthly rules. Matching months filter the original interval sequence and count only admitted occurrences. Yearly month selection keeps its existing behavior.
 - All 94 unit tests, scoped lint, and type checking passed. Focused tests covered cross-year weekly intervals, daily weekday intersections, monthly last-day selection, inclusive cutoffs, and invalid fields. The production build, HTTP, Chromium, and database verifier were not rerun for these parser cases.
+
+## M3 weekly calendar recurrence positions
+
+- The local calendar importer accepts BYSETPOS on weekly rules. Positions select matching dates within the week defined by WKST and honor weekday and month filters. Missing or ambiguous local start times are skipped before selection.
+- All 95 unit tests, scoped lint, and standalone type checking passed. Focused tests covered alternate week starts, fortnightly intervals, month edges, inclusive cutoffs, and a daylight-saving gap. Production build, HTTP, Chromium and database verification were not rerun for this parser slice.

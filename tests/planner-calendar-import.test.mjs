@@ -205,6 +205,23 @@ test('weekly weekday rules use the configured week start for interval and count'
   assert.deepEqual(days('sunday'), ['2026-11-04', '2026-11-15', '2026-11-18']);
 });
 
+test('weekly positions honor week start, month filters, and invalid local times', () => {
+  const make = (uid, start, rule) => event(uid, ':' + start + 'T090000Z', ':' + start + 'T093000Z', ['RRULE:' + rule]);
+  const zone = ';TZID=America/New_York:';
+  const result = parsePlannerCalendar(calendar(
+    make('sunday-start', '20261030', 'FREQ=WEEKLY;INTERVAL=2;COUNT=3;BYDAY=FR,SU;WKST=SU;BYSETPOS=-1'),
+    make('monday-start', '20261030', 'FREQ=WEEKLY;COUNT=3;BYDAY=FR,SU;BYSETPOS=-1'),
+    make('month-filter', '20261130', 'FREQ=WEEKLY;BYDAY=MO,FR;BYMONTH=11,1;BYSETPOS=-1;UNTIL=20261231T090000Z'),
+    event('spring-gap', zone + '20260301T023000', zone + '20260301T030000',
+      ['RRULE:FREQ=WEEKLY;BYDAY=SA,SU;BYSETPOS=-1;COUNT=3']),
+  ));
+  assert.equal(result.skipped, 1);
+  const starts = uid => result.events.filter(row => row.uid === uid).map(row => row.startsAt);
+  assert.deepEqual(starts('sunday-start'), ['2026-10-30T09:00:00.000Z', '2026-11-13T09:00:00.000Z', '2026-11-27T09:00:00.000Z']);
+  assert.deepEqual(starts('month-filter'), ['2026-11-30T09:00:00.000Z']);
+  assert.deepEqual(starts('spring-gap'), ['2026-03-01T07:30:00.000Z', '2026-03-07T07:30:00.000Z', '2026-03-15T06:30:00.000Z']);
+});
+
 test('daily rules skip unavailable local starts without losing later occurrences', () => {
   const zoned = ';TZID=America/New_York:';
   const spring = event('spring', zoned + '20260307T023000', zoned + '20260307T030000', ['RRULE:FREQ=DAILY;COUNT=3']);
