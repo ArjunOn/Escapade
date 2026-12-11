@@ -253,7 +253,7 @@ export default function Dashboard() {
         availabilityWindows: availabilityWindows || [],
       }, 4, signal);
       if (!signal.aborted) setRanking({ userId: user.id, events: results });
-    } catch (_) {}
+    } catch {}
   }, [user?.id, userProfile, budgetRemaining, availabilityWindows]);
 
   useEffect(() => {

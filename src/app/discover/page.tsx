@@ -163,7 +163,7 @@ export default function DiscoverPage() {
     try {
       const res = await fetch(`/api/events?${p}`);
       if (res.ok) { const d = await res.json(); setEvents(d.events || []); }
-    } catch (_) {}
+    } catch {}
     finally { setLoading(false); }
   }, [freeOnly, maxCost, category, lat, lng]);
 

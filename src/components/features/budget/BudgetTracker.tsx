@@ -5,8 +5,7 @@ import { useState, useMemo } from "react";
 import { useAppStore } from "@/store";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { Trash2, Edit2, Plus, Save, X, Check } from "lucide-react";
-import { cn } from "@/lib/utils";
-import type { Category, Expense } from "@/lib/types";
+import type { Category } from "@/lib/types";
 
 const CAT_COLORS: Record<string, string> = {
   Events: "#1a73e8", Relaxation: "#60a5fa", Social: "#34d399",

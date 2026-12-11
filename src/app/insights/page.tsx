@@ -6,7 +6,7 @@ import { sumUsd } from "@/lib/usd-budget";
 import { useMemo } from "react";
 import { useAppStore } from "@/store";
 import {
-  BarChart2, TrendingUp, CheckCircle2, DollarSign, Zap,
+  BarChart2, CheckCircle2, DollarSign, Zap,
   Flame, Trophy, Target, Calendar, Star
 } from "lucide-react";
 import {

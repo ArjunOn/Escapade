@@ -7,7 +7,7 @@ import { SyncedBudgetPanel } from "@/components/features/budget/SyncedBudgetPane
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
-import { Plus, Trash2, DollarSign, TrendingDown, Edit2, Check, X } from "lucide-react";
+import { Plus, Trash2, DollarSign, Edit2, Check, X } from "lucide-react";
 import { format } from "date-fns";
 import type { Category } from "@/lib/types";
 

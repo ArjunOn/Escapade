@@ -48,7 +48,7 @@ try {
     env,
   });
   console.log("\n✅ Schema pushed successfully!");
-} catch (e) {
+} catch {
   console.error("\n❌ Push failed");
   process.exit(1);
 }

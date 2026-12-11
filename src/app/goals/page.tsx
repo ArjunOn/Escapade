@@ -294,7 +294,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
         const data = await res.json();
         setGoals(data.goals || []);
       }
-    } catch (_) {}
+    } catch {}
     finally { setLoading(false); }
   }, [signedIn]);
 

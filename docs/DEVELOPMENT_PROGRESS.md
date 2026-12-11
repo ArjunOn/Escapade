@@ -1730,3 +1730,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Verified candidate fd8f89e411c3e2eda741fa2707b000a69c363ddf on Windows with Node 22.12.0 and npm 11.12.0. Repository-wide npm run lint exited zero with 15 warnings and no errors. npm run type-check exited zero, and all 92 unit tests passed.
 - The full local verifier exited zero. It built the production app, ran the authenticated HTTP and Chromium workflows together, and verified all 56 migrations, schema parity, and disposable backup and restore. The run included the merchant catalog shutdown rehearsal, group reviewer removal, two-tab planner contention, and availability revocation retry.
 - This checkpoint records local evidence. Hosted CI, deployed identity and roles, external service verification, and release authorization remain open.
+
+## M0 repository lint cleanup
+
+- Removed unused imports, catch bindings and one obsolete ESLint directive. Repository lint passed with zero errors and five warnings, down from fifteen. The remaining warnings concern the landing-page image element, the unused BudgetTracker compact prop, and unused parameters in feature-tier stubs.
+- Standalone type checking and all 92 unit tests passed. Production build, HTTP, Chromium and database checks were not rerun for this cleanup.
