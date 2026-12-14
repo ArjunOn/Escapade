@@ -1,146 +1,214 @@
 "use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/contexts/AuthContext';
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Mail, Lock, AlertCircle } from 'lucide-react';
-import Link from 'next/link';
-import { validateSigninForm } from '@/lib/validation';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
+import { useAppStore } from "@/store";
+import { Compass, Mail, Lock, AlertCircle, X, Eye, EyeOff, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { validateEmail } from "@/lib/validation";
+import { cn } from "@/lib/utils";
 
 interface LoginModalProps {
-    isOpen: boolean;
-    onClose: () => void;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
 export function LoginModal({ isOpen, onClose }: LoginModalProps) {
-    const router = useRouter();
-    const { signIn, loading } = useAuth();
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-    const [error, setError] = useState('');
+  const router = useRouter();
+  const { signIn, loading } = useAuth();
+  const { userProfile } = useAppStore();
 
-    const handleLogin = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError('');
-        setErrors({});
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
+  const [noAccountFound, setNoAccountFound] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-        // Validate form
-        const validation = validateSigninForm(email, password);
-        if (!validation.valid) {
-            setErrors(validation.errors);
-            return;
-        }
+  if (!isOpen) return null;
 
-        try {
-            await signIn(email, password);
-            onClose();
-            // Wait for session to be established
-            await new Promise(resolve => setTimeout(resolve, 500));
-            // Use window.location for hard redirect
-            window.location.href = '/dashboard';
-        } catch (err: any) {
-            setError(err.message || 'Failed to sign in');
-        }
-    };
+  const handleEmailChange = (v: string) => {
+    setEmail(v);
+    setNoAccountFound(false);
+    if (errors.email && v) {
+      const check = validateEmail(v);
+      if (check.valid) setErrors(e => ({ ...e, email: undefined }));
+    }
+  };
 
-    return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-md bg-gradient-to-br from-indigo-50 via-white to-purple-50 border-gray-200 shadow-xl overflow-hidden p-0 gap-0">
-                <div className="p-8 pb-4 flex flex-col items-center">
-                    <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center mb-6 shadow-sm">
-                        <Lock className="w-6 h-6 text-white" />
-                    </div>
-                    <DialogHeader className="space-y-2 text-center">
-                        <DialogTitle className="text-3xl font-bold text-gray-900">Welcome Back</DialogTitle>
-                        <DialogDescription className="text-gray-600">
-                            Sign in to continue planning your weekends
-                        </DialogDescription>
-                    </DialogHeader>
-                </div>
+  const validate = () => {
+    const next: typeof errors = {};
+    const emailCheck = validateEmail(email);
+    if (!emailCheck.valid) next.email = emailCheck.error;
+    if (!password) next.password = "Password is required";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
-                <form onSubmit={handleLogin} className="p-8 pt-4">
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="modal-email" className="text-sm font-semibold text-gray-700">Email</Label>
-                            <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                <Input
-                                    id="modal-email"
-                                    placeholder="you@example.com"
-                                    type="email"
-                                    required
-                                    value={email}
-                                    onChange={e => {
-                                        setEmail(e.target.value)
-                                        setErrors({ ...errors, email: undefined })
-                                    }}
-                                    className={`pl-10 h-12 bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 ${errors.email ? 'border-red-300 bg-red-50' : ''}`}
-                                />
-                            </div>
-                            {errors.email && (
-                                <p className="text-xs text-red-600 mt-1">{errors.email}</p>
-                            )}
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="modal-password" className="text-sm font-semibold text-gray-700">Password</Label>
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                                <Input
-                                    id="modal-password"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    required
-                                    value={password}
-                                    onChange={e => {
-                                        setPassword(e.target.value)
-                                        setErrors({ ...errors, password: undefined })
-                                    }}
-                                    className={`pl-10 h-12 bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 ${errors.password ? 'border-red-300 bg-red-50' : ''}`}
-                                />
-                            </div>
-                            {errors.password && (
-                                <p className="text-xs text-red-600 mt-1">{errors.password}</p>
-                            )}
-                        </div>
+  const handleClose = () => {
+    setEmail("");
+    setPassword("");
+    setErrors({});
+    setNoAccountFound(false);
+    onClose();
+  };
 
-                        {error && (
-                            <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-                                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                                <p>{error}</p>
-                            </div>
-                        )}
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNoAccountFound(false);
+    setErrors({});
+    if (!validate()) return;
 
-                        <Button 
-                            type="submit"
-                            className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold text-base mt-4" 
-                            disabled={loading}
-                        >
-                            {loading ? "Signing in..." : "Sign In"}
-                        </Button>
-                    </div>
-                </form>
+    setSubmitting(true);
+    try {
+      await signIn(email, password);
+      handleClose();
+      setTimeout(() => {
+        router.replace(userProfile?.onboardingCompleted ? "/" : "/onboarding");
+      }, 200);
+    } catch (err: any) {
+      const code = err?.code ?? "";
+      if (code === "invalid_credentials") {
+        setNoAccountFound(true);
+        setErrors({ form: err.message });
+      } else {
+        setErrors({ form: err.message || "Sign in failed — please try again." });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-                <DialogFooter className="flex flex-col space-y-4 p-8 pt-4 border-t border-gray-200 bg-gray-50">
-                    <p className="text-sm text-center text-gray-600">
-                        New user?{' '}
-                        <Link href="/signup" onClick={onClose} className="text-primary font-semibold hover:underline">
-                            Sign up
-                        </Link>
-                    </p>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
+  const isLoading = loading || submitting;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-[var(--color-surface)] rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-[var(--color-border)]">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)]">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-[var(--color-primary)] flex items-center justify-center">
+              <Compass className="w-4 h-4 text-white" />
+            </div>
+            <span className="text-sm font-semibold text-[var(--color-text-primary)]">Sign in to Escapade</span>
+          </div>
+          <button onClick={handleClose} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
+            <X className="w-4 h-4 text-[var(--color-text-muted)]" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          {/* Generic error */}
+          {errors.form && !noAccountFound && (
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <p>{errors.form}</p>
+            </div>
+          )}
+
+          {/* No account found */}
+          {noAccountFound && (
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
+              <div className="flex items-start gap-2.5 text-amber-800 text-sm">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <p>No account found with these credentials. Try creating a new account.</p>
+              </div>
+              <Link
+                href={`/signup?email=${encodeURIComponent(email)}`}
+                onClick={handleClose}
+                className="flex items-center justify-center gap-2 w-full py-2 rounded-lg bg-amber-700 text-white text-sm font-medium hover:bg-amber-800 transition-colors"
+              >
+                <UserPlus className="w-4 h-4" /> Create a free account
+              </Link>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {/* Email */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-[var(--color-text-secondary)]">Email</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => handleEmailChange(e.target.value)}
+                  placeholder="you@example.com"
+                  className={cn(
+                    "w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
+                    errors.email
+                      ? "border-red-400 focus:ring-red-300"
+                      : "border-[var(--color-border)] focus:ring-[var(--color-primary)]"
+                  )}
+                />
+              </div>
+              {errors.email && (
+                <p className="text-xs text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" /> {errors.email}
+                </p>
+              )}
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-[var(--color-text-secondary)]">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={e => {
+                    setPassword(e.target.value);
+                    if (errors.password && e.target.value) setErrors(er => ({ ...er, password: undefined }));
+                  }}
+                  placeholder="••••••••"
+                  className={cn(
+                    "w-full pl-9 pr-10 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-colors",
+                    errors.password
+                      ? "border-red-400 focus:ring-red-300"
+                      : "border-[var(--color-border)] focus:ring-[var(--color-primary)]"
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {errors.password && (
+                <p className="text-xs text-red-600 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" /> {errors.password}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-2.5 rounded-xl bg-[var(--color-primary)] text-white text-sm font-semibold hover:bg-[var(--color-primary-dark)] transition-colors disabled:opacity-60"
+            >
+              {isLoading ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+
+          <p className="text-center text-sm text-[var(--color-text-secondary)]">
+            No account?{" "}
+            <Link
+              href="/signup"
+              onClick={handleClose}
+              className="text-[var(--color-primary)] font-semibold hover:underline"
+            >
+              Sign up free
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 }

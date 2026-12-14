@@ -1,193 +1,257 @@
-## Escapade · Weekend Companion
+# Escapade — Your Weekend Event Companion
 
-Escapade is a lifestyle productivity + budget hybrid for weekends. It helps you:
+> Discover real local events, plan your time, track your budget, and set goals — powered by Eventbrite, Ticketmaster, and AI.
 
-- Plan gentle, realistic weekends
-- See your money and time in one place
-- Discover activities that fit your vibe and budget
-- Track streaks, scores, and habits over time
-- Prepare for a future AI assistant that can co-plan with you
+Live at: **[escapade-delta.vercel.app](https://escapade-delta.vercel.app)**
 
-### Vision
+---
 
-- **Time**: Treat weekends as a limited, precious resource instead of an afterthought.
-- **Money**: Make spending feel intentional and kind rather than restrictive.
-- **Energy**: Balance social, active, and restorative time.
-- **AI-ready**: All key flows are wired through services so an AI layer can plug in later.
+## What It Does
 
-## Architecture
+| Feature | Description |
+|---|---|
+| **Discover** | Live events from Eventbrite & Ticketmaster near your location |
+| **Planner** | Weekly calendar view — add events, check in, track what you did |
+| **Budget** | Set a weekly spending goal and log expenses by category |
+| **Goals** | Short-term and long-term goals with progress tracking |
+| **AI Planner** | Chat with an AI that knows your budget, vibe, and local events |
+| **Journal** | Capture moods and memories after weekends |
+| **Insights** | Spending charts and activity streaks |
+| **Weather** | 7-day forecast on the planner, rain warnings for outdoor events |
+| **Dark mode** | System-aware toggle, persisted to localStorage |
+| **PWA** | Installable on mobile and desktop |
 
-- **Next.js App Router** (`src/app`)
-  - `page.tsx` / `dashboard/` – lifestyle dashboard, smart suggestions, streaks, and quick stats
-  - `planner/` – weekend planner
-  - `budget/` – budget tracker and breakdowns
-  - `discover/` – activity discovery with matching
-  - `insights/` – historical trends, averages, diversity, and scores
-  - `ai/` – natural-language AI companion scaffold
-- **Design system**
-  - Inter font, light palette (`#F9FAFB` background, `#3AAFA9` primary, `#FF6F61` accent, `#475569` text)
-  - Card radius `20px`, soft shadows, and glass components in `globals.css`
-- **Domain & state**
-  - `src/lib/types.ts` – core domain models (activities, expenses, weekends, history, user profile)
-  - `src/lib/store.ts` – persisted Zustand store for accounts and active user state
-  - `src/store/index.ts` + `src/types/index.ts` – clean imports for UI layer
-- **Business logic layers**
-  - `src/lib/analytics.ts` – weekend summaries, budget accuracy, diversity scores, engagement metrics
-  - `src/lib/gamification.ts` – weekend score, streaks, and badge logic
-  - `src/lib/recommendation-engine.ts` – rule-based recommendations using budget, hours, and preferences
-  - `src/services/*` – thin service layer (`analytics-service`, `gamification-service`, `recommendation-service`)
-- **Data & persistence**
-  - `prisma/schema.prisma` – Postgres schema for users, weekends, activities, planned_activities, budget_logs, engagement_metrics, ai_logs
-  - `src/lib/db.ts` – Prisma client
+---
 
 ## Tech Stack
 
-- **Framework**: Next.js (App Router, React 19)
-- **Styling**: Tailwind CSS v4 + custom design tokens
-- **UI kit**: Shadcn-style components
-- **State Management**: Zustand (persisted per user)
-- **Charts**: Recharts
-- **Database**: PostgreSQL via Prisma (schema + client included)
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 15 (App Router, TypeScript) |
+| Auth | Supabase Auth (email/password, session cookies via `@supabase/ssr`) |
+| Database | Supabase PostgreSQL + Prisma ORM |
+| State | Zustand (persisted, client-side) |
+| Styling | Tailwind CSS + CSS variables design system |
+| AI | Claude API (Anthropic) via `@anthropic-ai/sdk` |
+| Events | Eventbrite API + Ticketmaster Discovery API |
+| Weather | Open-Meteo API (free, no API key) |
+| Geocoding | Nominatim / OpenStreetMap (free, no API key) |
+| Deployment | Vercel (Hobby plan) |
+| Icons | Lucide React |
 
-## Getting Started
+---
 
-1. **Install dependencies**:
+## Project Structure
 
-   ```bash
-   npm install
-   ```
+```
+src/
+├── app/                        # Next.js App Router pages
+│   ├── page.tsx                # Dashboard (authenticated) / Landing (unauthenticated)
+│   ├── login/page.tsx          # Sign-in page
+│   ├── signup/page.tsx         # Account creation page
+│   ├── onboarding/page.tsx     # First-run setup (location, vibe, budget)
+│   ├── discover/page.tsx       # Event discovery map/feed
+│   ├── planner/page.tsx        # Weekly planner with weather strip
+│   ├── goals/page.tsx          # Goals tracking
+│   ├── budget/page.tsx         # Budget tracker
+│   ├── ai/page.tsx             # AI weekend planner chat
+│   ├── insights/page.tsx       # Charts and streaks
+│   ├── journal/page.tsx        # Weekend journal
+│   ├── saved/page.tsx          # Saved events
+│   ├── events/[id]/page.tsx    # Public event detail page (shareable)
+│   └── api/                    # API routes
+│       ├── events/route.ts     # Fetch nearby events (Eventbrite + Ticketmaster)
+│       ├── events/ingest/      # Cron job: ingest events into DB
+│       ├── goals/route.ts      # Goals CRUD
+│       ├── goals/[id]/route.ts
+│       ├── ai/plan-weekend/    # AI planner endpoint
+│       └── user/profile/       # User profile sync
+├── components/
+│   ├── layout/                 # Navbar, MobileBottomNav, RouteGuard
+│   ├── features/               # LoginModal, BudgetTracker, ProfileModal, etc.
+│   └── ui/                     # Shared components (Toast, DarkModeToggle, etc.)
+├── contexts/
+│   └── AuthContext.tsx         # Auth state + signIn / signUp / signOut
+├── lib/
+│   ├── auth-service.ts         # Supabase auth wrapper with typed errors
+│   ├── db.ts                   # Prisma client singleton
+│   ├── store.ts                # Zustand store
+│   ├── types.ts                # Shared TypeScript types
+│   ├── validation.ts           # Email, password, username validators
+│   ├── supabase/
+│   │   ├── client.ts           # Browser Supabase client
+│   │   ├── server.ts           # Server Supabase client (RSC / Route Handlers)
+│   │   └── middleware.ts       # Session refresh middleware
+│   └── utils.ts                # cn() and misc helpers
+├── services/
+│   ├── eventbrite-service.ts
+│   ├── ticketmaster-service.ts
+│   ├── weather-service.ts      # Open-Meteo integration
+│   └── ai-provider.ts
+└── middleware.ts               # Next.js middleware (session refresh)
 
-2. **Set up the database**:
+prisma/
+└── schema.prisma               # DB schema: User, Goal, ExternalEvent, Activity, etc.
 
-   ```bash
-   npx prisma migrate dev
-   npx prisma db seed   # optional once you add a seed script
-   ```
+scripts/
+├── setup.js                    # One-time DB setup helper
+└── push-schema.js              # Prisma schema push workaround for local dev
+```
 
-   Configure `DATABASE_URL` in `.env` (PostgreSQL).
+---
 
-3. **Run the development server**:
+## Authentication Flow
 
-   ```bash
-   npm run dev
-   ```
+Escapade uses **Supabase Auth** with email/password.
 
-4. Open `http://localhost:3000` in your browser.
+### Sign In (`/login`)
+1. User enters email + password (both validated client-side before submission)
+2. Calls `supabase.auth.signInWithPassword()`
+3. On success → redirects to `/` (or `/onboarding` if first time)
+4. On **"Invalid login credentials"** → shows amber banner:
+   - "No account found with these credentials"
+   - CTA button: **"Create a free account"** (pre-fills email on `/signup`)
+5. All errors surface inline on the relevant field or as a banner
 
-## Behavioral Design
+### Sign Up (`/signup`)
+1. User enters name, email, password (with strength meter), confirm password
+2. Client-side validation via `validateSignupForm()`:
+   - Email format check
+   - Password: min 8 chars, at least one letter + one number
+   - Name: 3–20 chars, alphanumeric + underscores
+   - Passwords match
+3. Calls `supabase.auth.signUp()` (email confirmation is **disabled** in Supabase settings)
+4. On success → redirects to `/onboarding`
+5. On **email already registered** → shows blue banner with "Sign in instead" CTA
 
-- **Soft constraints**: Progress bars and scores without harsh failure states.
-- **Gentle nudges**: Copy and visuals encourage reflection rather than guilt.
-- **Badges & streaks**: Explorer, Budget Master, and Consistent Planner badges are computed by the gamification layer and surfaced in insights.
-- **Discover → Plan → Reflect loop**: Discover ideas, plan them, track spend, then look back via insights.
+### Session Management
+- Sessions are maintained via HttpOnly cookies (`@supabase/ssr`)
+- `middleware.ts` silently refreshes tokens on every request
+- `AuthContext` listens to `onAuthStateChange` and syncs with Zustand store
 
-## SaaS & Monetization Roadmap
+---
 
-- **Stripe-ready**: App is structured so that subscription checks can be added in the services layer and/or middleware.
-- **Feature gating**:
-  - Good candidates for premium tiers:
-    - Deep insights (`/insights`)
-    - Advanced recommendations and AI companion (`/ai`)
-    - Exporting history and advanced analytics
-- **Role-based access**:
-  - Future `User` model extensions (role field, team/weekend-sharing) can plug into the Prisma schema without breaking existing tables.
+## Environment Variables
 
-## AI Integration Plan
-
-- **Recommendation engine**: Already rule-based and encapsulated in `src/lib/recommendation-engine.ts`.
-- **AI companion**:
-  - `src/app/ai/page.tsx` calls the recommendation engine and is wired so you can replace the mock handler with a real API call.
-  - Add a Next.js route (e.g. `/api/ai/plan-weekend`) that:
-    - Accepts natural language input
-    - Uses the same context (profile, activities, expenses, budget)
-    - Calls OpenAI (or other provider) and shapes results into activity suggestions and budget hints.
-- **Analytics & logs**:
-  - `AiLog` table in Prisma is ready to store prompts/responses for observability and future tuning.
-
-## 🚀 Production Deployment
-
-### Prerequisites
-- Supabase account and project
-- Vercel account
-- GitHub repository
-
-### Environment Variables
-
-Create a `.env.local` file based on `.env.example`:
+Create `.env.local` in the project root:
 
 ```env
-# Database (from Supabase)
-DATABASE_URL=postgresql://...
-DIRECT_URL=postgresql://...
-
 # Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://[project-ref].supabase.co
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+DATABASE_URL=postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true
+DIRECT_URL=postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+
+# Event APIs
+EVENTBRITE_API_KEY=your-key
+TICKETMASTER_API_KEY=your-key
+
+# AI
+ANTHROPIC_API_KEY=your-claude-api-key
 
 # App
 NEXT_PUBLIC_APP_URL=http://localhost:3000
-
-# AI Provider (optional)
-AI_PROVIDER=mock
-OPENAI_API_KEY=your-key-here
 ```
 
-### Database Setup
+> **Note:** Weather (Open-Meteo) and geocoding (Nominatim) require no API keys.
 
-1. Create a Supabase project
-2. Get your connection strings from Project Settings → Database
-3. Run migrations:
+---
+
+## Local Development
+
 ```bash
-npx prisma migrate deploy
+# Install dependencies
+npm install
+
+# Push Prisma schema to Supabase
+npm run db:push
+
+# Start dev server
+npm run dev
 ```
 
-### Deploying to Vercel
+The app runs at `http://localhost:3000`.
 
-1. Push code to GitHub
-2. Import project in Vercel
-3. Add environment variables in Vercel dashboard
-4. Deploy!
+### Supabase Setup
 
-### AI Provider Setup
+1. Create a project at [app.supabase.com](https://app.supabase.com)
+2. Copy `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from **Project Settings → API**
+3. **Disable email confirmation**: Authentication → Email Templates → uncheck "Enable email confirmations"
+4. Add your site URL to **Authentication → URL Configuration → Redirect URLs**
 
-By default, the app uses a mock AI provider. To enable real AI:
+---
 
-1. Set `AI_PROVIDER` in environment variables
-2. Add the corresponding API key
-3. Supported providers: `openai`, `groq`, `claude`, `gemini`, `ollama`
+## Deployment (Vercel)
 
-Example for OpenAI:
-```env
-AI_PROVIDER=openai
-OPENAI_API_KEY=sk-...
+The project is deployed on Vercel. Every push to `main` triggers a new production deploy.
+
+```bash
+# Push to deploy
+git add -A
+git commit -m "your message"
+git push origin main
 ```
 
-### Post-Deployment
+### Vercel Environment Variables
+Set all variables from `.env.local` in **Vercel → Project → Settings → Environment Variables**.
 
-- Configure redirect URLs in Supabase Auth settings
-- Test authentication flow
-- Monitor logs in Vercel dashboard
-- Check database connections
+### Cron Jobs
+`vercel.json` defines a daily event ingestion cron (Vercel Hobby plan allows 1 cron/day):
+```json
+{
+  "crons": [{ "path": "/api/events/ingest", "schedule": "0 8 * * *" }]
+}
+```
 
-## 🔒 Security
+---
 
-- All sensitive keys are server-side only
-- API routes are protected with Supabase auth
-- Input validation on all forms
-- Rate limiting implemented
-- HTTPS enforced in production
+## Database Schema (Key Models)
 
-## 📊 Monitoring
+| Model | Purpose |
+|---|---|
+| `User` | Auth user record linked to Supabase UID |
+| `Goal` | Short/long-term goals with progress tracking |
+| `ExternalEvent` | Ingested events from Eventbrite/Ticketmaster |
+| `Activity` | User's planned activities for the week |
+| `PlannedActivity` | Events added to user's planner |
+| `BudgetLog` | Expense entries with category |
+| `SavedEvent` | Bookmarked events |
+| `Weekend` | Weekend plan containers |
 
-Check these after deployment:
-- `/api/health` - Health check endpoint
-- Vercel Analytics - Performance monitoring
-- Supabase Logs - Database queries
-- Browser Console - Client-side errors
+---
 
-## Deployment (Legacy Note)
+## Design System
 
-The project is a standard Next.js app and can be deployed on platforms like Vercel.  
-Make sure your `DATABASE_URL` and any future Stripe / AI provider keys are configured as environment variables.
+CSS variables defined in `globals.css`, toggled via `data-theme="dark"` on `<html>`:
 
+```css
+--color-primary          /* Brand blue */
+--color-surface          /* Card backgrounds */
+--color-bg               /* Page background */
+--color-bg-alt           /* Input backgrounds */
+--color-border           /* Borders */
+--color-text-primary     /* Main text */
+--color-text-secondary   /* Subdued text */
+--color-text-muted       /* Placeholder / disabled */
+--color-success          /* Green for completed states */
+```
+
+Dark mode is system-aware and persisted to `localStorage` via the `DarkModeToggle` component.
+
+---
+
+## Key Libraries
+
+```json
+{
+  "next": "15.x",
+  "@supabase/supabase-js": "^2.x",
+  "@supabase/ssr": "^0.x",
+  "@prisma/client": "^6.x",
+  "zustand": "^5.x",
+  "@anthropic-ai/sdk": "^0.x",
+  "date-fns": "^4.x",
+  "lucide-react": "^0.x",
+  "tailwindcss": "^3.x"
+}
+```

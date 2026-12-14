@@ -1,189 +1,411 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useAuth } from '@/contexts/AuthContext'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import Link from 'next/link'
-import { Zap, Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react'
-import { validateSignupForm } from '@/lib/validation'
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
+import Link from "next/link";
+import {
+  Compass, Mail, Lock, User, AlertCircle, Eye, EyeOff,
+  CheckCircle2, MapPin, Calendar, Sparkles,
+} from "lucide-react";
+import { validateEmail, validatePassword } from "@/lib/validation";
+import { cn } from "@/lib/utils";
 
-export default function SignupPage() {
-  const router = useRouter()
-  const { signUp, loading } = useAuth()
-  const [username, setUsername] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [errors, setErrors] = useState<{ username?: string; email?: string; password?: string }>({})
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
+function getPasswordStrength(password: string): { score: number; label: string; color: string } {
+  if (!password) return { score: 0, label: "", color: "" };
+  let score = 0;
+  if (password.length >= 8)  score++;
+  if (password.length >= 12) score++;
+  if (/[A-Z]/.test(password)) score++;
+  if (/[0-9]/.test(password)) score++;
+  if (/[^a-zA-Z0-9]/.test(password)) score++;
+  if (score <= 1) return { score, label: "Weak",   color: "#ef4444" };
+  if (score <= 2) return { score, label: "Fair",   color: "#f97316" };
+  if (score <= 3) return { score, label: "Good",   color: "#eab308" };
+  return             { score, label: "Strong", color: "#22c55e" };
+}
+
+/* ── Brand Panel (left column) ─────────────────────────────────────────────── */
+function BrandPanel() {
+  return (
+    <div className="auth-brand-panel">
+      <div className="flex items-center gap-2.5 relative z-10">
+        <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+          <Compass className="w-5 h-5 text-white" />
+        </div>
+        <span className="text-2xl font-bold text-white tracking-tight">Escapade</span>
+      </div>
+
+      <div className="space-y-8 relative z-10">
+        <div className="space-y-4">
+          <h2 className="text-4xl font-bold text-white leading-tight tracking-tight">
+            Stop scrolling.<br />Start exploring.
+          </h2>
+          <p className="text-blue-200 text-[15px] leading-relaxed max-w-xs">
+            Join weekend planners who use Escapade to discover events, manage their budget, and make the most of every weekend.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {[
+            { icon: MapPin,   text: "Real events from Eventbrite & Ticketmaster" },
+            { icon: Calendar, text: "Budget-aware planning with weekly goals"     },
+            { icon: Sparkles, text: "AI weekend planner tailored to your vibe"   },
+          ].map(item => (
+            <div key={item.text} className="flex items-center gap-3.5">
+              <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
+                <item.icon className="w-4 h-4 text-white/80" />
+              </div>
+              <p className="text-sm text-blue-100">{item.text}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex gap-8 relative z-10">
+        {[
+          { value: "Free",  label: "No credit card" },
+          { value: "10+",   label: "Cities covered" },
+          { value: "AI",    label: "Powered planner"},
+        ].map(s => (
+          <div key={s.label}>
+            <p className="text-xl font-bold text-white">{s.value}</p>
+            <p className="text-xs text-blue-300 mt-0.5">{s.label}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── Signup Form ────────────────────────────────────────────────────────────── */
+function SignupForm() {
+  const router       = useRouter();
+  const searchParams = useSearchParams();
+  const { signUp, loading, user } = useAuth();
+
+  const [name, setName]                   = useState("");
+  const [email, setEmail]                 = useState(searchParams.get("email") ?? "");
+  const [password, setPassword]           = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword]   = useState(false);
+  const [showConfirm, setShowConfirm]     = useState(false);
+  const [errors, setErrors]               = useState<{
+    name?: string; email?: string; password?: string; confirmPassword?: string; form?: string;
+  }>({});
+  const [submitting, setSubmitting]       = useState(false);
+  const [emailSent, setEmailSent]         = useState(false);
+
+  useEffect(() => {
+    if (!loading && user && !emailSent) router.replace("/onboarding");
+  }, [user, loading, router, emailSent]);
+
+  const strength = getPasswordStrength(password);
+
+  const clearFieldError = (key: keyof typeof errors) =>
+    setErrors(e => ({ ...e, [key]: undefined }));
+
+  const validate = () => {
+    const next: typeof errors = {};
+    if (!name.trim())             next.name = "Full name is required";
+    else if (name.trim().length < 2) next.name = "Name must be at least 2 characters";
+    else if (name.trim().length > 50) next.name = "Name must be under 50 characters";
+
+    const emailCheck = validateEmail(email);
+    if (!emailCheck.valid) next.email = emailCheck.error;
+
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.valid) next.password = passwordCheck.error;
+
+    if (!confirmPassword) next.confirmPassword = "Please confirm your password";
+    else if (confirmPassword !== password) next.confirmPassword = "Passwords do not match";
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    setErrors({})
+    e.preventDefault();
+    setErrors({});
+    if (!validate()) return;
 
-    // Validate form
-    const validation = validateSignupForm(email, password, username)
-    if (!validation.valid) {
-      setErrors(validation.errors)
-      return
-    }
-
+    setSubmitting(true);
     try {
-      await signUp(email, password, username)
-      setSuccess(true)
-      // Wait for session to be established, then redirect
-      await new Promise(resolve => setTimeout(resolve, 1500))
-      window.location.href = '/dashboard'
-    } catch (err: any) {
-      // Filter out email rate limit errors
-      const errorMsg = err.message?.toLowerCase() || ''
-      if (errorMsg.includes('email rate limit') || errorMsg.includes('rate limit exceeded')) {
-        // Account created successfully, just email service busy
-        setSuccess(true)
-        setTimeout(() => {
-          window.location.href = '/dashboard'
-        }, 1500)
+      const result = await signUp(email, password, name.trim());
+      if (result.hasSession) {
+        router.replace("/onboarding");
       } else {
-        setError(err.message || 'Failed to create account')
+        setEmailSent(true);
       }
+    } catch (err: any) {
+      const code = err?.code ?? "";
+      if (code === "email_exists") {
+        setErrors({ email: "An account with this email already exists.", form: "already_exists" });
+      } else if (code === "rate_limit") {
+        router.replace("/onboarding");
+      } else {
+        setErrors({ form: err.message || "Sign up failed — please try again." });
+      }
+    } finally {
+      setSubmitting(false);
     }
-  }
+  };
 
-  if (success) {
+  const isLoading = loading || submitting;
+
+  /* ── Email-sent confirmation screen ──────────────────────────────────────── */
+  if (emailSent) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-4">
-        <Card className="w-full max-w-md shadow-xl border-gray-100">
-          <CardContent className="pt-16 pb-16 text-center space-y-4">
-            <div className="mx-auto w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
-              <CheckCircle className="w-8 h-8 text-green-600" />
+      <div className="auth-layout">
+        <BrandPanel />
+        <div className="auth-form-panel">
+          <div className="w-full max-w-sm text-center space-y-6 animate-scale-in">
+            <div className="w-16 h-16 rounded-2xl bg-green-50 border border-green-100 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9 text-green-500" />
             </div>
-            <h2 className="text-2xl font-bold text-gray-900">Account Created!</h2>
-            <p className="text-gray-600">Redirecting to your dashboard...</p>
-          </CardContent>
-        </Card>
+            <div>
+              <h2 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">Check your inbox</h2>
+              <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                We sent a confirmation link to{" "}
+                <span className="font-semibold text-[var(--color-text-primary)]">{email}</span>.
+                Click it to activate your account, then sign in.
+              </p>
+            </div>
+            <div className="space-y-3">
+              <Link
+                href={`/login?email=${encodeURIComponent(email)}`}
+                className="btn-primary block w-full py-2.5 rounded-xl text-sm text-center"
+              >
+                Go to sign in
+              </Link>
+              <button
+                type="button"
+                onClick={() => setEmailSent(false)}
+                className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors"
+              >
+                Use a different email
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-    )
+    );
   }
 
+  /* ── Create-account screen ────────────────────────────────────────────────── */
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-4">
-      <Card className="w-full max-w-md shadow-xl border-gray-100">
-        <CardHeader className="space-y-4 text-center">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-primary flex items-center justify-center">
-            <Zap className="w-6 h-6 text-white" />
+    <div className="auth-layout">
+      <BrandPanel />
+      <div className="auth-form-panel">
+        <div className="w-full max-w-sm space-y-6 animate-fade-up">
+          {/* Mobile logo */}
+          <div className="flex items-center gap-2 lg:hidden mb-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center">
+              <Compass className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-xl font-bold text-[var(--color-text-primary)]">Escapade</span>
           </div>
-          <CardTitle className="text-3xl font-bold text-gray-900">
-            Create Account
-          </CardTitle>
-          <CardDescription className="text-gray-600">
-            Start planning better weekends today
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <p>{error}</p>
+
+          <div>
+            <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              Create your account
+            </h1>
+            <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              Start discovering events near you — it's free
+            </p>
+          </div>
+
+          <div className="card p-6 space-y-5">
+            {/* Generic form error */}
+            {errors.form && errors.form !== "already_exists" && (
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm animate-scale-in">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <p>{errors.form}</p>
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="username" className="text-sm font-semibold text-gray-700">
-                Username
-              </Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <Input
-                  id="username"
-                  type="text"
-                  placeholder="Choose a username"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value)
-                    setErrors({ ...errors, username: undefined })
-                  }}
-                  className={`pl-10 h-12 bg-gray-50 border-gray-200 ${errors.username ? 'border-red-300 bg-red-50' : ''}`}
-                  required
-                />
+            {/* Email already exists */}
+            {errors.form === "already_exists" && (
+              <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 space-y-3 animate-scale-in">
+                <div className="flex items-start gap-2.5 text-blue-800 text-sm">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <p>An account with this email already exists.</p>
+                </div>
+                <Link
+                  href={`/login?email=${encodeURIComponent(email)}`}
+                  className="flex items-center justify-center gap-2 w-full py-2 rounded-lg bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 transition-colors"
+                >
+                  Sign in instead
+                </Link>
               </div>
-              {errors.username && (
-                <p className="text-xs text-red-600 mt-1">{errors.username}</p>
-              )}
-            </div>
+            )}
 
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-sm font-semibold text-gray-700">
-                Email
-              </Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value)
-                    setErrors({ ...errors, email: undefined })
-                  }}
-                  className={`pl-10 h-12 bg-gray-50 border-gray-200 ${errors.email ? 'border-red-300 bg-red-50' : ''}`}
-                  required
-                />
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {/* Full name */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Full name</label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    value={name}
+                    onChange={e => { setName(e.target.value); clearFieldError("name"); }}
+                    placeholder="Your name"
+                    className={cn(
+                      "w-full pl-9 pr-3 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
+                      errors.name
+                        ? "border-red-400 focus:ring-red-200"
+                        : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
+                    )}
+                  />
+                </div>
+                {errors.name && (
+                  <p className="text-xs text-red-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> {errors.name}
+                  </p>
+                )}
               </div>
-              {errors.email && (
-                <p className="text-xs text-red-600 mt-1">{errors.email}</p>
-              )}
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm font-semibold text-gray-700">
-                Password
-              </Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="At least 8 characters"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value)
-                    setErrors({ ...errors, password: undefined })
-                  }}
-                  className={`pl-10 h-12 bg-gray-50 border-gray-200 ${errors.password ? 'border-red-300 bg-red-50' : ''}`}
-                  required
-                />
+              {/* Email */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Email</label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={e => { setEmail(e.target.value); clearFieldError("email"); }}
+                    placeholder="you@example.com"
+                    className={cn(
+                      "w-full pl-9 pr-3 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
+                      errors.email
+                        ? "border-red-400 focus:ring-red-200"
+                        : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
+                    )}
+                  />
+                </div>
+                {errors.email && (
+                  <p className="text-xs text-red-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> {errors.email}
+                  </p>
+                )}
               </div>
-              {errors.password && (
-                <p className="text-xs text-red-600 mt-1">{errors.password}</p>
-              )}
-              <p className="text-xs text-gray-500">Must be 8+ characters with letters and numbers</p>
-            </div>
 
-            <Button
-              type="submit"
-              disabled={loading}
-              className="w-full h-12 bg-primary hover:bg-primary-dark text-white font-semibold text-base"
-            >
-              {loading ? 'Creating account...' : 'Create Account'}
-            </Button>
+              {/* Password */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={e => { setPassword(e.target.value); clearFieldError("password"); }}
+                    placeholder="Min 8 characters"
+                    className={cn(
+                      "w-full pl-9 pr-10 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
+                      errors.password
+                        ? "border-red-400 focus:ring-red-200"
+                        : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
+                    )}
+                  />
+                  <button type="button" onClick={() => setShowPassword(s => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors" tabIndex={-1}>
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {/* Strength meter */}
+                {password && (
+                  <div className="space-y-1">
+                    <div className="flex gap-1">
+                      {[1, 2, 3, 4].map(i => (
+                        <div key={i} className="h-1 flex-1 rounded-full transition-all duration-300"
+                          style={{ background: strength.score >= i ? strength.color : "var(--color-border)" }} />
+                      ))}
+                    </div>
+                    <p className="text-xs font-medium" style={{ color: strength.color }}>{strength.label}</p>
+                  </div>
+                )}
+                {errors.password && (
+                  <p className="text-xs text-red-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> {errors.password}
+                  </p>
+                )}
+              </div>
 
-            <p className="text-center text-sm text-gray-600">
-              Already have an account?{' '}
-              <Link href="/login" className="text-primary font-semibold hover:underline">
-                Sign in
-              </Link>
+              {/* Confirm password */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Confirm password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                  <input
+                    type={showConfirm ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }}
+                    placeholder="Re-enter password"
+                    className={cn(
+                      "w-full pl-9 pr-16 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
+                      errors.confirmPassword
+                        ? "border-red-400 focus:ring-red-200"
+                        : confirmPassword && confirmPassword === password
+                        ? "border-green-400 focus:ring-green-100"
+                        : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
+                    )}
+                  />
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {confirmPassword && confirmPassword === password && (
+                      <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    )}
+                    <button type="button" onClick={() => setShowConfirm(s => !s)}
+                      className="text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors" tabIndex={-1}>
+                      {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                {errors.confirmPassword && (
+                  <p className="text-xs text-red-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> {errors.confirmPassword}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="btn-primary w-full py-2.5 rounded-xl text-sm disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none mt-1"
+              >
+                {isLoading ? "Creating account…" : "Create account"}
+              </button>
+            </form>
+
+            <p className="text-center text-[11px] text-[var(--color-text-muted)]">
+              By signing up you agree to our Terms of Service and Privacy Policy.
             </p>
-          </form>
-        </CardContent>
-      </Card>
+
+            <div className="relative flex items-center gap-3">
+              <div className="flex-1 border-t border-[var(--color-border)]" />
+              <span className="text-xs text-[var(--color-text-muted)]">or</span>
+              <div className="flex-1 border-t border-[var(--color-border)]" />
+            </div>
+
+            <p className="text-center text-sm text-[var(--color-text-secondary)]">
+              Already have an account?{" "}
+              <Link href="/login" className="text-[var(--color-primary)] font-semibold hover:underline">Sign in</Link>
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
-  )
+  );
 }
 
+export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupForm />
+    </Suspense>
+  );
+}

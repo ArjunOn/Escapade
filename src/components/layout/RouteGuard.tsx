@@ -1,62 +1,65 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { useAuth } from '@/contexts/AuthContext';
+import { useEffect, useRef } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
+import { useAppStore } from "@/store";
 
-const PUBLIC_ROUTES = ['/login', '/signup'];
+// Routes accessible without any auth
+const PUBLIC_ROUTES = [
+  "/",
+  "/login",
+  "/signup",
+  "/auth/callback",
+  "/auth/complete",
+];
+
+// Routes that require auth but NOT completed onboarding
+const ONBOARDING_EXEMPT = ["/onboarding", "/auth/complete"];
 
 export function RouteGuard({ children }: { children: React.ReactNode }) {
-    const router = useRouter();
-    const pathname = usePathname();
-    const { user, loading } = useAuth();
-    const [isAuthorized, setIsAuthorized] = useState(false);
-    const [isChecking, setIsChecking] = useState(true);
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, loading } = useAuth();
+  const { userProfile } = useAppStore();
+  const redirecting = useRef(false);
 
-    useEffect(() => {
-        // Don't check auth while still loading
-        if (loading) {
-            setIsChecking(true);
-            return;
-        }
+  useEffect(() => {
+    if (loading) return;
+    if (redirecting.current) return;
 
-        const checkAuth = () => {
-            const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
+    const isPublic = PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith("/auth/"));
+    const isOnboardingExempt = ONBOARDING_EXEMPT.some(r => pathname.startsWith(r));
 
-            if (!user && !isPublicRoute && pathname !== '/') {
-                // Not logged in and trying to access protected route
-                router.push('/login');
-                setIsAuthorized(false);
-                setIsChecking(false);
-            } else if (user && (pathname === '/login' || pathname === '/signup' || pathname === '/')) {
-                // Logged in user accessing login/signup/home - redirect to dashboard
-                window.location.href = '/dashboard';
-                setIsAuthorized(false);
-                setIsChecking(true);
-            } else if (!user && pathname === '/') {
-                // Not logged in, on home page - that's fine
-                setIsAuthorized(true);
-                setIsChecking(false);
-            } else {
-                // All other cases - authorized
-                setIsAuthorized(true);
-                setIsChecking(false);
-            }
-        };
-
-        checkAuth();
-    }, [user, loading, pathname, router]);
-
-    // Show loading state while auth is being checked
-    if (loading || isChecking) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50">
-                <div className="text-sm font-semibold text-gray-400 animate-pulse">
-                    Loading...
-                </div>
-            </div>
-        );
+    if (!user && !isPublic) {
+      // Unauthenticated on protected route → login
+      redirecting.current = true;
+      router.replace("/login");
+      return;
     }
 
-    return <>{children}</>;
+    // Authenticated but onboarding incomplete → force back to onboarding
+    // (only on protected, non-onboarding-exempt routes so we don't loop)
+    if (user && !isPublic && !isOnboardingExempt && userProfile?.onboardingCompleted === false) {
+      redirecting.current = true;
+      router.replace("/onboarding");
+      return;
+    }
+
+    redirecting.current = false;
+  }, [user, loading, pathname, router, userProfile?.onboardingCompleted]);
+
+  // Show spinner only during initial auth load
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-[var(--color-text-muted)]">Loading…</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
 }

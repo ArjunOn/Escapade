@@ -1,5 +1,13 @@
 export type Category = 'Relaxation' | 'Social' | 'Outdoor' | 'Sports' | 'Events' | 'Traveling' | 'Other' | 'Budget';
 
+export interface AvailabilityWindow {
+  id: string;
+  dayOfWeek: number;   // 0=Sun … 6=Sat
+  startHour: number;   // 0–23
+  endHour: number;     // 0–23
+  label?: string;
+}
+
 export interface UserProfile {
   name: string;
   email: string;
@@ -8,8 +16,24 @@ export interface UserProfile {
   vibes: string[];
   budgetTier: 'frugal' | 'moderate' | 'luxury';
   location: string;
+  lat?: number;
+  lng?: number;
   bio?: string; // Optional user bio
   onboardingCompleted: boolean;
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  description?: string;
+  type: 'short_term' | 'long_term';
+  category: 'events' | 'budget' | 'exploration' | 'social' | 'wellness';
+  targetValue: number;
+  currentValue: number;
+  unit: string;
+  deadline?: string; // ISO date string
+  status: 'active' | 'completed' | 'abandoned';
+  createdAt: string;
 }
 
 export interface Activity {
@@ -21,6 +45,7 @@ export interface Activity {
   date: string; // ISO Date String (YYYY-MM-DD)
   cost: number;
   completed: boolean;
+  checkedInAt?: string; // ISO datetime when user checked in
   location?: string;
   matched?: boolean; // New: Matched for You badge
   originalEventId?: string; // ID of the source discovery event
@@ -66,14 +91,16 @@ export interface UserData {
   userProfile: UserProfile;
   history: MissionHistory[];
   initializedEventIds: string[];
+  availabilityWindows: AvailabilityWindow[];
+  savedEventIds: string[];
 }
 
 export interface AppState {
   // Global Session State
   currentUserEmail: string | null;
-  accounts: Record<string, UserData>; // Keyed by email
+  accounts: Record<string, UserData>;
 
-  // Computed/Active State (mirrors current user data for accessibility)
+  // Computed/Active State
   activities: Activity[];
   expenses: Expense[];
   journalEntries: JournalEntry[];
@@ -81,6 +108,7 @@ export interface AppState {
   userProfile: UserProfile | null;
   history: MissionHistory[];
   initializedEventIds: string[];
+  availabilityWindows: AvailabilityWindow[];
 
   // Actions
   signup: (profile: UserProfile) => void;
@@ -102,8 +130,16 @@ export interface AppState {
   addJournalEntry: (entry: JournalEntry) => void;
   resetStore: () => void;
 
-  // New Actions
   initializeEvent: (event: { title: string, category: Category, cost: number, date: string, time: string, location: string, id: string }) => void;
   completeMission: () => void;
   syncStore: () => void;
+
+  // Availability
+  setAvailabilityWindows: (windows: AvailabilityWindow[]) => void;
+  addAvailabilityWindow: (window: AvailabilityWindow) => void;
+  removeAvailabilityWindow: (id: string) => void;
+
+  // Saved events
+  savedEventIds: string[];
+  toggleSavedEvent: (eventId: string) => void;
 }

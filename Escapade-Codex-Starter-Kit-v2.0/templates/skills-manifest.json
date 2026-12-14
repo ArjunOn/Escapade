@@ -1,0 +1,76 @@
+{
+  "status": "proposed_not_installed",
+  "sources": [
+    {
+      "repo": "obra/superpowers",
+      "skills": [
+        "brainstorming",
+        "writing-plans",
+        "test-driven-development",
+        "systematic-debugging",
+        "requesting-code-review",
+        "verification-before-completion"
+      ],
+      "reviewed_commit": null,
+      "license_review": null,
+      "installed": false,
+      "reviewed_skill_paths": null,
+      "script_review": null,
+      "codex_compatibility": null
+    },
+    {
+      "repo": "anthropics/skills",
+      "skills": [
+        "frontend-design",
+        "webapp-testing"
+      ],
+      "reviewed_commit": null,
+      "license_review": null,
+      "installed": false,
+      "reviewed_skill_paths": null,
+      "script_review": null,
+      "codex_compatibility": null
+    },
+    {
+      "repo": "vercel-labs/agent-skills",
+      "skills": [
+        "vercel-react-best-practices",
+        "web-design-guidelines"
+      ],
+      "reviewed_commit": null,
+      "license_review": null,
+      "installed": false,
+      "reviewed_skill_paths": null,
+      "script_review": null,
+      "codex_compatibility": null
+    },
+    {
+      "repo": "supabase/agent-skills",
+      "skills": [
+        "supabase-postgres-best-practices"
+      ],
+      "reviewed_commit": null,
+      "license_review": null,
+      "installed": false,
+      "reviewed_skill_paths": null,
+      "script_review": null,
+      "codex_compatibility": null
+    },
+    {
+      "repo": "mattpocock/skills",
+      "skills": [
+        "grill-me",
+        "grilling"
+      ],
+      "reviewed_commit": null,
+      "license_review": null,
+      "installed": false,
+      "reviewed_skill_paths": null,
+      "script_review": null,
+      "codex_compatibility": null
+    }
+  ],
+  "target": "codex",
+  "install_root": ".agents/skills",
+  "policy": "No install before explicit approval; review full SHA, skill path, license/notice, scripts and dependency compatibility; no auto-update."
+}

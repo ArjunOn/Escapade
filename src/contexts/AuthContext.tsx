@@ -6,7 +6,7 @@ import { authService } from '@/lib/auth-service'
 import { useAppStore } from '@/lib/store'
 
 interface AuthContextType extends AuthState {
-  signUp: (email: string, password: string, username: string) => Promise<void>
+  signUp: (email: string, password: string, username: string) => Promise<{ hasSession: boolean }>
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -16,6 +16,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const setAuthUser = useAppStore((state) => state.setAuthUser)
   const clearStore = useAppStore((state) => state.logout)
+
   const [state, setState] = useState<AuthState>({
     user: null,
     loading: true,
@@ -23,49 +24,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
-    // Check active session
+    let mounted = true
+
     authService.getUser().then((user) => {
+      if (!mounted) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.email, (user.user_metadata as { username?: string })?.username)
+        setAuthUser(user.email, (user.user_metadata as any)?.username || (user.user_metadata as any)?.full_name)
       } else {
         clearStore()
       }
+    }).catch(() => {
+      if (!mounted) return
+      setState({ user: null, loading: false, error: null })
+      clearStore()
     })
 
-    // Listen for auth changes
-    const { data: { subscription } } = authService.onAuthStateChange((user) => {
+    const { data: { subscription } } = authService.onAuthStateChange((user, event) => {
+      if (!mounted) return
+      // When Supabase email confirmation is ON, it fires SIGNED_UP with no session.
+      // Skipping this prevents clearStore() from wiping user state mid-signup.
+      if (event === 'SIGNED_UP' && !user) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.email, (user.user_metadata as { username?: string })?.username)
+        setAuthUser(user.email, (user.user_metadata as any)?.username || (user.user_metadata as any)?.full_name)
       } else {
         clearStore()
       }
     })
 
     return () => {
+      mounted = false
       subscription.unsubscribe()
     }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const signUp = async (email: string, password: string, username: string) => {
+  const signUp = async (email: string, password: string, username: string): Promise<{ hasSession: boolean }> => {
+    // Do NOT set loading:true here — that unmounts children via RouteGuard (spinner),
+    // causing the signup form to lose all state when loading returns to false.
+    setState(s => ({ ...s, error: null }))
     try {
-      setState({ ...state, loading: true, error: null })
-      const user = await authService.signUp({ email, password, username })
-      setState({ user, loading: false, error: null })
+      const result = await authService.signUp({ email, password, username })
+      if (result.hasSession) {
+        // Session exists — user is fully authenticated, set them as current user
+        setState(s => ({ ...s, user: result.user, error: null }))
+        if (result.user?.email) setAuthUser(result.user.email, username)
+      }
+      // No session (email confirmation required) — leave state unchanged; show verify-email UI
+      return { hasSession: result.hasSession }
     } catch (error: any) {
-      setState({ ...state, loading: false, error: error.message })
+      setState(s => ({ ...s, error: error.message }))
       throw error
     }
   }
 
   const signIn = async (email: string, password: string) => {
+    // Do NOT set loading:true — same reason as signUp above.
+    setState(s => ({ ...s, error: null }))
     try {
-      setState({ ...state, loading: true, error: null })
       const user = await authService.signIn({ email, password })
-      setState({ user, loading: false, error: null })
+      setState(s => ({ ...s, user, error: null }))
     } catch (error: any) {
-      setState({ ...state, loading: false, error: error.message })
+      setState(s => ({ ...s, error: error.message }))
       throw error
     }
   }
@@ -73,12 +93,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     try {
       await authService.signOut()
-      setState({ user: null, loading: false, error: null })
-      clearStore()
-    } catch (error: any) {
-      setState({ ...state, error: error.message })
-      throw error
-    }
+    } catch { /* always clear locally */ }
+    setState({ user: null, loading: false, error: null })
+    clearStore()
   }
 
   return (
@@ -90,8 +107,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext)
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider')
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider')
   return context
 }
