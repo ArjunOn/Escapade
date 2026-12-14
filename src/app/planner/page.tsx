@@ -5,13 +5,15 @@ import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
 import {
   Plus, Trash2, CheckCircle2, Circle, Clock, MapPin,
-  ChevronLeft, ChevronRight, DollarSign, Calendar, CloudRain
+  ChevronLeft, ChevronRight, DollarSign, Calendar, CloudRain,
+  CalendarDays
 } from "lucide-react";
 import { getWeatherForecast, isRainy, isOutdoorEvent, type WeatherDay } from "@/services/weather-service";
 import {
   format, startOfWeek, addDays, isSameDay, parseISO, addWeeks, subWeeks
 } from "date-fns";
 import type { Activity, Category } from "@/lib/types";
+import { GoogleCalendarConnect, type CalendarEvent } from "@/components/features/calendar/GoogleCalendarConnect";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6am–11pm
 const CATEGORY_COLORS: Record<string, string> = {
@@ -19,6 +21,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Sports: "#f87171", Events: "#1a73e8", Other: "#a78bfa",
   Budget: "#fbbf24", Traveling: "#f97316",
 };
+const GCAL_COLOR = "#4285F4"; // Google blue for calendar events
 
 function getCatColor(cat?: string) { return CATEGORY_COLORS[cat || "Other"] || "#9aa0a6"; }
 
@@ -31,6 +34,7 @@ export default function PlannerPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", cost: 0, category: "Events" as Category, location: "" });
   const [weather, setWeather] = useState<WeatherDay[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
 
   useEffect(() => {
     const lat = userProfile?.lat ?? 42.3314;
@@ -46,6 +50,12 @@ export default function PlannerPage() {
       return d >= weekStart && d <= addDays(weekStart, 6);
     }), [activities, weekStart]);
 
+  const calendarEventsInWeek = useMemo(() =>
+    calendarEvents.filter(e => {
+      const d = parseISO(e.date);
+      return d >= weekStart && d <= addDays(weekStart, 6);
+    }), [calendarEvents, weekStart]);
+
   const totalCost = useMemo(() => activitiesInWeek.reduce((s, a) => s + a.cost, 0), [activitiesInWeek]);
   const budgetRemaining = Math.max((weeklySavingsGoal || 0) - expenses.reduce((s, e) => s + e.amount, 0), 0);
 
@@ -60,43 +70,62 @@ export default function PlannerPage() {
   const activitiesOnDay = (day: Date) =>
     activitiesInWeek.filter(a => isSameDay(parseISO(a.date), day));
 
+  const calendarEventsOnDay = (day: Date) =>
+    calendarEventsInWeek.filter(e => isSameDay(parseISO(e.date), day));
+
+  const calendarEventsAtHour = (day: Date, hour: number) =>
+    calendarEventsOnDay(day).filter(e => {
+      if (e.isAllDay) return hour === 6; // show all-day at top
+      const h = parseInt(e.startTime?.split(":")[0] || "0");
+      return h === hour;
+    });
+
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="page-header">My Week</h1>
           <p className="page-subtitle">
             {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setWeekStart(w => subWeeks(w, 1))} className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronLeft className="w-4 h-4" /></button>
-          <button onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]">Today</button>
-          <button onClick={() => setWeekStart(w => addWeeks(w, 1))} className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronRight className="w-4 h-4" /></button>
-          <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2 ml-2">
-            <Plus className="w-4 h-4" /> Add Activity
-          </button>
-          {activitiesInWeek.length > 0 && (
-            <button
-              onClick={() => {
-                if (confirm("Archive this week and clear activities? This saves to your history.")) {
-                  completeMission();
-                  toast("Week archived to history! 🎉");
-                }
-              }}
-              className="flex items-center gap-1.5 text-sm rounded-full px-4 py-2 ml-1 border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
-              Complete Week
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <button onClick={() => setWeekStart(w => subWeeks(w, 1))} className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronLeft className="w-4 h-4" /></button>
+            <button onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]">Today</button>
+            <button onClick={() => setWeekStart(w => addWeeks(w, 1))} className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronRight className="w-4 h-4" /></button>
+            <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2 ml-2">
+              <Plus className="w-4 h-4" /> Add Activity
             </button>
-          )}
+            {activitiesInWeek.length > 0 && (
+              <button
+                onClick={() => {
+                  if (confirm("Archive this week and clear activities? This saves to your history.")) {
+                    completeMission();
+                    toast("Week archived to history!");
+                  }
+                }}
+                className="flex items-center gap-1.5 text-sm rounded-full px-4 py-2 ml-1 border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
+                Complete Week
+              </button>
+            )}
+          </div>
+          {/* Google Calendar connect */}
+          <GoogleCalendarConnect
+            onEventsLoaded={setCalendarEvents}
+            onDisconnect={() => setCalendarEvents([])}
+          />
         </div>
       </div>
 
       {/* Stats bar */}
       <div className="grid grid-cols-3 gap-3">
         <div className="card p-3 text-center">
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">{activitiesInWeek.length}</p>
-          <p className="text-xs text-[var(--color-text-secondary)]">activities</p>
+          <p className="text-lg font-medium text-[var(--color-text-primary)]">
+            {activitiesInWeek.length + calendarEventsInWeek.length}
+          </p>
+          <p className="text-xs text-[var(--color-text-secondary)]">this week</p>
         </div>
         <div className="card p-3 text-center">
           <p className="text-lg font-medium text-[var(--color-text-primary)]">${totalCost}</p>
@@ -131,7 +160,7 @@ export default function PlannerPage() {
                   </span>
                   <span className="text-base">{day.icon}</span>
                   <span className="text-[10px] text-[var(--color-text-primary)] font-medium">
-                    {day.temperatureMax}°
+                    {day.temperatureMax}
                   </span>
                   {rainy && (
                     <span className="text-[9px] text-blue-500 font-medium">{day.precipitationProbability}%</span>
@@ -164,6 +193,20 @@ export default function PlannerPage() {
         );
       })()}
 
+      {/* Legend */}
+      {calendarEventsInWeek.length > 0 && (
+        <div className="flex items-center gap-4 text-xs text-[var(--color-text-secondary)]">
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm bg-[var(--color-primary)] inline-block" />
+            My activities
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm inline-block" style={{ background: GCAL_COLOR }} />
+            Google Calendar
+          </span>
+        </div>
+      )}
+
       {/* Calendar Grid */}
       <div className="card overflow-hidden">
         {/* Day headers */}
@@ -180,6 +223,10 @@ export default function PlannerPage() {
               )}>
                 {format(day, "d")}
               </p>
+              {/* Calendar event dot indicator */}
+              {calendarEventsOnDay(day).length > 0 && (
+                <div className="w-1.5 h-1.5 rounded-full mx-auto mt-0.5" style={{ background: GCAL_COLOR }} />
+              )}
             </div>
           ))}
         </div>
@@ -196,21 +243,22 @@ export default function PlannerPage() {
                   const h = parseInt(a.startTime?.split(":")[0] || "0");
                   return h === hour;
                 });
+                const calSlots = calendarEventsAtHour(day, hour);
                 return (
                   <div key={day.toISOString()} className={cn(
                     "border-l border-[var(--color-border-light)] p-1 relative",
                     isSameDay(day, new Date()) && "bg-[var(--color-primary-light)]/30"
                   )}>
+                    {/* Escapade activities */}
                     {slots.map(act => (
                       <div key={act.id}
                         className="rounded-md px-2 py-1 text-white text-[10px] font-medium mb-1 cursor-pointer group relative"
                         style={{ background: getCatColor(act.category) }}>
                         <div className="truncate">{act.title}</div>
                         <div className="text-[9px] opacity-80">${act.cost}</div>
-                        {/* Hover actions */}
                         <div className="absolute top-0.5 right-0.5 hidden group-hover:flex gap-0.5">
                           <button
-                            onClick={() => { toggleActivity(act.id); if (!act.completed) toast(`Checked in: ${act.title} ✓`, "success"); }}
+                            onClick={() => { toggleActivity(act.id); if (!act.completed) toast(`Checked in: ${act.title}`, "success"); }}
                             className="p-0.5 bg-white/20 rounded hover:bg-white/40"
                             title={act.completed ? "Undo check-in" : "Check in"}
                           >
@@ -222,10 +270,25 @@ export default function PlannerPage() {
                         </div>
                         {act.completed && act.checkedInAt && (
                           <div className="text-[8px] opacity-70 mt-0.5">
-                            ✓ {format(new Date(act.checkedInAt), "h:mm a")}
+                            Done {format(new Date(act.checkedInAt), "h:mm a")}
                           </div>
                         )}
                       </div>
+                    ))}
+                    {/* Google Calendar events */}
+                    {calSlots.map(ev => (
+                      <a key={ev.id} href={ev.htmlLink} target="_blank" rel="noopener noreferrer"
+                        className="block rounded-md px-2 py-1 text-white text-[10px] font-medium mb-1 opacity-90 hover:opacity-100"
+                        style={{ background: GCAL_COLOR }}
+                        title={ev.title + (ev.location ? ` — ${ev.location}` : "")}>
+                        <div className="flex items-center gap-1">
+                          <CalendarDays className="w-2.5 h-2.5 flex-shrink-0 opacity-80" />
+                          <span className="truncate">{ev.isAllDay ? `${ev.title} (all day)` : ev.title}</span>
+                        </div>
+                        {!ev.isAllDay && ev.startTime && (
+                          <div className="text-[9px] opacity-80">{ev.startTime} – {ev.endTime}</div>
+                        )}
+                      </a>
                     ))}
                   </div>
                 );
@@ -235,10 +298,10 @@ export default function PlannerPage() {
         </div>
       </div>
 
-      {/* Activity list for this week */}
+      {/* Activity list — Escapade */}
       {activitiesInWeek.length > 0 && (
         <div className="card p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">All activities this week</h3>
+          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">My activities this week</h3>
           <div className="space-y-2">
             {activitiesInWeek.map(act => (
               <div key={act.id} className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] group">
@@ -265,41 +328,69 @@ export default function PlannerPage() {
         </div>
       )}
 
+      {/* Google Calendar events list */}
+      {calendarEventsInWeek.length > 0 && (
+        <div className="card p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-[var(--color-text-primary)] flex items-center gap-2">
+            <CalendarDays className="w-4 h-4" style={{ color: GCAL_COLOR }} />
+            Google Calendar events this week
+          </h3>
+          <div className="space-y-2">
+            {calendarEventsInWeek.map(ev => (
+              <a key={ev.id} href={ev.htmlLink} target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] group block">
+                <div className="w-2 h-8 rounded-full flex-shrink-0" style={{ background: GCAL_COLOR }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-[var(--color-text-primary)]">{ev.title}</p>
+                  <div className="flex items-center gap-3 text-xs text-[var(--color-text-secondary)]">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {ev.date}{ev.isAllDay ? " · All day" : ` · ${ev.startTime} – ${ev.endTime}`}
+                    </span>
+                    {ev.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{ev.location}</span>}
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Add Activity Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-[var(--color-surface)] rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
             <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Add Activity</h2>
             <div className="space-y-3">
-              <input className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              <input className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-alt)] text-[var(--color-text-primary)]"
                 placeholder="Activity name*" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Date</label>
-                  <input type="date" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <input type="date" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-alt)] text-[var(--color-text-primary)]"
                     value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
                 </div>
                 <div>
                   <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Start time</label>
-                  <input type="time" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <input type="time" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-alt)] text-[var(--color-text-primary)]"
                     value={form.startTime} onChange={e => setForm(f => ({ ...f, startTime: e.target.value }))} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Cost ($)</label>
-                  <input type="number" min={0} className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <input type="number" min={0} className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-alt)] text-[var(--color-text-primary)]"
                     value={form.cost} onChange={e => setForm(f => ({ ...f, cost: Number(e.target.value) }))} />
                 </div>
                 <div>
                   <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Category</label>
-                  <select className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none"
+                  <select className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none bg-[var(--color-bg-alt)] text-[var(--color-text-primary)]"
                     value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as Category }))}>
                     {["Events","Relaxation","Social","Outdoor","Sports","Traveling","Budget","Other"].map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
-              <input className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              <input className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-[var(--color-bg-alt)] text-[var(--color-text-primary)]"
                 placeholder="Location (optional)" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
             </div>
             <div className="flex gap-3 pt-2">

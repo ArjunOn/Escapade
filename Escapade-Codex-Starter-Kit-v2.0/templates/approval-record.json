@@ -1,0 +1,18 @@
+{
+  "prd": "v1.0 approved",
+  "architecture": "v1.0 approved",
+  "implementation_plan": "pending",
+  "authoritative_commit": null,
+  "approved_branch": null,
+  "approved_tasks": [],
+  "approved_files": [],
+  "approved_external_services": [],
+  "approved_spend_usd": 0,
+  "merge_approved": false,
+  "deployment_approved": false,
+  "development_tool": "Codex with ChatGPT Plus",
+  "extra_ai_credits_approved": false,
+  "api_billing_approved": false,
+  "approved_skill_revisions": [],
+  "approved_mcp_servers": []
+}

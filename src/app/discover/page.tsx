@@ -34,6 +34,11 @@ function getCatColor(cat?: string | null) {
 
 const SOURCE_COLORS: Record<string,string> = {
   eventbrite:"#f05537", ticketmaster:"#026cdf", meetup:"#ed1c40",
+  google_places:"#4285F4", local_guide:"#34A853",
+};
+const SOURCE_LABELS: Record<string,string> = {
+  eventbrite:"Eventbrite", ticketmaster:"Ticketmaster",
+  google_places:"Google", local_guide:"Local", meetup:"Meetup",
 };
 
 function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
@@ -73,7 +78,7 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
             color: SOURCE_COLORS[event.sourceName] || "#5f6368",
             backdropFilter: "blur(8px)",
           }}>
-          {event.sourceName}
+          {SOURCE_LABELS[event.sourceName] || event.sourceName}
         </span>
       </div>
 
@@ -150,10 +155,23 @@ export default function DiscoverPage() {
     if (category !== "All") p.set("category", category);
     try {
       const res = await fetch(`/api/events?${p}`);
-      if (res.ok) { const d = await res.json(); setEvents(d.events || []); }
+      if (res.ok) {
+        const d = await res.json();
+        if ((d.events || []).length === 0 && !freeOnly && !category && !maxCost) {
+          // Auto-seed demo events on first load
+          await fetch("/api/events/seed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lat, lng, city: cityLabel }),
+          });
+          const res2 = await fetch(`/api/events?${p}`);
+          if (res2.ok) { const d2 = await res2.json(); setEvents(d2.events || []); return; }
+        }
+        setEvents(d.events || []);
+      }
     } catch (_) {}
     finally { setLoading(false); }
-  }, [freeOnly, maxCost, category, lat, lng]);
+  }, [freeOnly, maxCost, category, lat, lng, cityLabel]);
 
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
 
@@ -329,14 +347,20 @@ export default function DiscoverPage() {
       ) : (
         <div className="card p-12 text-center">
           <Compass className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
-          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">No events yet</h3>
+          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">No events found</h3>
           <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-            Click "Sync Events" to pull real events from Eventbrite and Ticketmaster.
+            Try clearing filters or sync fresh events for your area.
           </p>
-          <button onClick={triggerIngest} disabled={ingesting}
-            className="btn-primary rounded-full px-5 py-2 text-sm flex items-center gap-2 mx-auto">
-            {ingesting ? <><Loader2 className="w-4 h-4 animate-spin" /> Syncing…</> : "Sync Now"}
-          </button>
+          <div className="flex gap-2 justify-center flex-wrap">
+            <button onClick={() => { setSearch(""); setCategory("All"); setFreeOnly(false); setMaxCost(""); }}
+              className="btn-ghost rounded-full px-4 py-2 text-sm">
+              Clear filters
+            </button>
+            <button onClick={triggerIngest} disabled={ingesting}
+              className="btn-primary rounded-full px-5 py-2 text-sm flex items-center gap-2">
+              {ingesting ? <><Loader2 className="w-4 h-4 animate-spin" /> Syncing…</> : <><RefreshCw className="w-4 h-4" /> Sync Events</>}
+            </button>
+          </div>
         </div>
       )}
 
