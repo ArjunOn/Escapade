@@ -464,9 +464,9 @@ export default function Dashboard() {
           <DashboardSyncedActivities key={JSON.stringify([user.id, currentWeek.from, currentWeek.to])}
             subject={user.id} from={currentWeek.from.toISOString()} to={currentWeek.to.toISOString()} />
 
-          <DashboardSyncedBudgets key={user.id} subject={user.id} />
+          <DashboardSyncedBudgets key={"budgets-" + user.id} subject={user.id} />
 
-          <DashboardSyncedGoals key={user.id} subject={user.id} />
+          <DashboardSyncedGoals key={"goals-" + user.id} subject={user.id} />
 
           {/* Quick AI suggestion */}
           <div className="card p-4 border-[var(--color-primary)] border-opacity-30 bg-[var(--color-primary-light)]">

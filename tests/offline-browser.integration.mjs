@@ -1448,6 +1448,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         field.dispatchEvent(new Event("change", { bubbles: true }));
       })()`);
       await until(() => evaluate(plannerWeekMatches(day)), 'week display follows selected start day');
+      const panels = await evaluate('[...document.querySelectorAll("section[aria-label]")].map(section => section.getAttribute("aria-label"))');
+      assert.ok(panels.includes('Synced availability'), JSON.stringify(panels));
+      assert.equal(new Set(panels).size, panels.length, 'duplicate planner panels after week change: ' + JSON.stringify(panels));
     }
     assert.equal(await evaluate(`${weekStartSelect}.options[0].textContent.trim()`), 'Sonntag');
     await selectWeekStart(0);
@@ -2645,6 +2648,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
 
 
 
+    const priorActivityCount = (await readBrowserAccount()).activities.length;
     await evaluate(`(() => {
       const name = "escapade-v2-auth-storage";
       const envelope = JSON.parse(localStorage.getItem(name));
@@ -2652,9 +2656,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const emails = ${JSON.stringify(emails)};
       envelope.state.legacyAccounts = Object.fromEntries(emails.map((email, index) => [email, envelope.state.accounts[ids[index]]]));
       envelope.state.legacyAccounts[emails[0]].userProfile.password = "synthetic-legacy-credential";
-      envelope.state.accounts[ids[0]].activities = Array.from({ length: 1001 }, (_, index) => ({
-        id: "large-local-activity-" + index, title: "Synthetic large local activity",
-      }));
+      envelope.state.accounts[ids[0]].activities.push(...Array.from({ length: 1001 }, (_, index) => ({
+        id: "large-local-activity-" + index, title: "Synthetic large local activity", category: "Events",
+        date: "2020-01-06", startTime: "07:00", durationMinutes: 30, cost: 0, completed: false,
+      })));
       localStorage.setItem(name, JSON.stringify(envelope));
     })()`);
     await send('Network.setBlockedURLs', { urls: [
@@ -2669,8 +2674,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }), 'browser archive downloaded');
     const browserArchive = JSON.parse(browserFile);
     assert.equal(browserArchive.local.profile.email, emails[0]);
-    assert.equal(browserArchive.local.activities.length, 1001);
-    assert.equal(browserArchive.local.activities[1000].id, 'large-local-activity-1000');
+    assert.equal(browserArchive.local.activities.length, priorActivityCount + 1001);
+    assert.equal(browserArchive.local.activities.at(-1).id, 'large-local-activity-1000');
     const exportedWeek = browserArchive.local.history.find(entry => entry.archivedActivities?.some(activity => activity.id === 'archive-this-week'));
     assert.ok(exportedWeek, 'browser export preserves selected-week activity details');
     assert.match(exportedWeek.weekStartDate, /^\d{4}-\d{2}-\d{2}$/);

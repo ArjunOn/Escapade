@@ -387,15 +387,16 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
         </div>
       )}
 
+      {/* Sibling keys must differ: shared keys leave dead panels behind when the week changes. */}
       {user && <Suspense fallback={null}><SyncedPlannerSlots key={user.id + weekStart.toISOString()}
         subject={user.id} from={weekStart.toISOString()} to={nextWeekStart.toISOString()} /></Suspense>}
-      {user && <PrivatePlanningGroups key={user.id} subject={user.id}
+      {user && <PrivatePlanningGroups key={"planning-groups-" + user.id} subject={user.id}
         from={weekStart.toISOString()} to={nextWeekStart.toISOString()} />}
-      {user && <PlannerReservations key={user.id} subject={user.id} />}
-      {user && <SyncedAvailability key={user.id} subject={user.id} />}
-      {user && <SyncedPreferences key={user.id} subject={user.id} />}
-      {user && <PlannerBudgetPanel key={user.id} />}
-      {user && <AccountDeletionRequest key={user.id} subject={user.id}
+      {user && <PlannerReservations key={"reservations-" + user.id} subject={user.id} />}
+      {user && <SyncedAvailability key={"availability-" + user.id} subject={user.id} />}
+      {user && <SyncedPreferences key={"preferences-" + user.id} subject={user.id} />}
+      {user && <PlannerBudgetPanel key={"budget-" + user.id} />}
+      {user && <AccountDeletionRequest key={"account-deletion-" + user.id} subject={user.id}
         verifiedEmail={user.email_confirmed_at ? user.email : undefined} />}
       {user && <AvailabilityGrants key={"availability-grants-" + user.id} subject={user.id} />}
 
