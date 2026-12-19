@@ -14,41 +14,34 @@ Browser (Next.js Client)
   │
   └── API Route Handlers (Next.js /api/*)
         ├── /api/events     → Prisma → Supabase Postgres
-        ├── /api/weather    → Open-Meteo (free, no key)
-        ├── /api/ai         → OpenAI GPT-4 (streaming)
+        ├── /api/ai/plan-weekend → deterministic planner + mock response
         └── /api/goals      → Prisma → Supabase Postgres
 
-External services:
-  ├── Supabase             → Auth + Postgres database
-  ├── Prisma ORM           → Type-safe DB queries
-  ├── OpenAI API           → AI Planner chat
-  ├── Eventbrite API       → Event discovery
-  ├── Ticketmaster API     → Event discovery
-  ├── Open-Meteo API       → Weather (free, no API key)
-  ├── Nominatim            → Geocoding (free, no API key)
-  └── Vercel               → Hosting + deployment
+Optional integration targets:
+  ├── Supabase             → hosted Auth + Postgres (not verified here)
+  ├── Eventbrite/Ticketmaster → operator-gated catalog ingestion
+  ├── Open-Meteo           → direct client forecast request, build-flag off by default
+  ├── Geocoding            → not configured; typed city is not geocoded
+  └── Vercel               → possible hosting target, not an active deployment
 ```
+
+The diagram distinguishes implementation targets from active services. No provider ingestion or hosted database is assumed. The current cost and availability terms for external services have not been verified, so do not enable them under the zero-additional-budget constraint without an approved cost check. Cloud AI providers are disabled in this build. Conversation replies use the local mock unless an operator enables the optional loopback-only Ollama path and the signed-in user opts in for that message. Itinerary feasibility and approval remain deterministic.
 
 ---
 
 ## Tech stack decisions
 
-### Next.js 15 (App Router)
-Chosen for file-system routing, React Server Components, streaming, and first-class Vercel deployment. The App Router's layout nesting is used for the app shell (Navbar, sidebar, RouteGuard).
+### Next.js (App Router)
+Used for file-system routing, React Server Components, streaming, and the shared app shell. The checked-in package manifest and lockfile are the source of the installed framework version; a hosting target is not evidence of an active deployment.
 
 ### Supabase
-Provides: managed Postgres, row-level security, email/password auth, magic links, and real-time subscriptions (not yet used). The free tier works for MVP; the 7-day inactivity pause is the main gotcha at this scale.
+Supabase Auth and PostgreSQL are supported integration targets. Local verification uses synthetic sessions through a loopback Auth fixture and a disposable PostgreSQL cluster. Hosted identity, hosted database configuration, current provider pricing, and release roles are not established by local tests. Do not assume an external free tier or activate a hosted service without the required release and spending gates.
 
 ### Prisma ORM
 Type-safe query builder on top of the Supabase Postgres connection. Schema lives in `prisma/schema.prisma`. Migrations run via `npx prisma migrate dev`. Prisma client is exported as `db` from `src/lib/db.ts`.
 
 ### Zustand (persisted)
-All client-side state — user profile, expenses, activities, goals, saved events, planner items — is stored in a single Zustand store (`src/store/index.ts`) and persisted to `localStorage`. This gives:
-- Zero database reads for most interactions
-- Instant UI without loading states for personal data
-- Full offline capability for reading previously loaded data
-
-The tradeoff: data lives in the browser. Multi-device sync requires a proper database sync layer (see improvements).
+The browser store keeps a subject-keyed account cache and local UI state. Some offline planner and settings edits use explicit versioned account-scoped queues; server-synced records go through owner-authorized API routes. Browser storage is not an authorization boundary, and its contents never authorize a protected server operation by themselves.
 
 ### Tailwind CSS (v4)
 CSS variables defined in `globals.css` are the source of truth. Tailwind is used for layout and spacing; semantic classes (`.card`, `.btn-primary`, `.nav-item`) are defined in globals.css for reusability.
@@ -73,7 +66,7 @@ CSS variables defined in `globals.css` are the source of truth. Tailwind is used
     - AuthContext subscribes and updates React state
     - SIGNED_UP with null session is explicitly skipped (prevents clearStore())
 6. RouteGuard (wraps all pages) enforces:
-    - Unauthenticated → /login
+    - Unauthenticated → public landing, authentication, callback, and read-only catalog discovery routes; other routes redirect to /login
     - Authenticated + onboarding incomplete → /onboarding
     - All other routes: render normally
 ```
@@ -89,20 +82,15 @@ CSS variables defined in `globals.css` are the source of truth. Tailwind is used
 ## Data flow for events
 
 ```
-User opens /discover or dashboard
+Guest opens /discover or a signed-in user opens discovery/dashboard
   │
   ├── Fetch from /api/events (GET)
-  │     └── Prisma query to Event table in Supabase Postgres
+  │     └── bounded Prisma query to active ExternalEvent catalog records
   │
-  └── If no events: user clicks "Sync Events"
-        └── POST /api/events/sync
-              ├── Fetch from Eventbrite API (lat/lng + radius)
-              ├── Fetch from Ticketmaster API (lat/lng + radius)
-              ├── Deduplicate by external ID
-              └── Upsert to Prisma Event table
+  └── Refresh reloads the stored catalog; it does not contact an event provider
 ```
 
-Events are stored once in the database and served to all users. The sync is manual (a button) — there's no background job yet.
+Guest discovery uses a fixed curated region and exposes no saved-event, planner, profile-location, or budget data. Event ingestion is a separate operator-gated path; provider credentials, consent, privacy, freshness, and cost boundaries must be reviewed before provider activation. The local catalog and loopback fixtures do not imply live listings.
 
 ---
 
@@ -111,17 +99,14 @@ Events are stored once in the database and served to all users. The sync is manu
 ```
 User types a message in /ai
   │
-  └── POST /api/ai (streaming)
-        ├── Build system prompt with:
-        │     - User preferences, vibes, location
-        │     - Upcoming events from database (top 10 nearby)
-        │     - Current budget remaining
-        │     - User's stated availability
-        ├── Stream response from OpenAI GPT-4
-        └── Client renders streaming markdown incrementally
+  └── POST /api/ai/plan-weekend
+        ├── Validate the session-bound request and bounded conversation
+        ├── Build itinerary candidates and enforce feasibility deterministically
+        ├── Use the local mock for conversation by default
+        └── Optionally use loopback Ollama after operator and per-message opt-in
 ```
 
-The AI agent has read-only access to events and budget data. It does not write to the database — it only generates a text plan.
+Cloud provider adapters are disabled. The model does not approve or execute itinerary changes; the separate owner-bound draft approval endpoint rechecks catalog, availability, budget, and schedule constraints before writing.
 
 ---
 
@@ -129,66 +114,34 @@ The AI agent has read-only access to events and budget data. It does not write t
 
 ```
 Zustand store (src/store/index.ts):
+  accounts          UserData keyed by verified Supabase Auth subject
+  legacyAccounts    archived email-keyed data, unavailable to regular signed-in UI
+  currentSubject    active Auth subject (not persisted as the selected session)
   userProfile       { name, location, lat, lng, preferences, vibes, budgetTier,
                       weeklySavingsGoal, onboardingCompleted }
   expenses          Expense[]   — weekly spending log
   activities        Activity[]  — planner items
-  goals             Goal[]      — short and long-term goals
   savedEventIds     string[]    — bookmarked event IDs
   availabilityWindows Window[] — free time slots for AI planning
-  currentUserEmail  string      — keyed for multi-user localStorage
 ```
 
-On login: `syncStore(email)` keys all data to the current user's email.  
-On logout: `clearStore()` wipes all client state.
+On login: `setAuthUser(subject, email)` selects or creates data under the verified Auth subject; an email match does not claim legacy records. On logout, active session state is cleared. Profile, goals, budget, and planner server records are separately scoped to the verified application owner.
 
 ---
 
 ## Database schema (key models)
 
-```prisma
-model Event {
-  id            String   @id @default(cuid())
-  externalId    String   @unique
-  title         String
-  description   String?
-  startDateTime DateTime
-  endDateTime   DateTime?
-  locationName  String?
-  latitude      Float?
-  longitude     Float?
-  cost          Float    @default(0)
-  isFree        Boolean  @default(false)
-  imageUrl      String?
-  url           String?
-  category      String?
-  sourceName    String   // "Eventbrite" | "Ticketmaster"
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-}
-
-model Goal {
-  id          String   @id @default(cuid())
-  userEmail   String
-  title       String
-  type        String   // "short" | "long"
-  category    String?
-  targetDate  DateTime?
-  completed   Boolean  @default(false)
-  progress    Int      @default(0)
-  createdAt   DateTime @default(now())
-}
-```
+`prisma/schema.prisma` is the schema source of truth. It includes the existing `User` model with a nullable unique `authUserId` mapping, `ExternalEvent` catalog entries, and owner-linked domain models such as `Goal`, `BudgetPeriod`, and `PlannerSlot`. The history in `prisma/migrations/` is authoritative; the old email-owned `Event` and `Goal` example schema is not used.
 
 ---
 
 ## Deployment
 
-- **Platform:** Vercel (automatic deploys on push to `main`)
-- **Environment:** Production uses Supabase free tier (must visit dashboard to un-pause if inactive 7+ days)
+- **Hosting:** Vercel was a proposed target; active project configuration and deployment behavior are unverified here.
+- **Environment:** Hosted Supabase Auth, database roles, pricing, and production configuration are unverified.
 - **Build command:** `npm run build` (Next.js)
-- **Region:** Auto (Vercel Edge Network)
-- **No CI/CD pipeline:** Currently relies on Vercel's GitHub integration
+- **CI:** A manually triggered, read-only verification workflow exists; hosted execution and fresh hosted dependency installation remain unverified.
+- **Release:** Use `docs/RELEASE_READINESS.md`; local development does not authorize a production target, merge, or deployment.
 
 ---
 
@@ -196,9 +149,9 @@ model Goal {
 
 | Decision | Tradeoff |
 |----------|----------|
-| Zustand + localStorage for user data | Fast UX, but no multi-device sync |
-| Manual event sync (button) | Simple, but events go stale without background jobs |
-| Supabase free tier | Zero cost, but 7-day pause if inactive |
+| Subject-keyed browser cache and versioned offline queues | Local continuity with explicit account scoping; the server remains the authorization boundary |
+| Stored catalog with separately gated ingestion | Guests can browse stored public records; no live provider request is implied |
+| Local disposable PostgreSQL for development verification | Avoids production data and hosted-service cost; hosted environments require separate provisioning and approval |
 | Single `globals.css` design system | Easy to maintain, but couples pages to CSS classes |
-| No server-side session checks in API routes | Simpler, but any API caller can read events |
-| OpenAI GPT-4 for AI Planner | Best quality, but expensive at scale |
+| Authenticated API routes resolve the verified session and owner for protected operations | Route coverage remains a release-review item; public endpoints must be explicitly identified |
+| Mock conversation and deterministic planning by default; optional loopback Ollama | Cloud providers remain disabled pending separate privacy, consent, evaluation, and cost approval |

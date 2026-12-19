@@ -3,6 +3,8 @@
  * Scores ExternalEvents using: interest match, budget fit, time fit, distance, recency
  */
 
+import { isNonnegativeMinorAmount } from "./budget-display.ts";
+
 export interface AvailabilityWindow {
   dayOfWeek: number; // 0=Sun, 1=Mon...6=Sat
   startHour: number;
@@ -17,7 +19,8 @@ export interface EventForScoring {
   startDateTime: Date;
   endDateTime?: Date | null;
   currency?: string;
-  cost: number;
+  cost: string;
+  costMinor: string | null;
   isFree: boolean;
   isVirtual: boolean;
   lat: number | null;
@@ -27,7 +30,8 @@ export interface EventForScoring {
   url: string;
   imageUrl: string | null;
   sourceName: string;
-  costMax?: number | null;
+  costMax?: string | null;
+  costMaxMinor: string | null;
 }
 
 export interface ScoredEvent extends EventForScoring {
@@ -41,7 +45,7 @@ export interface RecommendationContext {
   userLng?: number;
   userPreferences: string[]; // interests like "Jazz", "Hiking", "Art"
   userVibes: string[];        // mood/vibe like "Relaxation", "Social"
-  weeklyBudgetRemaining: number;
+  weeklyBudgetRemainingMinor: string;
   availabilityWindows: AvailabilityWindow[];
 }
 
@@ -74,11 +78,16 @@ function fitsAvailability(event: EventForScoring, windows: AvailabilityWindow[])
   });
 }
 
-function fitsBudget(event: EventForScoring, remaining: number): boolean {
-  const maximum = Math.max(event.cost, event.costMax ?? event.cost);
-  if (!Number.isFinite(event.cost) || event.cost < 0 || !Number.isFinite(maximum)) return false;
-  if (maximum === 0) return event.isFree;
-  return (event.currency ?? "USD") === "USD" && Number.isFinite(remaining) && maximum <= remaining;
+function fitsBudget(event: EventForScoring, remainingMinor: string): boolean {
+  if (!isNonnegativeMinorAmount(event.costMinor)) return false;
+  if (event.costMax != null && !isNonnegativeMinorAmount(event.costMaxMinor)) return false;
+  if (event.costMax == null && event.costMaxMinor !== null && !isNonnegativeMinorAmount(event.costMaxMinor)) return false;
+  const minimum = BigInt(event.costMinor);
+  const maximum = event.costMaxMinor === null || BigInt(event.costMaxMinor) < minimum
+    ? minimum : BigInt(event.costMaxMinor);
+  if (maximum === BigInt(0)) return event.isFree;
+  return (event.currency ?? "USD") === "USD" && isNonnegativeMinorAmount(remainingMinor) &&
+    maximum <= BigInt(remainingMinor);
 }
 
 function getDistanceScore(event: EventForScoring, userLat?: number, userLng?: number): number {
@@ -120,10 +129,10 @@ export function scoreEvents(
   context: RecommendationContext,
   topN = 10
 ): ScoredEvent[] {
-  const { userLat, userLng, userPreferences, userVibes, weeklyBudgetRemaining, availabilityWindows } = context;
+  const { userLat, userLng, userPreferences, userVibes, weeklyBudgetRemainingMinor, availabilityWindows } = context;
 
   return events
-    .filter(event => fitsBudget(event, weeklyBudgetRemaining) && fitsAvailability(event, availabilityWindows))
+    .filter(event => fitsBudget(event, weeklyBudgetRemainingMinor) && fitsAvailability(event, availabilityWindows))
     .map(event => {
       const { score: interestScore, matched } = getInterestScore(event, userPreferences, userVibes);
       const timeScore = availabilityWindows.length ? 1 : 0.5;
@@ -138,7 +147,9 @@ export function scoreEvents(
 
       const reasons: string[] = [];
       if (matched.length > 0) reasons.push(`matches your interest in ${matched.slice(0, 2).join(" & ")}`);
-      reasons.push(event.cost === 0 && !event.costMax ? "free to attend" : "fits your budget");
+      const free = event.isFree && event.costMinor === "0" &&
+        (event.costMaxMinor === null || event.costMaxMinor === "0");
+      reasons.push(free ? "free to attend" : "fits your budget");
       if (timeScore === 1) reasons.push(event.endDateTime ? "fits your schedule" : "starts during your availability");
       if (distScore >= 0.8 && !event.isVirtual) reasons.push("nearby");
       if (event.isVirtual) reasons.push("attend from home");

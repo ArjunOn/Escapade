@@ -1,6 +1,6 @@
 "use client";
 
-import { summarizePlannerBudget } from "@/lib/usd-budget";
+import { formatUsdAmount, parseBrowserUsd, summarizePlannerBudget } from "@/lib/usd-budget";
 import { Suspense, useState, useMemo, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { SyncedPreferences } from "@/components/features/planner/SyncedPreferences";
@@ -84,7 +84,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
   const weekStart = useMemo(() => startOfWeek(weekDate, { weekStartsOn }), [weekDate, weekStartsOn]);
   const nextWeekStart = useMemo(() => addDays(weekStart, 7), [weekStart]);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events" as Category, location: "" });
+  const [form, setForm] = useState({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: "0.00", category: "Events" as Category, location: "" });
   const forecastRequest = useRef<AbortController | null>(null);
   const [forecast, setForecast] = useState<{ scope: string; days: WeatherDay[] } | null>(null);
   const [loadingForecast, setLoadingForecast] = useState<string | null>(null);
@@ -135,14 +135,19 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
 
   const submit = () => {
     if (!form.title) return;
-    const problem = addActivity({ id: crypto.randomUUID(), ...form, completed: false });
+    const cost = parseBrowserUsd(form.cost);
+    if (cost === null) {
+      toast("Enter a nonnegative USD cost with no more than two decimal places.", "error");
+      return;
+    }
+    const problem = addActivity({ id: crypto.randomUUID(), ...form, cost, completed: false });
     if (problem) {
       toast(problem, "error");
       return;
     }
     toast(`"${form.title}" added to your week!`);
     setShowForm(false);
-    setForm({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: 0, category: "Events", location: "" });
+    setForm({ title: "", date: format(new Date(), "yyyy-MM-dd"), startTime: "09:00", durationMinutes: DEFAULT_ACTIVITY_MINUTES, cost: "0.00", category: "Events", location: "" });
   };
 
   const activitiesOnDay = (day: Date) =>
@@ -196,12 +201,12 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
           <p className="text-xs text-[var(--color-text-secondary)]">activities</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">${outstanding.toFixed(2)}</p>
+          <p className="text-lg font-medium text-[var(--color-text-primary)]">{formatUsdAmount(outstanding)}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">unpaid planned spend</p>
         </div>
         <div className="card p-3 text-center">
           <p className={cn("text-lg font-medium", overBudget ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
-            ${remaining.toFixed(2)}
+            {formatUsdAmount(remaining)}
           </p>
           <p className="text-xs text-[var(--color-text-secondary)]">budget left after plans</p>
         </div>
@@ -322,7 +327,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
                         className="rounded-md px-2 py-1 text-white text-[10px] font-medium mb-1 cursor-pointer group relative"
                         style={{ background: getCatColor(act.category) }}>
                         <div className="truncate">{act.title}</div>
-                        <div className="text-[9px] opacity-80">${act.cost}</div>
+                        <div className="text-[9px] opacity-80">{formatUsdAmount(act.cost)}</div>
                         {/* Hover actions */}
                         <div className="absolute top-0.5 right-0.5 hidden group-hover:flex gap-0.5">
                           <button
@@ -368,7 +373,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
                   <div className="flex items-center gap-3 text-xs text-[var(--color-text-secondary)]">
                     <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{act.date} · {act.startTime} · {act.durationMinutes ?? DEFAULT_ACTIVITY_MINUTES} min</span>
                     {act.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{act.location}</span>}
-                    <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />${act.cost}</span>
+                    <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatUsdAmount(act.cost)}</span>
                   </div>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full text-white" style={{ background: getCatColor(act.category) }}>{act.category}</span>
@@ -400,17 +405,18 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
             <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Add Activity</h2>
             <div className="space-y-3">
-              <input className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                placeholder="Activity name*" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
+              <label htmlFor="manual-activity-name" className="block text-xs text-[var(--color-text-secondary)] mb-1">Activity name</label>
+              <input id="manual-activity-name" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Date</label>
-                  <input type="date" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <label htmlFor="manual-activity-date" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Date</label>
+                  <input id="manual-activity-date" type="date" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                     value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
                 </div>
                 <div>
-                  <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Start time</label>
-                  <input type="time" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <label htmlFor="manual-activity-start" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Start time</label>
+                  <input id="manual-activity-start" type="time" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                     value={form.startTime} onChange={e => setForm(f => ({ ...f, startTime: e.target.value }))} />
                 </div>
               </div>
@@ -422,19 +428,20 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Cost ($)</label>
-                  <input type="number" min={0} className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                    value={form.cost} onChange={e => setForm(f => ({ ...f, cost: Number(e.target.value) }))} />
+                  <label htmlFor="manual-activity-cost" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Cost (USD)</label>
+                  <input id="manual-activity-cost" type="text" inputMode="decimal" aria-label="Activity cost in USD"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                    value={form.cost} onChange={e => setForm(f => ({ ...f, cost: e.target.value }))} />
                 </div>
                 <div>
-                  <label className="text-xs text-[var(--color-text-secondary)] mb-1 block">Category</label>
-                  <select className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none"
+                  <label htmlFor="manual-activity-category" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Category</label>
+                  <select id="manual-activity-category" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none"
                     value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as Category }))}>
                     {["Events","Relaxation","Social","Outdoor","Sports","Traveling","Budget","Other"].map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
-              <input className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              <input aria-label="Activity location, optional" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 placeholder="Location (optional)" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
             </div>
             <div className="flex gap-3 pt-2">

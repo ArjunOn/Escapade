@@ -1,14 +1,14 @@
-## Approved scope
-Task / requirements / ADRs / approval reference:
+## Authorized scope
+Task / requirements / ADRs / owner authorization reference:
 
 ## Changes and risks
-Files, migrations (if separately approved), backwards compatibility, privacy, cost, rollback:
+Files, isolated development migrations, backwards compatibility, privacy, cost, rollback:
 
 ## Evidence
 Actual commands, exit codes, commit, environment, test results and skipped checks:
 
 ## Gates
-- [ ] Scope approved
+- [ ] Scope matches the current authorized plan
 - [ ] Authorization and privacy checks
 - [ ] Actual required tests pass
 - [ ] Independent review

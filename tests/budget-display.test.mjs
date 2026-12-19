@@ -27,6 +27,7 @@ test('currency precision handles whole and three-decimal amounts without convert
   assert.equal(minorToAmountInput('7', 'KWD'), '0.007');
   assert.equal(formatLedgerAmount('-7', 'KWD'), '-0.007 KWD');
   assert.equal(amountInputToMinor('1.0001', 'KWD'), null);
+  assert.equal(amountInputToMinor('12', 'ZZZ'), null);
 });
 
 test('locale formatting preserves exact minor units, currency precision and native digits', () => {

@@ -1,13 +1,54 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
-import { parseBrowserUsd, sumUsd, summarizeUsdBudget, summarizePlannerBudget } from '../src/lib/usd-budget.ts';
+import { fileURLToPath } from 'node:url';
+import { formatUsdAmount, parseBrowserUsd, sumUsd, summarizeUsdBudget, summarizePlannerBudget, usdAmountInput } from '../src/lib/usd-budget.ts';
+
+const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
+
+test('USD ledger display preserves cents and renders sub-dollar values exactly', () => {
+  assert.equal(formatUsdAmount(0.3), '$0.30');
+  assert.equal(formatUsdAmount(0.01), '$0.01');
+  assert.equal(formatUsdAmount(12), '$12.00');
+  assert.equal(formatUsdAmount(1.005), '$1.01');
+  assert.equal(formatUsdAmount(-0.5), '-$0.50');
+  assert.equal(usdAmountInput(1.005), '1.01');
+});
+
+test('profile and budget entry paths reject float parsing for user-entered USD', () => {
+  for (const path of [
+    'src/components/features/profile/ProfileModal.tsx',
+    'src/app/budget/page.tsx',
+    'src/components/features/budget/BudgetTracker.tsx',
+    'src/app/planner/page.tsx',
+  ]) {
+    const source = readFileSync(join(repositoryRoot, path), 'utf8');
+    assert.match(source, /parseBrowserUsd\(/, path);
+    assert.doesNotMatch(source, /parseFloat\(/, path);
+  }
+  const planner = readFileSync(join(repositoryRoot, 'src/app/planner/page.tsx'), 'utf8');
+  assert.match(planner, /parseBrowserUsd\(form\.cost\)/);
+  assert.doesNotMatch(planner, /cost: Number\(e\.target\.value\)/);
+});
+
+test('discovery budget filters preserve exact USD minor units', () => {
+  const source = readFileSync(join(repositoryRoot, 'src/app/discover/page.tsx'), 'utf8');
+  assert.match(source, /usdInputToMinor\(maxCost\)/);
+  assert.match(source, /p\.set\("maxCostMinor", maximumMinor\)/);
+  assert.doesNotMatch(source, /setMaxCost\([^)]*Number\(/);
+});
 
 test('expense sums and remaining budget are calculated before converting back to dollars', () => {
   assert.equal(sumUsd([0.1, 0.2]), 0.3);
   assert.deepEqual(summarizeUsdBudget(0.8, [{ amount: 0.1 }, { amount: 0.2 }]), {
+    totalSpentMinor: '30', limitMinor: '80', budgetLimitMinor: '80', remainingMinor: '50',
     totalSpent: 0.3, remaining: 0.5,
   });
-  assert.deepEqual(summarizeUsdBudget(0.25, [{ amount: 0.3 }]), { totalSpent: 0.3, remaining: 0 });
+  assert.deepEqual(summarizeUsdBudget(0.25, [{ amount: 0.3 }]), {
+    totalSpentMinor: '30', limitMinor: '25', budgetLimitMinor: '25', remainingMinor: '0',
+    totalSpent: 0.3, remaining: 0,
+  });
 });
 
 test('legacy sub-cent values round per entry and signed historical amounts are retained', () => {

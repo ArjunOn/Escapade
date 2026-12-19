@@ -2,18 +2,23 @@
 
 An honest assessment of what's missing, what's rough, and what should be built next. Organized by area.
 
+> This document began as a v0.1 snapshot. Its findings may be stale; use `PROJECT_STATUS.md` and `DEVELOPMENT_PROGRESS.md` for current implementation evidence before acting on a listed gap.
+
 ---
 
 ## Authentication & Security
 
-**Missing: API route authentication**  
-Currently, all `/api/*` routes are public. Any caller can read events or trigger a sync without a valid session. Every API route handler should verify the Supabase session from the request cookie before responding.
+**Ongoing: route authorization and release coverage**
 
-**Missing: Rate limiting**  
-The AI Planner, event sync, and auth endpoints have no rate limiting. A malicious user can drain the OpenAI API budget or spam signups. Add rate limiting via Vercel middleware or a service like Upstash Redis.
+Protected handlers must resolve the verified Auth subject to an application account and check ownership for every operation. Local two-account and database evidence is recorded in `DEVELOPMENT_PROGRESS.md`; deployed identity and full release coverage remain open.
 
-**Missing: Row-level security (RLS) on Goals table**  
-The Goals table in Supabase doesn't have RLS policies. Any user who knows another user's email could theoretically read or modify their goals via a direct Supabase query.
+**Ongoing: abuse controls**
+
+Cloud AI and event-provider calls are disabled by default. Review authentication, request bounds, and operator endpoints as each feature advances. Hosted rate limiting and abuse monitoring require a reviewed deployment design; do not add a paid service by default.
+
+**Ongoing: hosted policy verification**
+
+Disposable database policy tests cover locally configured account isolation. Hosted database roles and policies still require release verification; email is not an authorization identity.
 
 **Improvement: Refresh token handling**  
 The current auth error handling swallows refresh token errors silently. Add explicit handling for `token_expired` and surface a friendly "session expired, please sign in again" message.
@@ -57,17 +62,20 @@ Many events from Eventbrite and Ticketmaster lack images or detailed description
 
 ## AI Planner
 
-**Missing: Plan saving**  
-A user can receive a perfect AI-generated weekend plan, but there's no "Save this plan to my planner" button. The AI output should be parseable into planner activities.
+**Open: richer conversational editing**
 
-**Missing: Conversation memory**  
-Each chat session starts fresh. The AI doesn't remember past weekends, preferences revealed in conversation, or previous plans. A simple approach: summarize and store the last 5 conversations and include them in the system prompt.
+The planner already creates a server-issued structured draft that the owner can review, edit by selecting items, and approve after server-side revalidation. More natural-language draft edits and broader agent actions remain open and must preserve that approval boundary.
 
-**Missing: Tool calling**  
-Currently the AI receives event data via the system prompt. This limits the amount of event data that can be sent (context window). Implement OpenAI function calling so the AI can query events on demand.
+**Open: broader purpose-scoped memory**
 
-**Cost concern: GPT-4 at scale**  
-At even 1,000 daily active users generating 5 messages each, the AI Planner becomes expensive quickly. Consider GPT-4o-mini for shorter responses and GPT-4 for complex planning requests.
+The implemented memory path stores only explicitly saved interest labels, requires consent, and supports deletion and revocation. Chat history, reflections, and provider content are not collected as memory. Any broader memory design needs purpose, consent, retention, export, and deletion rules before implementation.
+
+**Open: permission-checked consumer tools**
+
+The planner uses deterministic checks and a server-issued draft that the owner must approve. Broader agent tools need a registered allowlist, purpose-specific authorization, bounded inputs, revalidation, and explicit confirmation for consequential actions. Do not add provider-specific function calling as an authorization mechanism.
+
+**Provider boundary and evaluation**
+Cloud AI providers are disabled in this build, and local planning does not require provider credentials. Any future cloud provider requires separate approval for consent, data handling, retention, evaluation, quotas, and cost controls before implementation or activation. Do not add automatic cloud fallback.
 
 ---
 

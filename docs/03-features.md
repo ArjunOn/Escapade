@@ -12,10 +12,10 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 - A custom `AuthService` class wraps all Supabase auth calls in `src/lib/auth-service.ts`
 - A custom `AuthError` class with a typed `code` field (`invalid_credentials`, `email_exists`, `network_error`, etc.) allows the UI to branch on error type without string matching
 - `AuthContext` subscribes to `onAuthStateChange` and maintains global auth state in React
-- `RouteGuard` wraps all pages and enforces authentication and onboarding requirements
+- `RouteGuard` permits the landing, authentication, callback, and public catalog routes; other routes require authentication and completed onboarding where applicable
 
 **Key edge cases handled:**
-- Supabase free tier returning 503 when project is paused → SDK throws `TypeError: Failed to fetch` (not returned as `{ error }`). Wrapped in try-catch, surfaced as `network_error`.
+- A hosted Auth endpoint that is paused or unavailable may produce `TypeError: Failed to fetch`; this is surfaced as `network_error`. Hosted Supabase behavior and pricing are not verified by the local Auth fixture.
 - Duplicate email with email confirmation OFF → Supabase silently returns the existing user with `identities: []`. Detected via `(data.user.identities?.length ?? 1) === 0`.
 - Email confirmation ON → `signUp()` returns `{ user, session: null }`. `hasSession: false` is returned, signup page shows a "Check your inbox" screen instead of redirecting.
 - `SIGNED_UP` auth event with null session (email confirmation ON) → explicitly skipped in `onAuthStateChange` to prevent `clearStore()` from firing.
@@ -55,37 +55,40 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 
 ## 3. Event Discovery
 
-**What it does:** Browse real events near the user, synced from Eventbrite and Ticketmaster. Filter by category, date range, and cost. Save events to a bookmark list.
+**What it does:** Browse the active public event catalog and filter by text, category, date, radius, and listed price. Guests can browse without creating an account; saving an event or adding it to a personal plan requires sign-in.
 
 **Approach:**
-- Events stored in Postgres via Prisma; served via `/api/events` route handler
-- Sync button calls `/api/events/sync`, which fetches from Eventbrite and Ticketmaster APIs using the user's lat/lng and a 30-mile radius, then upserts to the database
-- Category chips use the CSS color-coding system from `globals.css`
-- Saved events stored as an array of IDs in Zustand (`savedEventIds`)
-- Events display cost prominently; free events get a green "Free" badge
+- Active catalog records are stored in Postgres via Prisma and served by the public, bounded `/api/events` read route.
+- Discovery does not call Eventbrite, Ticketmaster, Google Places, or another live provider. Source and freshness labels describe the stored catalog records; provider activation remains separately gated.
+- The refresh control reloads the stored catalog. It does not trigger provider ingestion.
+- Guests use the fixed curated default region, do not need location permission, and do not see saved events, private activities, profile location, or budget information.
+- Signed-in users can save catalog IDs in their account-scoped browser store and add listings to their owned planner.
+- Listed prices retain their currency; an absent price is not represented as free.
 
 **Key edge cases:**
-- If no events exist in the database, a clear empty state explains the sync flow
-- External API errors are caught; partial results are still displayed
+- Empty and unavailable catalog results have separate UI states.
+- Invalid geographic, date, radius, and cost query bounds are rejected by the API.
+- Provider freshness or availability is labeled; no live event or reservation is implied.
 
 **Key files:**
 - `src/app/discover/page.tsx`
-- `src/app/api/events/route.ts` — GET (fetch events)
-- `src/app/api/events/sync/route.ts` — POST (sync from Eventbrite + Ticketmaster)
-- `src/app/saved/page.tsx`
+- `src/app/api/events/route.ts` — bounded public catalog read
+- `src/lib/nearby-catalog.ts` — location and filter logic
+- `src/lib/event-source.ts` — source and freshness display
+- `src/app/saved/page.tsx` — signed-in saved events
 
 ---
 
 ## 4. Dashboard
 
-**What it does:** The authenticated home screen. Shows a personalized greeting, key stats (budget remaining, planned activities, spent, events nearby), a budget progress bar, AI-personalized event recommendations, a list of nearby events, and an upcoming activities sidebar.
+**What it does:** The authenticated home screen. Shows a personalized greeting, key stats (budget remaining, planned activities, spending, and catalog event count), a budget progress bar, catalog-based recommendations, event listings, and an upcoming activities sidebar. The event feed uses a saved coordinate pair when one is available; otherwise it uses the curated default catalog region and does not claim that listings are nearby.
 
 **Approach:**
 - `getGreeting()` returns a time-of-day greeting with the user's first name
 - Stats are computed from Zustand store on every render (no API call needed)
 - Budget bar changes color at 70% (warning) and 90% (danger) thresholds
 - "Picked For You" section uses `recommendation-service.ts` which scores events by matching the user's preference tags and available budget
-- Nearby events are fetched from `/api/events` using the user's stored lat/lng
+- Catalog events are fetched from `/api/events` using valid saved coordinates or the curated default region
 - Unauthenticated users see the `LandingPage` component instead of the dashboard
 
 **Key files:**
@@ -146,22 +149,23 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 
 ## 8. AI Planner
 
-**What it does:** A chat interface where users can describe their upcoming weekend (free time, budget, mood) and receive a full, formatted plan built around real nearby events.
+**What it does:** A planner interface for weekend requests and feasible itinerary drafts. A deterministic planner checks the schedule and budget; conversation text uses a local mock by default.
 
 **Approach:**
-- POST to `/api/ai` with conversation history
-- System prompt includes: user preferences, vibes, location, current budget remaining, and the top 10 upcoming events from the database
-- GPT-4 generates a streaming response; the client renders it incrementally
-- Responses are formatted as markdown; `MarkdownContent` component renders headings, bold, italic, code, bullet lists, and dividers without external dependencies
-- No tool calling — the AI reads event data through the system prompt, not via function calls
+- The client posts bounded conversation context to `/api/ai/plan-weekend` with the expected authenticated subject
+- The route uses deterministic domain logic for itinerary feasibility and returns a server-issued draft for explicit approval
+- Conversation responses use the mock provider by default. The optional Ollama path requires operator activation, a signed-in user's per-message opt-in, and an HTTP loopback origin
+- Cloud AI providers are disabled in this build; there is no automatic cloud fallback
+- The user reviews and approves a draft separately; model text cannot directly write planner or budget records
 
 **Key edge cases:**
-- Streaming response: `ReadableStream` + `TextDecoder` used in the API route to forward OpenAI's stream to the client
-- If no events exist in the database, the AI is told "no events found" in the system prompt and responds accordingly
+- Provider failure falls back to the local mock; deterministic itinerary validation remains independent of the conversation provider
+- Optional memory contains only user-saved interest labels, requires consent, and is excluded after revocation or expiry
 
 **Key files:**
 - `src/app/ai/page.tsx` — chat UI + MarkdownContent renderer
-- `src/app/api/ai/route.ts` — OpenAI streaming handler
+- `src/app/api/ai/plan-weekend/route.ts` — bounded planner request, deterministic draft, and explicitly gated conversation provider
+- `src/services/ai-provider.ts` — mock and opt-in loopback provider boundary
 
 ---
 
@@ -227,13 +231,19 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 
 ## 13. PWA (Progressive Web App)
 
-**What it does:** Escapade is installable on mobile as a PWA — users can add it to their home screen and use it like a native app.
+**What it does:** Escapade provides a web app manifest and production-only service worker for a minimal offline fallback. Full private-page offline navigation is not implemented.
 
 **Approach:**
 - `public/manifest.json` defines app name, icons, theme color, and display mode
 - `apple-touch-icon` and related meta tags set in `layout.tsx` metadata
-- Service worker not yet implemented (offline support is limited to Zustand cache)
+- `public/escapade-sw.js` uses network-first navigation and caches only the script-free `/offline.html` fallback; API requests and private pages are not cached
+- Planner activities, synced availability, synced preferences, and manual goal check-ins use a versioned, account-scoped IndexedDB queue and replay when their page is open and the network is available. Settings compare server revisions and goal progress compares the saved value; a stale draft remains visible until the owner chooses the current saved state or explicitly discards the draft. Browser-data exports include the pending operations without their account subject. Sync-device enforcement may require browser enrollment. Conflicts require user review.
+- The page validates queued settings and planner activities before using or replaying them. Unsupported or malformed local records remain on the device, are not sent to the server, and can be explicitly discarded from the relevant settings or planner screen.
+- Cached private-page navigation, background sync, and broader offline mutations remain open.
 
 **Key files:**
 - `public/manifest.json`
+- `public/escapade-sw.js` and `public/offline.html` — public-only offline navigation fallback
 - `src/app/layout.tsx` — appleWebApp metadata
+- `src/components/layout/OfflineRegistration.tsx` — production service-worker registration
+- `src/lib/planner-offline.ts` — versioned account-scoped planner queue

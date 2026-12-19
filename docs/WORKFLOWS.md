@@ -1,18 +1,18 @@
-> Development is authorized under AGENTS.md. Older G0/G1 instructions below describe the original starter-kit review. Follow DEVELOPMENT_PROGRESS.md for current status.
+> The owner has authorized autonomous M0–M10 development under AGENTS.md. Routine implementation tasks do not require per-slice approval. Separate authorization remains required for hosted or production systems, external spending, protected branch operations, and public deployment.
 
 # Workflow operating model
-Use primary Codex as orchestrator, sequential roles by default. Subagents when supported and context isolation matters; reviewer receives diff, requirements and tests, not author assertions. No parallel edits to same files; if worktrees approved, coordinate integration. Use repository skills $plan-slice, $implement-slice, $review-slice, $debug-slice, $verify-release, or read their SKILL.md instructions directly if skill discovery is unavailable. Always load AGENTS.md, relevant ADRs, exact ticket and skills. Approval gates G0–G4 defined in IMPLEMENTATION_PLAN.md.
+Use primary Codex as orchestrator and sequential roles by default. A focused helper may be used when available and valuable; reviewers receive the diff, requirements and tests rather than author assertions. Avoid parallel edits to the same files. Use repository skills $plan-slice, $implement-slice, $review-slice, $debug-slice, and $verify-release, or read their SKILL.md files directly if skill discovery is unavailable. Always load AGENTS.md, relevant ADRs, the current task scope and applicable skills. Follow the current owner authorization and platform permissions.
 
 | Workflow | Trigger | Steps | Gate |
 |---|---|---|---|
-| Feature | Owner selects ticket | Inspect -> plan -> approval -> test/implement -> review -> evidence | Merge separately |
-| Bug | Reproducible defect | Reproduce -> root cause -> bounded plan -> approval -> regression test -> fix -> verify | Same gates |
-| Migration | Schema change | Inspect -> additive design -> backup/restore -> approval -> isolated test -> reconcile | Separate DB approval |
-| Dependency/skill update | Reviewed need | Inspect current revision/terms -> compare diff -> approve pin -> test | No auto-update |
-| CI | Approved PR/workflow_dispatch | Read-only token, pinned actions, scripts, isolated tests, report | No deployment |
+| Feature | Next dependency-ready task in the authorized plan | Inspect -> acceptance criteria -> regression tests -> implement -> review -> evidence | Merge separately |
+| Bug | Reproducible defect | Reproduce -> root cause -> bounded plan -> regression test -> fix -> verify -> evidence | Merge separately |
+| Migration | Schema change | Inspect -> additive design -> backup/restore -> isolated development test -> reconcile | Shared, hosted, or production databases require separate authorization |
+| Dependency/skill update | Reviewed need | Inspect exact revision, terms and scripts -> record pin -> test | No auto-update; stay within zero additional budget |
+| CI | Manual workflow dispatch or authorized pull request | Read-only token, pinned actions, scripts, isolated tests, report | No deployment |
 | Release | Owner requests | Verify funding, legal/provider/safety/readiness, tests, flags, restore | Separate explicit deploy |
 
 No cron or autonomous background agents needed initially. GitHub Actions example deliberately inactive; configure actual test scripts and isolated DB before activation. No claims of deployed or scheduled automation.
 
 ## Subscription-efficient execution
-Do not start paid CI agents or API jobs. Run conventional lint, tests and builds in local approved worktrees and ordinary GitHub Actions only within free quotas. Use one main Codex session per slice, one subagent only if independent review is valuable and explicitly approved. Use standard speed and modest reasoning for routine tasks; raise effort only for difficult auth/migration/security tasks. Stop before buying extra credits or resets; resume when included allowance is available. Keep a concise evidence record for the next session, after approval to write docs.
+Do not start paid CI agents or API jobs. Run conventional lint, tests and builds in isolated local worktrees and ordinary GitHub Actions only within free quotas. Use one primary Codex session per slice; use at most one focused helper at a time when valuable, with no nested delegation. Use standard speed for routine tasks and spend no additional credits. Stop when included usage is exhausted and leave a concise progress record with actual evidence and the next task.

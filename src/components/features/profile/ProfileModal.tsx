@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AvailabilityWindow } from "@/lib/types";
+import { formatUsdAmount, parseBrowserUsd, usdAmountInput } from "@/lib/usd-budget";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOURS = Array.from({ length: 24 }, (_, i) =>
@@ -51,7 +52,8 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
   const [location, setLocation] = useState(userProfile?.location || "");
   const [interests, setInterests] = useState<string[]>(userProfile?.preferences || []);
   const [budget, setBudget] = useState(userProfile?.budgetTier || "moderate");
-  const [goalInput, setGoalInput] = useState(String(weeklySavingsGoal || 0));
+  const [goalInput, setGoalInput] = useState(usdAmountInput(weeklySavingsGoal || 0));
+  const [goalError, setGoalError] = useState("");
   const [saved, setSaved] = useState(false);
 
   // Availability form state
@@ -64,9 +66,15 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
     setInterests(p => p.includes(t) ? p.filter(x => x !== t) : [...p, t]);
 
   const saveProfile = () => {
+    const weeklyGoal = parseBrowserUsd(goalInput);
+    if (weeklyGoal === null) {
+      setGoalError("Enter a nonnegative USD amount with no more than two decimal places.");
+      setTab("budget");
+      return;
+    }
     updateUserProfile({ name, location, preferences: interests, budgetTier: budget });
-    const g = parseFloat(goalInput);
-    if (!isNaN(g) && g >= 0) setWeeklySavingsGoal(g);
+    setWeeklySavingsGoal(weeklyGoal);
+    setGoalError("");
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -105,7 +113,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
         {/* Tabs */}
         <div className="flex border-b border-[var(--color-border)] px-5">
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
+            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}
               className={cn("px-4 py-3 text-sm font-medium border-b-2 transition-colors -mb-px",
                 tab === t.id
                   ? "border-[var(--color-primary)] text-[var(--color-primary)]"
@@ -123,27 +131,27 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
           {tab === "profile" && (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
+                <label htmlFor="profile-display-name" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5" /> Display name
                 </label>
-                <input value={name} onChange={e => setName(e.target.value)}
+                <input id="profile-display-name" value={name} onChange={e => setName(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
+                <label htmlFor="profile-location" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5" /> Location
                 </label>
-                <input value={location} onChange={e => setLocation(e.target.value)}
+                <input id="profile-location" value={location} onChange={e => setLocation(e.target.value)}
                   placeholder="e.g. Detroit, MI"
                   className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
+                <label htmlFor="weekly-spending-goal" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
                   <Tag className="w-3.5 h-3.5" /> Interests ({interests.length})
                 </label>
                 <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
                   {INTEREST_TAGS.map(tag => (
-                    <button key={tag} onClick={() => toggleInterest(tag)}
+                    <button key={tag} type="button" aria-pressed={interests.includes(tag)} onClick={() => toggleInterest(tag)}
                       className={cn("px-2.5 py-1 rounded-full text-xs border transition-all",
                         interests.includes(tag)
                           ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
@@ -179,7 +187,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                           {HOURS[w.startHour]} – {HOURS[w.endHour]}
                         </span>
                       </div>
-                      <button onClick={() => removeAvailabilityWindow(w.id)}
+                      <button type="button" aria-label={`Remove availability on ${DAYS[w.dayOfWeek]} from ${HOURS[w.startHour]} to ${HOURS[w.endHour]}`} onClick={() => removeAvailabilityWindow(w.id)}
                         className="p-1 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -193,28 +201,28 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                 <p className="text-xs font-medium text-[var(--color-text-secondary)]">Add a free window</p>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="text-[10px] text-[var(--color-text-muted)] mb-1 block">Day</label>
-                    <select value={newDay} onChange={e => setNewDay(Number(e.target.value))}
+                    <label htmlFor="availability-day" className="text-[10px] text-[var(--color-text-muted)] mb-1 block">Day</label>
+                    <select id="availability-day" value={newDay} onChange={e => setNewDay(Number(e.target.value))}
                       className="w-full px-2 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none">
                       {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] text-[var(--color-text-muted)] mb-1 block">From</label>
-                    <select value={newStart} onChange={e => setNewStart(Number(e.target.value))}
+                    <label htmlFor="availability-start" className="text-[10px] text-[var(--color-text-muted)] mb-1 block">From</label>
+                    <select id="availability-start" value={newStart} onChange={e => setNewStart(Number(e.target.value))}
                       className="w-full px-2 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none">
                       {HOURS.map((h, i) => <option key={i} value={i}>{h}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] text-[var(--color-text-muted)] mb-1 block">Until</label>
-                    <select value={newEnd} onChange={e => setNewEnd(Number(e.target.value))}
+                    <label htmlFor="availability-end" className="text-[10px] text-[var(--color-text-muted)] mb-1 block">Until</label>
+                    <select id="availability-end" value={newEnd} onChange={e => setNewEnd(Number(e.target.value))}
                       className="w-full px-2 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none">
                       {HOURS.map((h, i) => <option key={i} value={i}>{h}</option>)}
                     </select>
                   </div>
                 </div>
-                <input value={newLabel} onChange={e => setNewLabel(e.target.value)}
+                <input aria-label="Availability label, optional" value={newLabel} onChange={e => setNewLabel(e.target.value)}
                   placeholder="Label (optional — e.g. 'Saturday morning')"
                   className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none" />
                 <button onClick={addWindow}
@@ -235,9 +243,13 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--color-text-muted)]">$</span>
-                  <input type="number" min={0} value={goalInput} onChange={e => setGoalInput(e.target.value)}
+                  <input id="weekly-spending-goal" type="text" inputMode="decimal" value={goalInput}
+                    aria-label="Weekly spending goal in USD" aria-invalid={Boolean(goalError)}
+                    onChange={e => { setGoalInput(e.target.value); setGoalError(""); }}
                     className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
                 </div>
+                {goalError && <p role="alert" className="text-xs text-[var(--color-text-error)]">{goalError}</p>}
+                <p className="text-xs text-[var(--color-text-muted)]">Current goal: {formatUsdAmount(weeklySavingsGoal)}</p>
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-medium text-[var(--color-text-secondary)]">Budget style</label>

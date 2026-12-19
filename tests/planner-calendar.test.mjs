@@ -50,3 +50,20 @@ test('busy exports clip to the requested range and merge adjacent slots without 
   assert.ok(named.every(slot => slot.uid !== event.uid));
   assert.equal(renderPlannerBusyCalendar(slots, { from: range.to, to: range.to }, now), null);
 });
+
+test('opted-in calendar reminders cover only incomplete activities with future triggers', () => {
+  const now = new Date('2026-10-01T12:00:00Z');
+  const rows = [
+    { id: 'future', title: 'Future activity', offset: 60 },
+    { id: 'completed', title: 'Completed activity', offset: 80, completedAt: now },
+    { id: 'triggered', title: 'Trigger has passed', offset: 5 },
+    { id: 'past', title: 'Past activity', offset: -60 },
+  ].map(({ offset, ...row }) => ({
+    ...row, startsAt: new Date(+now + offset * 60_000), endsAt: new Date(+now + (offset + 5) * 60_000),
+  }));
+  const calendar = renderPlannerCalendar(rows, now, 15);
+  assert.equal(calendar.match(/BEGIN:VALARM/g)?.length, 1);
+  assert.match(calendar, /SUMMARY:Future activity\r\nCLASS:PRIVATE\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nDESCRIPTION:Escapade activity reminder\r\nEND:VALARM\r\nEND:VEVENT/);
+  assert.doesNotMatch(renderPlannerCalendar(rows, now), /VALARM/);
+  assert.deepEqual(parsePlannerCalendar(calendar).events.map(event => event.title).sort(), rows.map(row => row.title).sort());
+});

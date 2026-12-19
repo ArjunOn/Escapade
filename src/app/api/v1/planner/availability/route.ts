@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
-import { parseAvailability, readAvailability, replaceAvailability } from "@/lib/owned-availability";
+import { parseAvailability, readAvailabilityState, replaceAvailability } from "@/lib/owned-availability";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -16,16 +16,25 @@ async function handle(request: Request) {
     if (request.headers.get("X-Escapade-Subject") !== user.id) return error("session_changed", 403);
     if (request.method === "GET") {
       const actor = await resolveAppUser(db.user, user);
-      return NextResponse.json({ availability: actor ? await readAvailability(db, actor.id) : null }, { headers });
+      const state = actor
+        ? await db.$transaction(tx => readAvailabilityState(tx, actor.id), { isolationLevel: "RepeatableRead" })
+        : { availability: null, revision: 0 };
+      return NextResponse.json(state, { headers });
     }
     const payload = await readBoundedJson(request.body, 8192);
     if (payload.outcome === "too_large") return error("request_too_large", 413);
-    const input = payload.outcome === "ready" ? parseAvailability(payload.body) : null;
-    if (!input) return error("invalid_availability", 400);
+    const body = payload.outcome === "ready" ? payload.body : null;
+    const input = parseAvailability(body);
+    const expectedRevision = body?.expectedRevision;
+    if (!input || (expectedRevision !== undefined &&
+      (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision > 2_147_483_647))) {
+      return error("invalid_availability", 400);
+    }
     const actor = await resolveAppUser(db.user, user, true);
     if (!actor) return error("profile_unavailable", 409);
-    await replaceAvailability(db, actor.id, input);
-    return NextResponse.json({ availability: input }, { headers });
+    const revision = await replaceAvailability(db, actor.id, input, expectedRevision);
+    if (revision === null) return error("stale_availability", 409);
+    return NextResponse.json({ availability: input, revision }, { headers });
   } catch {
     return error("availability_unavailable", 500);
   }

@@ -8,6 +8,7 @@ import { useAppStore } from "@/store";
 // Routes accessible without any auth
 const PUBLIC_ROUTES = [
   "/",
+  "/discover",
   "/login",
   "/signup",
   "/reset-password",

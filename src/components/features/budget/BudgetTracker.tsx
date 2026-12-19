@@ -1,6 +1,6 @@
 "use client";
 
-import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { formatUsdAmount, parseBrowserUsd, summarizeUsdBudget, usdAmountInput } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
 import { useAppStore } from "@/store";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
@@ -17,7 +17,7 @@ const CATEGORIES: Category[] = [
   "Events", "Social", "Relaxation", "Outdoor", "Sports", "Traveling", "Budget", "Other"
 ];
 
-export function BudgetTracker({ compact = false }: { compact?: boolean }) {
+export function BudgetTracker() {
   const { expenses, weeklySavingsGoal, addExpense, removeExpense, editExpense, setWeeklySavingsGoal } = useAppStore();
 
   const [amount, setAmount]     = useState("");
@@ -27,7 +27,7 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
   const [editAmount, setEditAmount] = useState("");
   const [editDesc, setEditDesc]     = useState("");
   const [isEditingGoal, setIsEditingGoal] = useState(false);
-  const [goalInput, setGoalInput]   = useState(String(weeklySavingsGoal || 0));
+  const [goalInput, setGoalInput]   = useState(usdAmountInput(weeklySavingsGoal || 0));
 
   const { totalSpent, remaining } = useMemo(
     () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
@@ -38,24 +38,24 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
   ];
 
   const handleAdd = () => {
-    const val = parseFloat(amount);
-    if (!isNaN(val) && val > 0) {
+    const val = parseBrowserUsd(amount);
+    if (val !== null && val > 0) {
       addExpense({ amount: val, description: desc, category, date: new Date().toISOString() });
       setAmount(""); setDesc("");
     }
   };
 
   const saveEdit = (id: string) => {
-    const val = parseFloat(editAmount);
-    if (!isNaN(val)) {
+    const val = parseBrowserUsd(editAmount);
+    if (val !== null) {
       editExpense(id, { amount: val, description: editDesc });
       setEditingId(null);
     }
   };
 
   const saveGoal = () => {
-    const val = parseFloat(goalInput);
-    if (!isNaN(val) && val >= 0) { setWeeklySavingsGoal(val); setIsEditingGoal(false); }
+    const val = parseBrowserUsd(goalInput);
+    if (val !== null) { setWeeklySavingsGoal(val); setIsEditingGoal(false); }
   };
 
   return (
@@ -75,19 +75,19 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
               <button onClick={() => setIsEditingGoal(false)} className="p-1 text-[var(--color-text-muted)]"><X className="w-3.5 h-3.5" /></button>
             </div>
           ) : (
-            <button onClick={() => { setGoalInput(String(weeklySavingsGoal)); setIsEditingGoal(true); }}
+            <button onClick={() => { setGoalInput(usdAmountInput(weeklySavingsGoal)); setIsEditingGoal(true); }}
               className="flex items-center gap-1 text-sm text-[var(--color-primary)] font-medium">
-              <Edit2 className="w-3 h-3" /> Goal: ${weeklySavingsGoal}
+              <Edit2 className="w-3 h-3" /> Goal: {formatUsdAmount(weeklySavingsGoal)}
             </button>
           )}
         </div>
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div className="text-center">
-            <p className="text-2xl font-semibold text-[var(--color-text-error)]">${totalSpent.toFixed(2)}</p>
+            <p className="text-2xl font-semibold text-[var(--color-text-error)]">{formatUsdAmount(totalSpent)}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-semibold text-[var(--color-text-success)]">${remaining.toFixed(2)}</p>
+            <p className="text-2xl font-semibold text-[var(--color-text-success)]">{formatUsdAmount(remaining)}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">remaining</p>
           </div>
         </div>
@@ -97,7 +97,7 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
               <Pie data={chartData} innerRadius={40} outerRadius={60} paddingAngle={4} dataKey="value" stroke="none">
                 {chartData.map((e, i) => <Cell key={i} fill={e.color} />)}
               </Pie>
-              <Tooltip formatter={(v: number) => [`$${v.toFixed(2)}`, ""]} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+              <Tooltip formatter={(v: number) => [formatUsdAmount(v), ""]} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
             </PieChart>
           </ResponsiveContainer>
         )}
@@ -150,7 +150,7 @@ export function BudgetTracker({ compact = false }: { compact?: boolean }) {
                     </>
                   )}
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-text-error)]">-${exp.amount.toFixed(2)}</span>
+                <span className="text-sm font-semibold text-[var(--color-text-error)]">-{formatUsdAmount(exp.amount)}</span>
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   {editingId === exp.id ? (
                     <>

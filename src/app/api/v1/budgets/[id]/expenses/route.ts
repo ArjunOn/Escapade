@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { listBudgetExpenses, parseDirectExpense, parseSettlement, recordDirectExpense, settleBudgetCommitment, validExpenseCategory } from "@/lib/budget-settlement";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -44,7 +45,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ code: "session_changed" }, { status: 403 });
     }
 
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 16 * 1024);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413 });
+    const body = payload.outcome === "ready" ? payload.body : null;
     if (body && Object.hasOwn(body, "operationId")) {
       const input = parseDirectExpense(body);
       if (!input) return NextResponse.json({ code: "invalid_expense" }, { status: 400 });

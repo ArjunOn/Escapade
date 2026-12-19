@@ -6,7 +6,7 @@ import { DashboardSyncedActivities } from "@/components/features/planner/Dashboa
 import { CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import { listUpcomingActivities } from "@/lib/planner-schedule";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
-import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
+import { expensesInRange, formatUsdAmount, summarizeUsdBudget } from "@/lib/usd-budget";
 import type { ScoredEvent } from "@/lib/recommendation-engine";
 import type { Activity } from "@/lib/types";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -22,10 +22,9 @@ import {
 } from "lucide-react";
 import { LoginModal } from "@/components/features/auth/LoginModal";
 import { cn } from "@/lib/utils";
+import Image from "next/image";
 import { format, isToday, isTomorrow, isThisWeek, parseISO } from "date-fns";
-
-const DEFAULT_LAT = 42.3314;
-const DEFAULT_LNG = -83.0458;
+import { DEFAULT_CATALOG_CENTER, readProfileCoordinates } from "@/lib/catalog-location";
 
 // ─── Category color map (GCal-style) ──────────────────────────────────────────
 const CATEGORY_COLORS: Record<string, string> = {
@@ -91,9 +90,12 @@ function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () 
       style={{ "--event-color": color } as React.CSSProperties}
     >
       {event.imageUrl ? (
-        <img
+        <Image
           src={event.imageUrl}
           alt={event.title}
+          width={56}
+          height={56}
+          unoptimized
           className="w-14 h-14 rounded-xl object-cover flex-shrink-0"
         />
       ) : (
@@ -185,7 +187,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
         </p>
         <p className="text-xs text-[var(--color-text-secondary)]">{activity.date} · {activity.startTime}</p>
       </div>
-      <span className="text-xs text-[var(--color-text-secondary)]">${activity.cost}</span>
+      <span className="text-xs text-[var(--color-text-secondary)]">{formatUsdAmount(activity.cost)}</span>
       {activity.completed && <CheckCircle2 className="w-4 h-4 text-[var(--color-text-success)]" />}
     </div>
   );
@@ -200,8 +202,11 @@ export default function Dashboard() {
   const [nearbyResult, setNearbyResult] = useState<{ key: string; events: CatalogEvent[] | null } | null>(null);
   const [nearbyRefresh, setNearbyRefresh] = useState(0);
   const hasAccountData = Boolean(user && currentSubject === user.id && userProfile);
-  const userLat = userProfile?.lat ?? DEFAULT_LAT;
-  const userLng = userProfile?.lng ?? DEFAULT_LNG;
+  const profileCoordinates = readProfileCoordinates(userProfile);
+  const userLat = profileCoordinates?.lat ?? DEFAULT_CATALOG_CENTER.lat;
+  const userLng = profileCoordinates?.lng ?? DEFAULT_CATALOG_CENTER.lng;
+  const eventCountLabel = profileCoordinates ? "Events nearby" : "Catalog events";
+  const refreshEventLabel = profileCoordinates ? "Refresh nearby events" : "Refresh catalog events";
   const nearbyKey = user && hasAccountData ? JSON.stringify([user.id, userLat, userLng, nearbyRefresh]) : null;
   const currentNearby = nearbyResult?.key === nearbyKey ? nearbyResult : null;
   const nearbyEvents = currentNearby?.events ?? [];
@@ -210,7 +215,7 @@ export default function Dashboard() {
   const [ranking, setRanking] = useState<{ userId: string; events: ScoredEvent[] } | null>(null);
   const scoredEvents = ranking?.userId === user?.id ? ranking?.events ?? [] : [];
   const currentWeek = useCurrentPlannerWeek();
-  const { totalSpent, remaining: budgetRemaining } = useMemo(
+  const { totalSpent, remaining: budgetRemaining, remainingMinor: budgetRemainingMinor } = useMemo(
     () => summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)),
     [weeklySavingsGoal, expenses, currentWeek],
   );
@@ -251,14 +256,14 @@ export default function Dashboard() {
         subject: user.id,
         userPreferences: userProfile.preferences || [],
         userVibes: userProfile.vibes || [],
-        weeklyBudgetRemaining: budgetRemaining,
-        userLat: userProfile?.lat ?? DEFAULT_LAT,
-        userLng: userProfile?.lng ?? DEFAULT_LNG,
+        weeklyBudgetRemainingMinor: budgetRemainingMinor,
+        userLat,
+        userLng,
         availabilityWindows: availabilityWindows || [],
       }, 4, signal);
       if (!signal.aborted) setRanking({ userId: user.id, events: results });
     } catch {}
-  }, [user?.id, userProfile, budgetRemaining, availabilityWindows]);
+  }, [user?.id, userProfile, budgetRemainingMinor, availabilityWindows, userLat, userLng]);
 
   useEffect(() => {
     if (!hasAccountData || !userProfile?.onboardingCompleted) return;
@@ -286,7 +291,9 @@ export default function Dashboard() {
         <div>
           <h1 className="page-header">{getGreeting(userProfile.name)}</h1>
           <p className="page-subtitle">
-            {format(new Date(), "EEEE, MMMM d")} · Here&apos;s what&apos;s happening around you
+            {format(new Date(), "EEEE, MMMM d")} · {profileCoordinates
+              ? `Events around ${userProfile.location || "your selected area"}`
+              : "Your plan and the curated event catalog"}
           </p>
         </div>
         <Link href="/discover"
@@ -297,13 +304,13 @@ export default function Dashboard() {
 
       {/* Stats Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={DollarSign} label="Budget remaining" value={`$${budgetRemaining.toFixed(0)}`}
-          sub={`of $${weeklySavingsGoal} this week`} color="#1a73e8" />
+        <StatCard icon={DollarSign} label="Budget remaining" value={formatUsdAmount(budgetRemaining)}
+          sub={`of ${formatUsdAmount(weeklySavingsGoal)} this week`} color="#1a73e8" />
         <StatCard icon={Calendar} label="Browser activities" value={String(upcomingActivities.length)}
           sub="upcoming this week" color="#e91e63" />
-        <StatCard icon={TrendingUp} label="Spent so far" value={`$${totalSpent.toFixed(0)}`}
+        <StatCard icon={TrendingUp} label="Spent so far" value={formatUsdAmount(totalSpent)}
           sub={`${budgetPct.toFixed(0)}% of budget`} color="#f57c00" />
-        <StatCard icon={Zap} label="Events nearby" value={eventsLoading ? "..." : nearbyUnavailable ? "—" : String(nearbyEvents.length)}
+        <StatCard icon={Zap} label={eventCountLabel} value={eventsLoading ? "..." : nearbyUnavailable ? "—" : String(nearbyEvents.length)}
           sub="in the next 14 days" color="#34a853" />
       </div>
 
@@ -311,7 +318,7 @@ export default function Dashboard() {
       <div className="card p-4">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium text-[var(--color-text-primary)]">Weekly Budget</span>
-          <span className="text-sm text-[var(--color-text-secondary)]">${totalSpent.toFixed(0)} / ${weeklySavingsGoal}</span>
+          <span className="text-sm text-[var(--color-text-secondary)]">{formatUsdAmount(totalSpent)} / {formatUsdAmount(weeklySavingsGoal)}</span>
         </div>
         <div className="h-2 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
           <div
@@ -324,7 +331,7 @@ export default function Dashboard() {
         </div>
         <div className="flex justify-between mt-1">
           <span className="text-xs text-[var(--color-text-muted)]">
-            {budgetPct > 90 ? "⚠️ Almost at limit" : `$${budgetRemaining.toFixed(0)} remaining`}
+            {budgetPct > 90 ? "⚠️ Almost at limit" : `${formatUsdAmount(budgetRemaining)} remaining`}
           </span>
           <Link href="/budget" className="text-xs text-[var(--color-primary)] font-medium">Manage →</Link>
         </div>
@@ -375,9 +382,11 @@ export default function Dashboard() {
         {/* Left: Events */}
         <div className="lg:col-span-3 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Events Near You</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
+              {profileCoordinates ? "Events Near You" : "Curated Catalog Events"}
+            </h2>
             <div className="flex items-center gap-2">
-              <button type="button" aria-label="Refresh nearby events" onClick={() => setNearbyRefresh(value => value + 1)} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
+              <button type="button" aria-label={refreshEventLabel} onClick={() => setNearbyRefresh(value => value + 1)} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
                 <RefreshCw className={cn("w-4 h-4 text-[var(--color-text-muted)]", eventsLoading && "animate-spin")} />
               </button>
               <Link href="/discover" className="text-xs text-[var(--color-primary)] font-medium flex items-center gap-1">
@@ -393,7 +402,9 @@ export default function Dashboard() {
             </div>
           ) : nearbyUnavailable ? (
             <div className="card p-6 text-center">
-              <p role="status" className="text-sm text-[var(--color-text-secondary)]">Nearby events couldn’t be loaded.</p>
+              <p role="status" className="text-sm text-[var(--color-text-secondary)]">
+                {profileCoordinates ? "Nearby events couldn’t be loaded." : "Catalog events couldn’t be loaded."}
+              </p>
               <button type="button" className="btn-secondary mt-3" onClick={() => setNearbyRefresh(value => value + 1)}>
                 Try again
               </button>
@@ -409,7 +420,9 @@ export default function Dashboard() {
           ) : (
             <div className="card p-8 text-center">
               <Compass className="w-8 h-8 text-[var(--color-text-muted)] mx-auto mb-3" />
-              <p className="text-sm font-medium text-[var(--color-text-primary)] mb-1">No nearby events found</p>
+              <p className="text-sm font-medium text-[var(--color-text-primary)] mb-1">
+                {profileCoordinates ? "No nearby events found" : "No events found in this catalog region"}
+              </p>
               <p className="text-sm text-[var(--color-text-secondary)] mb-4">
                 Try a wider area or different dates in Discover.
               </p>
@@ -462,7 +475,7 @@ export default function Dashboard() {
               <span className="text-xs font-semibold text-[var(--color-primary)]">AI Planner</span>
             </div>
             <p className="text-sm text-[var(--color-text-secondary)] mb-3">
-              Let AI plan your perfect weekend based on your budget, interests, and real nearby events.
+              Let AI build a weekend draft from your budget, interests, and available catalog listings.
             </p>
             <Link href="/ai" className="flex items-center gap-2 text-sm font-medium text-[var(--color-primary)]">
               Plan my weekend <ArrowRight className="w-4 h-4" />
@@ -479,16 +492,16 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
   onLogin: () => void; isLoginOpen: boolean; onLoginClose: () => void;
 }) {
   const features = [
-    { icon: Compass,   color: "#1a73e8", title: "Discover Real Events",     desc: "Live events from Eventbrite & Ticketmaster near you — music, food, sports, arts, and more." },
+    { icon: Compass,   color: "#1a73e8", title: "Explore Event Listings",   desc: "Browse public catalog listings with source and freshness details." },
     { icon: DollarSign,color: "#34a853", title: "Budget-Aware Planning",    desc: "Set a weekly budget and instantly see which events fit — no mental math required." },
-    { icon: Sparkles,  color: "#e91e63", title: "AI Weekend Planner",       desc: "Tell AI your free time and budget. Get a full weekend itinerary using real local events." },
+    { icon: Sparkles,  color: "#e91e63", title: "AI Weekend Planner",       desc: "Turn your free time and budget into a draft using available catalog listings." },
     { icon: Star,      color: "#f57c00", title: "Goals & Progress Tracking", desc: "Set short and long-term experience goals, check in at events, and track your progress." },
   ];
 
   const mockEvents = [
-    { title: "Detroit Jazz Fest", cat: "Music",      cost: "Free", color: "#e91e63", time: "Sat · 6:00 PM" },
-    { title: "Eastern Market Tour", cat: "Food",     cost: "$12",  color: "#e64a19", time: "Sun · 10:00 AM" },
-    { title: "Belle Isle 5K",    cat: "Sports",      cost: "$25",  color: "#f57c00", time: "Sun · 8:00 AM"  },
+    { title: "Community art walk", cat: "Arts",    cost: "Free", color: "#e91e63", time: "Sat · 11:00 AM" },
+    { title: "Cooking workshop",   cat: "Food",    cost: "$12",  color: "#e64a19", time: "Sat · 2:00 PM" },
+    { title: "Park nature loop",   cat: "Outdoor", cost: "Free", color: "#f57c00", time: "Sun · 9:00 AM"  },
   ];
 
   return (
@@ -498,7 +511,7 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
       <div className="text-center space-y-6 animate-fade-up">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-bold tracking-wide">
           <Zap className="w-3.5 h-3.5" />
-          Free · No credit card · Works in any city
+          Free · Guest catalog browsing · No location permission
         </div>
 
         <div className="space-y-3">
@@ -511,7 +524,7 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
         </div>
 
         <p className="text-lg text-[var(--color-text-secondary)] max-w-lg mx-auto leading-relaxed">
-          Escapade finds real events near you, helps you plan your weekend, and keeps you on budget — all in one place.
+          Explore public event listings, plan a weekend, and keep track of spending — all in one place.
         </p>
 
         <div className="flex gap-3 justify-center pt-2 flex-wrap">
@@ -530,7 +543,7 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
         </div>
 
         <p className="text-xs text-[var(--color-text-muted)]">
-          Joined by weekend planners in 10+ cities · Powered by Eventbrite &amp; Ticketmaster
+          Browse the catalog as a guest. Sign in to save events and manage your plan.
         </p>
       </div>
 
@@ -551,7 +564,7 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
             <span className="text-xs font-bold text-[var(--color-text-primary)]">Escapade</span>
             <div className="flex-1" />
             <div className="text-[10px] px-2.5 py-1 rounded-full bg-[var(--color-bg-alt)] text-[var(--color-text-muted)] font-medium">
-              Detroit, MI
+              Sample plan
             </div>
           </div>
 
@@ -567,7 +580,7 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
                 { label: "Budget left",  value: "$47",      color: "#1a73e8" },
                 { label: "Planned",      value: "3 events", color: "#e91e63" },
                 { label: "Spent",        value: "$53",      color: "#f57c00" },
-                { label: "Nearby",       value: "12",       color: "#34a853" },
+                { label: "Planned",      value: "3",        color: "#34a853" },
               ].map(s => (
                 <div key={s.label} className="card p-2.5 text-center">
                   <p className="text-base font-bold" style={{ color: s.color }}>{s.value}</p>
@@ -588,7 +601,7 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
             </div>
 
             <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Events near you</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Illustration · not live listings</p>
               {mockEvents.map(ev => (
                 <div
                   key={ev.title}
@@ -652,20 +665,10 @@ function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
       </div>
 
       {/* ── Social proof strip ─────────────────────────────────────────────── */}
-      <div className="card p-8 text-center space-y-4 bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-surface)]">
-        <div className="flex justify-center gap-8 flex-wrap">
-          {[
-            { value: "10+",   label: "Cities" },
-            { value: "Free",  label: "Always free" },
-            { value: "AI",    label: "Powered planner" },
-            { value: "Real",  label: "Live events" },
-          ].map(s => (
-            <div key={s.label} className="text-center">
-              <p className="text-3xl font-bold text-[var(--color-primary)]">{s.value}</p>
-              <p className="text-xs text-[var(--color-text-secondary)] mt-1 font-medium">{s.label}</p>
-            </div>
-          ))}
-        </div>
+      <div className="card p-8 text-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-surface)]">
+        <p className="text-sm font-medium text-[var(--color-text-secondary)]">
+          Core features are free · Browse without a location permission · Sign in for personal plans
+        </p>
       </div>
 
       {/* ── Bottom CTA ─────────────────────────────────────────────────────── */}

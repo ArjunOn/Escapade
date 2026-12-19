@@ -25,15 +25,22 @@ export function parseAvailability(value: unknown): Availability | null {
   } catch { return null; }
 }
 
-export async function readAvailability(db: Pick<PrismaClient, "user">, userId: string) {
+export async function readAvailabilityState(db: Pick<PrismaClient, "user">, userId: string) {
   const row = await db.user.findUnique({
     where: { id: userId },
-    select: { availabilityTimeZone: true, availability: {
+    select: { availabilityTimeZone: true, availabilityRevision: true, availability: {
       select: { dayOfWeek: true, startHour: true, endHour: true },
       orderBy: [{ dayOfWeek: "asc" }, { startHour: "asc" }],
     } },
   });
-  return row?.availabilityTimeZone ? { timeZone: row.availabilityTimeZone, windows: row.availability } : null;
+  return {
+    availability: row?.availabilityTimeZone ? { timeZone: row.availabilityTimeZone, windows: row.availability } : null,
+    revision: row?.availabilityRevision ?? 0,
+  };
+}
+
+export async function readAvailability(db: Pick<PrismaClient, "user">, userId: string) {
+  return (await readAvailabilityState(db, userId)).availability;
 }
 
 // Approval and replacement lock the same account row.
@@ -41,15 +48,27 @@ export async function lockAvailability(tx: Pick<PrismaClient, "$queryRaw">, user
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
 }
 
-export async function replaceAvailability(db: Pick<PrismaClient, "$transaction">, userId: string, input: Availability) {
-  await db.$transaction(async tx => {
+export function replaceAvailability(
+  db: Pick<PrismaClient, "$transaction">, userId: string, input: Availability, expectedRevision?: number,
+) {
+  return db.$transaction(async tx => {
     await lockAvailability(tx, userId);
-    await tx.user.update({ where: { id: userId }, data: { availabilityTimeZone: input.timeZone } });
+    if (expectedRevision !== undefined) {
+      const { availabilityRevision } = await tx.user.findUniqueOrThrow({
+        where: { id: userId }, select: { availabilityRevision: true },
+      });
+      if (availabilityRevision !== expectedRevision) return null;
+    }
+    const saved = await tx.user.update({
+      where: { id: userId }, select: { availabilityRevision: true },
+      data: { availabilityTimeZone: input.timeZone, availabilityRevision: { increment: 1 } },
+    });
     await tx.userAvailability.deleteMany({ where: { userId } });
     if (input.windows.length) {
       await tx.userAvailability.createMany({ data: input.windows.map(window => ({ ...window, userId })) });
     }
-  });
+    return saved.availabilityRevision;
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 function availabilityDay(instant: Date, timeZone: string) {

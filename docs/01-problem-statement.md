@@ -24,9 +24,9 @@ Most event apps are transactional. They don't track what you've done, what you l
 
 Escapade is a personal weekend companion that:
 
-- **Discovers** real, live events near the user using Eventbrite and Ticketmaster APIs
+- **Discovers** activities from curated and user-provided sources, with live event integrations activated only after their provider and privacy review
 - **Filters intelligently** by budget, category preferences, and availability
-- **Plans automatically** using an AI agent (GPT-4) that generates a full weekend itinerary from the user's stated free time and budget
+- **Builds feasible plans** using deterministic schedule and budget checks, with optional AI assistance behind explicit privacy and provider controls
 - **Tracks spending** against a weekly budget goal so the user always knows where they stand
 - **Builds over time** through goals, check-ins, a journal, and insights that show patterns and progress
 

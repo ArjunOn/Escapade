@@ -10,10 +10,9 @@ How to onboard, how work is structured, and how to split Escapade across multipl
 
 - Node.js 18+ and npm
 - Git
-- A Supabase account (free tier is fine)
-- An OpenAI API key
-- A Ticketmaster API key (free developer tier at developer.ticketmaster.com)
-- An Eventbrite API key (free at eventbrite.com/platform)
+- The local development and verification setup described in `SETUP_WINDOWS.md`
+
+Local mock planning and synthetic event fixtures do not require provider credentials. Hosted databases, cloud AI, and live event sources are separately gated integrations; do not create credentials or activate them as part of ordinary local development.
 
 ### 2. Clone and install
 
@@ -25,33 +24,11 @@ npm install
 
 ### 3. Environment variables
 
-Create a file called `.env.local` in the project root:
-
-```env
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-
-# Database (Prisma → Supabase Postgres)
-DATABASE_URL=postgresql://postgres:your-password@db.your-project.supabase.co:5432/postgres
-
-# AI
-OPENAI_API_KEY=sk-...
-
-# Event sources
-TICKETMASTER_API_KEY=...
-EVENTBRITE_API_KEY=...
-```
-
-For the `DATABASE_URL`, use the **connection string** from your Supabase project's Settings → Database → Connection string → URI. URL-encode the password (e.g., `@` becomes `%40`).
+For local verification, follow `SETUP_WINDOWS.md` and use its disposable database and synthetic Auth fixtures. Do not point this workflow at production or create hosted credentials for routine development. A hosted database is not required for unit tests or the disposable database verifier. No AI or event-provider keys are used by this build.
 
 ### 4. Run migrations
 
-```bash
-npx prisma migrate dev
-```
-
-This creates the `Event` and `Goal` tables in your Supabase Postgres instance.
+Use the disposable PostgreSQL procedure in `SETUP_WINDOWS.md`. Do not run migrations against a shared or production database.
 
 ### 5. Start the dev server
 
@@ -60,11 +37,9 @@ npm run dev
 # → http://localhost:3000
 ```
 
-### 6. Supabase dashboard
+### 6. Local Auth fixture
 
-- Visit your project at app.supabase.com to check the Auth settings
-- If email confirmation is enabled, users must verify before they can sign in
-- The free tier pauses after 7 days of inactivity — restore by visiting the dashboard
+Use the synthetic Auth fixture in the local verification procedure. Hosted Auth configuration and deployed sign-in remain release gates.
 
 ---
 
@@ -164,8 +139,8 @@ Escapade can be divided into four workstreams when working with a team. These wo
 **Owns:** AI Planner, recommendation engine, onboarding, user preferences, weather
 
 **Responsibilities:**
-- AI chat UI and streaming response rendering
-- OpenAI API integration and prompt engineering
+- Planner UI, deterministic itinerary flow, and local mock provider
+- Optional loopback model integration behind operator and per-message opt-in
 - `recommendation-service.ts` — event scoring algorithm
 - Onboarding wizard improvements
 - Weather API integration
@@ -228,10 +203,10 @@ Escapade can be divided into four workstreams when working with a team. These wo
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| `Failed to fetch` on auth | Supabase project paused | Visit app.supabase.com → restore project |
-| Prisma connection error | DATABASE_URL wrong or project paused | Check .env.local + Supabase status |
+| `Failed to fetch` on auth | Local fixture or approved nonproduction Auth service unavailable | Check the local fixture first; do not restore or modify a production project |
+| Prisma connection error | Local disposable PostgreSQL stopped or approved test DATABASE_URL is invalid | Check the local verifier and ensure its target is disposable |
 | No events on Discover | Database is empty | Click "Sync Events" on the Discover page |
-| AI Planner not responding | OPENAI_API_KEY missing or quota exceeded | Check .env.local + OpenAI dashboard |
+| AI Planner response unavailable | Local mock or planner route error | Check the local server output; no cloud provider key is used by this build |
 | Build fails on Vercel | Missing environment variable | Add to Vercel dashboard → Settings → Environment Variables |
 | Auth redirect loop | `onboardingCompleted` not set | Check Zustand store in browser DevTools |
 
@@ -241,10 +216,10 @@ Escapade can be divided into four workstreams when working with a team. These wo
 
 Before handing a workstream to a new developer:
 
-- [ ] They have all required API keys and can run the app locally
+- [ ] They can run local mock and synthetic-data verification without provider API keys
 - [ ] They've read `01-problem-statement.md` and understand the user problem
 - [ ] They've read `02-architecture.md` and understand the data flow
 - [ ] They've read the relevant feature in `03-features.md`
 - [ ] They've read `05-improvements.md` to know what's intentionally deferred
-- [ ] They've created a `.env.local` from the values above
+- [ ] They have configured only the local synthetic fixtures needed for their verification task
 - [ ] They can sign up, complete onboarding, and discover events in the local app

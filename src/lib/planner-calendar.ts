@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-type CalendarSlot = { id: string; title: string; startsAt: Date; endsAt: Date };
+type CalendarSlot = { id: string; title: string; startsAt: Date; endsAt: Date; completedAt?: Date | null };
 const encoder = new TextEncoder();
 
 function escapeText(value: string) {
@@ -27,7 +27,7 @@ function utc(date: Date) {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-export function renderPlannerCalendar(slots: readonly CalendarSlot[], exportedAt: Date) {
+export function renderPlannerCalendar(slots: readonly CalendarSlot[], exportedAt: Date, reminderMinutes?: number) {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Escapade//Planner Export//EN", "CALSCALE:GREGORIAN"];
   for (const slot of slots) {
     const uid = createHash("sha256").update(slot.id).digest("hex");
@@ -39,8 +39,12 @@ export function renderPlannerCalendar(slots: readonly CalendarSlot[], exportedAt
       "DTEND:" + utc(new Date(Math.ceil(slot.endsAt.getTime() / 1000) * 1000)),
       "SUMMARY:" + escapeText(slot.title),
       "CLASS:PRIVATE",
-      "END:VEVENT",
     );
+    if (reminderMinutes && !slot.completedAt && +slot.startsAt - reminderMinutes * 60_000 > +exportedAt) {
+      lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT" + reminderMinutes + "M",
+        "DESCRIPTION:Escapade activity reminder", "END:VALARM");
+    }
+    lines.push("END:VEVENT");
   }
   return lines.concat("END:VCALENDAR").map(fold).join("\r\n") + "\r\n";
 }

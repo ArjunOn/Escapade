@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { listPlannerSyncDevices, registerPlannerSyncDevice, revokePlannerSyncDevice } from "@/lib/planner-sync-device";
 import { currentPlannerDevice, plannerSyncCookieName, plannerSyncDeviceRequired } from "@/lib/planner-sync-request";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -25,7 +26,9 @@ async function handle(request: Request) {
     if (request.method === "GET") {
       return NextResponse.json({ required, currentDeviceId, devices: await listPlannerSyncDevices(db, actor.id) }, { headers });
     }
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 4096);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413, headers });
+    const body = payload.outcome === "ready" ? payload.body : null;
     if (request.method === "DELETE") {
       if (typeof body?.id !== "string" || !/^[a-zA-Z0-9_-]{1,120}$/.test(body.id)) {
         return NextResponse.json({ code: "invalid_device" }, { status: 400, headers });

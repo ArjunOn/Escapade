@@ -10,7 +10,7 @@ import { LinkSlotBudget } from "./LinkSlotBudget";
 import { PlannerCalendarImport } from "./PlannerCalendarImport";
 import { PlannerSyncDevices } from "./PlannerSyncDevices";
 import { PlannerSlotEditor } from "./PlannerSlotEditor";
-import { clearPendingPlannerSlots, markPlannerConflict, pendingPlannerSlots, plannerConflictFields, readPendingPlannerSlot, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, storePlannerSlotUpdate, submitQueuedPlannerSlot } from "@/lib/planner-offline";
+import { clearPendingPlannerSlots, isValidQueuedPlannerOperation, markPlannerConflict, pendingPlannerSlots, plannerConflictFields, readPendingPlannerSlot, removePlannerSlot, resolvePlannerConflict, storePlannerSlot, storePlannerSlotUpdate, submitQueuedPlannerSlot } from "@/lib/planner-offline";
 import type { PlannerQueueEntry, QueuedPlannerSlot, QueuedSlotEdit } from "@/lib/planner-offline";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { useBrowserLocales } from "@/lib/browser-locales";
@@ -36,7 +36,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [archivePart, setArchivePart] = useState<number | null>(null);
+  const [calendarReminder, setCalendarReminder] = useState("");
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
   const [notice, setNotice] = useState("");
@@ -60,6 +60,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
   const [editing, setEditing] = useState<Extract<PlannerQueueEntry, QueuedPlannerSlot> | null>(null);
   const [slotEdit, setSlotEdit] = useState<{ slot: Slot; rejected?: PlannerQueueEntry } | null>(null);
   const [queue, setQueue] = useState<Awaited<ReturnType<typeof pendingPlannerSlots>>>([]);
+  const queueFocusTarget = useRef<HTMLHeadingElement>(null);
 
   const syncQueue = useCallback(async (): Promise<void> => {
     const controller = syncController.current;
@@ -285,10 +286,14 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
 
   async function discard(entry: PlannerQueueEntry) {
     try {
-      await resolvePlannerConflict(entry);
+      const supported = isValidQueuedPlannerOperation(entry);
+      if (supported) await resolvePlannerConflict(entry);
+      else await removePlannerSlot(entry);
       if (editing?.operationId === entry.operationId) setEditing(null);
       if (slotEdit?.rejected?.operationId === entry.operationId) setSlotEdit(null);
       setQueue(await pendingPlannerSlots(subject));
+      setNotice(supported ? "Rejected planner update discarded from this browser." : "Damaged planner update discarded from this browser.");
+      queueFocusTarget.current?.focus();
     } catch { setError("Could not discard the rejected activity."); }
   }
 
@@ -343,18 +348,14 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
     try {
       const busyOnly = kind === "busy times";
       const calendar = kind === "calendar" || busyOnly;
-      const part = kind === "account data" ? archivePart : null;
-      const path = kind === "account data" ? "/api/v1/account/export" + (part === null ? "" : `?part=${part}`)
-        : "/api/v1/planner/" + (calendar ? "calendar" : "reflections/export") + "?" + range + (busyOnly ? "&mode=busy" : "");
+      const reminder = kind === "calendar" ? calendarReminder : "";
+      const path = kind === "account data" ? "/api/v1/account/export"
+        : "/api/v1/planner/" + (calendar ? "calendar" : "reflections/export") + "?" + range
+          + (busyOnly ? "&mode=busy" : reminder ? "&reminderMinutes=" + encodeURIComponent(reminder) : "");
       const response = await fetch(path, {
         cache: "no-store", signal, headers: { "X-Escapade-Subject": subject },
       });
       if (!response.ok) {
-        if (response.status === 422 && kind === "account data" && part === null) {
-          setArchivePart(1);
-          setNotice("Your archive is available in parts. Download each part and avoid editing data until finished.");
-          return;
-        }
         setError(response.status === 404 && calendar ? "There are no synced activities to export for this week."
           : response.status === 422 ? "There are too many records to download in this file."
           : `Could not download the ${kind}.`);
@@ -365,15 +366,12 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
-      link.download = kind === "account data" ? (part === null ? "escapade-account.json" : `escapade-account-part-${part}.json`)
-        : busyOnly ? "escapade-busy-times.ics" : calendar ? "escapade-planner.ics" : "escapade-reflections.json";
+      link.download = kind === "account data" ? "escapade-account.json"
+        : busyOnly ? "escapade-busy-times.ics"
+        : calendar ? (reminder ? "escapade-planner-reminders.ics" : "escapade-planner.ics")
+        : "escapade-reflections.json";
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if (part !== null) {
-        const next = response.headers.get("X-Escapade-Next-Part");
-        setArchivePart(next ? Number(next) : null);
-        if (!next) setNotice("Downloaded the last part of your archive.");
-      }
     } catch {
       if (!signal.aborted) setError(`Could not download the ${kind}.`);
     } finally {
@@ -383,17 +381,27 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
 
   return (
     <section id="synced-schedule" className="card space-y-4 p-4" aria-label="Synced schedule">
-      <h2 className="text-sm font-semibold">Synced schedule</h2>
+      <h2 ref={queueFocusTarget} tabIndex={-1} className="text-sm font-semibold">Synced schedule</h2>
       {!connectionLost && <div className="flex flex-wrap gap-2">
-        {slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
-          onClick={() => void downloadPlannerFile("calendar")}>Download week as calendar file</button>}
+        {slots.length > 0 && <>
+          <label className="flex items-center gap-2 text-sm">Calendar reminders
+            <select value={calendarReminder} onChange={event => setCalendarReminder(event.target.value)}
+              disabled={exporting} className="rounded border px-2 py-1">
+              <option value="">None</option>
+              <option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option>
+              <option value="60">1 hour before</option>
+            </select>
+          </label>
+          <button type="button" className="btn-secondary" disabled={exporting}
+            onClick={() => void downloadPlannerFile("calendar")}>Download week as calendar file</button>
+        </>}
         {slots.length > 0 && <button type="button" className="btn-secondary" disabled={exporting}
           onClick={() => void downloadPlannerFile("busy times")}>Download busy times only</button>}
         {slots.some(slot => slot.completedAt) && <button type="button" className="btn-secondary" disabled={exporting}
           onClick={() => void downloadPlannerFile("reflections")}>Download private reflections for this week</button>}
         <button type="button" className="btn-secondary" disabled={exporting}
-          onClick={() => void downloadPlannerFile("account data")}>
-          {archivePart === null ? "Download synced personal data" : `Download archive part ${archivePart}`}</button>
+          onClick={() => void downloadPlannerFile("account data")}>Download all synced personal data</button>
         {exporting && <span role="status">Preparing download…</span>}
       </div>}
       {loading && <p role="status" className="text-sm">Loading synced activities…</p>}
@@ -456,25 +464,30 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
       {!connectionLost && cursor && <button type="button" className="btn-secondary" disabled={busy || loading} onClick={loadMore}>Load more activities</button>}
       {queue.length > 0 && <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
         <h3 className="text-sm font-semibold">Pending synced activities</h3>
-        {queue.map(entry => {
-          const current = entry.kind === "edit" ? slots.find(slot => slot.id === entry.slotId && !slot.completedAt) : undefined;
-          return <div className="flex flex-wrap items-center gap-2 text-sm" key={entry.operationId}>
-          <span>{entry.kind === "edit" ? "Edit: " + entry.title : "slotId" in entry ? (entry.kind === "cancel" ? "Activity cancellation" : "Activity completion")
-            : entry.title} · {entry.conflict ?? "Waiting to sync"}</span>
-          {entry.canRevise && entry.kind !== "edit" && <button type="button" disabled={busy} className="btn-secondary" onClick={() => review(entry)}>Revise</button>}
-          {entry.conflict && current && !connectionLost && <button type="button" disabled={busy || slotEdit !== null}
+        {queue.map((entry, index) => {
+          const supported = isValidQueuedPlannerOperation(entry);
+          const current = supported && entry.kind === "edit" ? slots.find(slot => slot.id === entry.slotId && !slot.completedAt) : undefined;
+          const label = !supported ? "Unsupported or damaged planner update" : entry.kind === "edit" ? "Edit: " + entry.title
+            : "slotId" in entry ? (entry.kind === "cancel" ? "Activity cancellation" : "Activity completion") : entry.title;
+          const queueMessage = supported ? entry.conflict ?? "Waiting to sync"
+            : "This device record cannot be synced. Discard it before making another change.";
+          return <div className="flex flex-wrap items-center gap-2 text-sm" key={`${entry.operationId}:${index}`}>
+          <span role={supported ? undefined : "alert"}>{label} · {queueMessage}</span>
+          {supported && entry.canRevise && entry.kind !== "edit" && <button type="button" disabled={busy} className="btn-secondary" onClick={() => review(entry)}>Revise</button>}
+          {supported && entry.conflict && current && !connectionLost && <button type="button" disabled={busy || slotEdit !== null}
             className="btn-secondary" onClick={() => setSlotEdit({ slot: current, rejected: entry })}>Review current activity</button>}
-          {entry.conflict && <button type="button" disabled={busy} className="btn-secondary" onClick={() => void discard(entry)}>Discard rejected request</button>}
+          {(!supported || entry.conflict) && <button type="button" disabled={busy} className="btn-secondary" onClick={() => void discard(entry)}>
+            {supported ? "Discard rejected request" : "Discard damaged update"}</button>}
         </div>; })}
         <button type="button" className="btn-secondary" onClick={() => void syncQueue()}>Retry sync</button>
         {confirmQueueClear ? <div>
-          <p>This removes all pending planner changes for your account from this browser. Changes already sent may be saved.</p>
+          <p>This removes pending activity changes for your account from this browser. Synced availability is kept. Changes already sent may be saved.</p>
           <button type="button" className="btn-secondary" disabled={busy}
             onClick={() => void clearBrowserQueue()}>Confirm discard pending changes</button>
           <button type="button" className="btn-secondary" disabled={busy}
             onClick={() => setConfirmQueueClear(false)}>Keep pending changes</button>
         </div> : <button type="button" className="btn-secondary" disabled={busy}
-          onClick={() => setConfirmQueueClear(true)}>Discard all pending planner changes</button>}
+          onClick={() => setConfirmQueueClear(true)}>Discard pending activity changes</button>}
       </div>}
       <PlannerCalendarImport subject={subject} onQueued={() => void syncQueue()} />
       <PlannerSyncDevices subject={subject} onEnrolled={() => void syncQueue()} />

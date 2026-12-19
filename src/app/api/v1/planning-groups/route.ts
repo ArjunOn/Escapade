@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { acceptPlanningGroupInvitation, createPrivatePlanningGroup, invitePlanningGroupMember, leavePlanningGroup, listPrivatePlanningGroups, revokePlanningGroupMember } from "@/lib/planning-group";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -33,7 +34,9 @@ async function handle(request: NextRequest) {
       return NextResponse.json({ ...page, canCreate: Boolean(eligible) }, { headers });
     }
 
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 8192);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413, headers });
+    const body = payload.outcome === "ready" ? payload.body : null;
     if (request.method === "PUT" || (request.method === "DELETE" && body?.memberSubject !== undefined)) {
       const inviting = request.method === "PUT";
       if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||

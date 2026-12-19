@@ -1,4 +1,5 @@
-import { catalogUsdUpperPrice, formatCatalogPrice } from "@/lib/catalog-price";
+import { privateJson } from "@/lib/private-response";
+import { catalogUsdUpperPriceMinor, formatCatalogPrice } from "@/lib/catalog-price";
 import { parsePlannerConversation, readPlannerRequest, requestedUsdCap } from "@/lib/ai-planner-input";
 import { availabilityIntervals } from "@/lib/owned-availability";
 import { resolveAppUser } from "@/lib/app-identity";
@@ -6,11 +7,13 @@ import { loadItineraryConstraints } from "@/lib/itinerary-constraints";
 import { issueItineraryDraft } from "@/lib/itinerary-approval";
 import { eventSourceStatus } from "@/lib/event-source";
 import { findNearbyCatalog } from "@/lib/nearby-catalog";
+import { readPlannerLocation } from "@/lib/planner-location";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { itineraryBudgetMinor, renderItinerary, selectItinerary } from "@/lib/deterministic-itinerary";
 import { generateAIResponse } from "@/services/ai-provider";
 import { prisma } from "@/lib/db-utils";
+import { formatLedgerAmount, isNonnegativeMinorAmount, isSignedMinorAmount } from "@/lib/budget-display";
 
 // ── Intent detection ───────────────────────────────────────────────────────────
 type Intent =
@@ -54,7 +57,9 @@ interface PlannerEvent {
   title: string;
   startDateTime: Date | string;
   endDateTime?: Date | string | null;
-  costMax?: number | null;
+  costMax?: string | null;
+  costMinor?: string | bigint | null;
+  costMaxMinor?: string | bigint | null;
   currency?: string | null;
   category?: string | null;
   sourceName?: string | null;
@@ -63,7 +68,7 @@ interface PlannerEvent {
   isVirtual?: boolean;
   lat?: number | null;
   lng?: number | null;
-  cost?: number | null;
+  cost?: string | null;
   locationName?: string | null;
   location?: string | null;
   url?: string;
@@ -75,7 +80,7 @@ function scoreEvent(
   message: string,
   userPrefs: string[],
   vibes: string[],
-  budgetRemaining: number,
+  budgetRemainingMinor: string,
   categoryHint?: string,
 ): number {
   const m          = message.toLowerCase();
@@ -111,13 +116,13 @@ function scoreEvent(
 
   if (event.isFree) {
     score += 6;
-    if (budgetRemaining < 25) score += 22;
+    if (BigInt(budgetRemainingMinor) < BigInt(2500)) score += 22;
     if (m.includes("free"))   score += 28;
   }
 
-  const usdPrice = catalogUsdUpperPrice(event);
-  if (usdPrice !== null && !event.isFree) {
-    if (usdPrice <= budgetRemaining) score += 10;
+  const usdPriceMinor = catalogUsdUpperPriceMinor(event);
+  if (usdPriceMinor !== null && !event.isFree) {
+    if (BigInt(usdPriceMinor) <= BigInt(budgetRemainingMinor)) score += 10;
     else                             score -= 28;
   }
 
@@ -138,12 +143,12 @@ function retrieveRelevantEvents(
   message: string,
   userPrefs: string[],
   vibes: string[],
-  budgetRemaining: number,
+  budgetRemainingMinor: string,
   categoryHint?: string,
   topK = 10,
 ): PlannerEvent[] {
   return events
-    .map(e => ({ event: e, score: scoreEvent(e, message, userPrefs, vibes, budgetRemaining, categoryHint) }))
+    .map(e => ({ event: e, score: scoreEvent(e, message, userPrefs, vibes, budgetRemainingMinor, categoryHint) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, topK)
     .map(x => x.event);
@@ -151,13 +156,13 @@ function retrieveRelevantEvents(
 
 const INTENT_INSTRUCTIONS: Record<Intent, string> = {
   planning:
-    "Build a concrete weekend plan using the real events listed. Include specific time slots and costs. Sum the total and confirm it fits the user budget. Format with ## Saturday / ## Sunday headers and - bullet points.",
+    "Build a concrete weekend plan using only catalog listings that were supplied. Include specific time slots and known costs. Do not claim the catalog is live or that listings are near the user unless user coordinates were supplied. Format with ## Saturday / ## Sunday headers and - bullet points.",
   recommendations:
     "Recommend 3-5 events that best match the user interests and budget. For each: state the name, cost, and one sentence on why it suits them. Use **Event Name** formatting.",
   budget_check:
     "Lead with: 'You have $X left this week.' Then list what fits, starting with free events, then cheapest to most expensive.",
   free_events:
-    "Only mention free events from the list. Lead with 'Here are free events happening near you:'. Do not mention paid events.",
+    "Only mention free listings from the catalog list. Do not imply that listings are near the user unless user coordinates were supplied. Do not mention paid events.",
   category_search:
     "Focus on events in the requested category. If fewer than 3 match, briefly note it and suggest 1-2 closest alternatives.",
   general_chat:
@@ -167,20 +172,28 @@ const INTENT_INSTRUCTIONS: Record<Intent, string> = {
 export async function POST(request: NextRequest) {
   try {
     const payload = await readPlannerRequest(request.body);
-    if (payload.outcome === "too_large") return NextResponse.json({ error: "Planner request is too large" }, { status: 413 });
-    if (payload.outcome === "invalid") return NextResponse.json({ error: "Invalid planner conversation" }, { status: 400 });
+    if (payload.outcome === "too_large") return privateJson({ error: "Planner request is too large" }, { status: 413 });
+    if (payload.outcome === "invalid") return privateJson({ error: "Invalid planner conversation" }, { status: 400 });
     const { body } = payload;
     const conversation = parsePlannerConversation(body);
-    if (!conversation) return NextResponse.json({ error: "Invalid planner conversation" }, { status: 400 });
+    if (!conversation) return privateJson({ error: "Invalid planner conversation" }, { status: 400 });
     const { message, preferences: userPrefs, vibes, conversationHistory } = conversation;
-    const weeklyBudget        = body.weeklyBudget ?? 100;
-    const totalSpent          = body.totalSpent   || 0;
-    const budgetRemaining     = body.budgetRemaining ?? Math.max(weeklyBudget - totalSpent, 0);
-    const lat                 = body.lat ?? body.userLat ?? 42.3314;
-    const lng                 = body.lng ?? body.userLng ?? -83.0458;
-    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
-      return NextResponse.json({ error: "Invalid coordinates" }, { status: 400 });
+    const weeklyBudgetMinor = body.weeklyBudgetMinor === undefined ? "10000" : body.weeklyBudgetMinor;
+    const totalSpentMinor = body.totalSpentMinor === undefined ? "0" : body.totalSpentMinor;
+    if (!isNonnegativeMinorAmount(weeklyBudgetMinor) || !isSignedMinorAmount(totalSpentMinor) ||
+        (body.budgetRemainingMinor !== undefined && !isNonnegativeMinorAmount(body.budgetRemainingMinor))) {
+      return privateJson({ error: "Invalid budget amounts" }, { status: 400 });
     }
+    const computedRemaining = BigInt(weeklyBudgetMinor) - BigInt(totalSpentMinor);
+    const budgetRemainingMinor = body.budgetRemainingMinor === undefined
+      ? (computedRemaining > BigInt(0) ? computedRemaining.toString() : "0")
+      : body.budgetRemainingMinor;
+    if (!isNonnegativeMinorAmount(budgetRemainingMinor)) {
+      return privateJson({ error: "Invalid budget amounts" }, { status: 400 });
+    }
+    const location = readPlannerLocation(body);
+    if (!location.ok) return privateJson({ error: "Invalid coordinates" }, { status: 400 });
+    const { lat, lng } = location.coordinates;
     const { intent, categoryHint } = detectIntent(message);
     const explicitUsdCap = requestedUsdCap(message);
     const expectedSubject = request.headers.get("X-Escapade-Subject");
@@ -188,11 +201,11 @@ export async function POST(request: NextRequest) {
       ? await (await createServerSupabaseClient()).auth.getUser()
       : null;
     if (session?.error && session.error.name !== "AuthSessionMissingError") {
-      return NextResponse.json({ error: "Could not verify planner session" }, { status: 503 });
+      return privateJson({ error: "Could not verify planner session" }, { status: 503 });
     }
     const user = session?.data.user ?? null;
     if (expectedSubject !== null && expectedSubject !== (user?.id ?? "")) {
-      return NextResponse.json({ code: "session_changed" }, { status: 403 });
+      return privateJson({ code: "session_changed" }, { status: 403 });
     }
 
 
@@ -202,12 +215,12 @@ export async function POST(request: NextRequest) {
     if (intent === "planning") {
       const budgetId = body.budgetId ?? null;
       if (budgetId !== null && (typeof budgetId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(budgetId))) {
-        return NextResponse.json({ error: "Invalid budget" }, { status: 400 });
+        return privateJson({ error: "Invalid budget" }, { status: 400 });
       }
       const actor = user ? await resolveAppUser(prisma.user, user) : null;
       const constraints = actor ? await loadItineraryConstraints(prisma, actor.id, budgetId, now, twoWeeksOut) : null;
       if (budgetId && !constraints?.budget) {
-        return NextResponse.json({ error: "Synced USD budget unavailable" }, { status: 404 });
+        return privateJson({ error: "Synced USD budget unavailable" }, { status: 404 });
       }
       const localOccupied = Array.isArray(body.occupied) ? body.occupied.flatMap((slot: unknown) => {
         if (!slot || typeof slot !== "object" || !("startsAt" in slot) || !("endsAt" in slot) ||
@@ -220,7 +233,7 @@ export async function POST(request: NextRequest) {
       }) : [];
       const occupied = [...localOccupied, ...(constraints?.occupied ?? [])];
       const budget = constraints?.budget;
-      const availableMinor = itineraryBudgetMinor(budget?.remainingMinor ?? budgetRemaining);
+      const availableMinor = itineraryBudgetMinor(budget?.remainingMinor ?? budgetRemainingMinor);
       const draftBudgetMinor = explicitUsdCap !== null && BigInt(explicitUsdCap) < BigInt(availableMinor)
         ? explicitUsdCap : availableMinor;
       const from = new Date(Math.max(now.getTime(), budget?.startsAt.getTime() ?? now.getTime()));
@@ -236,13 +249,13 @@ export async function POST(request: NextRequest) {
       const eligible = candidates.filter(event => eventSourceStatus(event.sourceCheckedAt, now).freshness === "recent");
       const interests = [...new Set([...(constraints?.preferences?.interests ?? userPrefs), ...(constraints?.memoryInterests ?? [])])];
       const ranked = retrieveRelevantEvents(eligible, message, interests,
-        constraints?.preferences?.vibes ?? vibes, budget ? Number(budget.remainingMinor) / 100 : budgetRemaining, categoryHint, 150);
+        constraints?.preferences?.vibes ?? vibes, draftBudgetMinor, categoryHint, 150);
       const itinerary = selectItinerary(ranked, draftBudgetMinor,
         occupied, now, constraints?.travelStops, constraints?.travelMode);
       const approvedItems = itinerary.items.flatMap(item => item.eventId ? [{ ...item, eventId: item.eventId }] : []);
       const approval = actor && budget && approvedItems.length && approvedItems.length === itinerary.items.length
         ? await issueItineraryDraft(prisma, actor.id, budget.id, approvedItems, now) : null;
-      return NextResponse.json({
+      return privateJson({
         success: true, plan: renderItinerary(itinerary, constraints?.travelMode), itinerary, intent,
         approvalBudgetId: approval ? budget?.id : null, approvalId: approval?.id ?? null,
         eventsUsed: itinerary.items.length, totalEvents: candidates.length,
@@ -256,15 +269,16 @@ export async function POST(request: NextRequest) {
     } catch {
       allEvents = [];
     }
-    const effectiveBudget = explicitUsdCap === null ? budgetRemaining : Math.min(budgetRemaining, Number(explicitUsdCap) / 100);
+    const effectiveBudgetMinor = explicitUsdCap === null || BigInt(budgetRemainingMinor) < BigInt(explicitUsdCap)
+      ? budgetRemainingMinor : explicitUsdCap;
     const candidates = allEvents.filter(event => {
       if (intent === "free_events") return event.isFree;
       if (intent !== "recommendations" && explicitUsdCap === null) return true;
-      const price = catalogUsdUpperPrice(event);
-      return price !== null && price <= effectiveBudget;
+      const priceMinor = catalogUsdUpperPriceMinor(event);
+      return priceMinor !== null && BigInt(priceMinor) <= BigInt(effectiveBudgetMinor);
     });
     const relevantEvents = retrieveRelevantEvents(
-      candidates, message, userPrefs, vibes, effectiveBudget, categoryHint, 10,
+      candidates, message, userPrefs, vibes, effectiveBudgetMinor, categoryHint, 10,
     );
 
     const formatEvent = (e: PlannerEvent) => {
@@ -272,8 +286,9 @@ export async function POST(request: NextRequest) {
         weekday: "short", month: "short", day: "numeric",
         hour: "numeric", minute: "2-digit",
       });
-      const price = catalogUsdUpperPrice(e);
-      const costStr = e.isFree ? "Free" : price === null ? formatCatalogPrice({ ...e, isFree: false }, "en-US") : "$" + price.toFixed(2);
+      const priceMinor = catalogUsdUpperPriceMinor(e);
+      const costStr = e.isFree ? "Free" : priceMinor === null
+        ? formatCatalogPrice({ ...e, isFree: false }, "en-US") : formatLedgerAmount(priceMinor, "USD", "en-US");
       const location = e.locationName || e.location || "Local venue";
       const category = e.category || e.sourceName || "";
       const ticketLine = e.url ? ` | Tickets: ${e.url}` : "";
@@ -281,15 +296,16 @@ export async function POST(request: NextRequest) {
     };
 
     const eventsBlock = relevantEvents.length > 0
-      ? `\n\nEvents retrieved (${relevantEvents.length} most relevant of ${allEvents.length} nearby):\n${relevantEvents.map(formatEvent).join("\n")}`
-      : `\n\nNo nearby events in DB. Tell the user the catalog has no nearby events, then offer general ideas.`;
+      ? `\n\nCatalog listings (${relevantEvents.length} most relevant of ${allEvents.length} in this region):\n${relevantEvents.map(formatEvent).join("\n")}`
+      : `\n\nNo matching catalog listings were found in this region. Offer general ideas only if clearly labeled as not catalog listings.`;
 
-    const systemPrompt = `You are Escapade's AI weekend planner — warm, knowledgeable, helping users discover real local events.
+    const systemPrompt = `You are Escapade's AI weekend planner — warm and helpful. You can refer only to supplied catalog listings. Do not imply listings are live, current, or near the user unless coordinates were explicitly supplied.
 
 User context:
 - Interests: ${userPrefs.join(", ") || "open to anything"}
 - Weekend vibes: ${vibes.join(", ") || "flexible"}
-- Weekly budget: $${weeklyBudget} | Spent: $${totalSpent} | Remaining: $${effectiveBudget}
+- Weekly budget: ${formatLedgerAmount(weeklyBudgetMinor, "USD")} | Spent: ${formatLedgerAmount(totalSpentMinor, "USD")} | Remaining: ${formatLedgerAmount(effectiveBudgetMinor, "USD")}
+- Location context: ${location.source === "user coordinates" ? "user coordinates were supplied" : "curated default catalog region; user location is unknown"}
 ${eventsBlock}
 
 Detected query intent: ${intent}
@@ -313,7 +329,7 @@ Rules:
       maxTokens: 750,
     }, useLocalModel ? "ollama" : "mock");
 
-    return NextResponse.json({
+    return privateJson({
       success:     true,
       plan:        response.content,
       intent,
@@ -324,7 +340,7 @@ Rules:
     });
   } catch (error) {
     console.error("[AI RAG] Error:", error);
-    return NextResponse.json(
+    return privateJson(
       { error: "Failed to generate response" },
       { status: 500 },
     );

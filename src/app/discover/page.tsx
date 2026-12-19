@@ -1,16 +1,20 @@
 "use client";
 
 import { CatalogDateTime, CatalogPrice } from "@/components/features/events/CatalogDisplay";
+import { compareCatalogPrices } from "@/lib/catalog-price";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
+import { formatLedgerAmount, minorToAmountInput, usdInputToMinor } from "@/lib/budget-display";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
 import { useAuth } from "@/contexts/AuthContext";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { eventSourceLabel, eventSourceMessage } from "@/lib/event-source";
+import { DEFAULT_CATALOG_CENTER, readProfileCoordinates } from "@/lib/catalog-location";
 import { useState, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { AddToPlannerModal } from "@/components/features/events/AddToPlannerModal";
+import Link from "next/link";
 import {
   Search, SlidersHorizontal, MapPin, Clock, Star,
   Compass, X, RefreshCw, ExternalLink, DollarSign,
@@ -21,8 +25,8 @@ import { cn } from "@/lib/utils";
 const CATEGORIES = ["All","Music","Sports & Fitness","Arts","Food & Drink","Community","Outdoor","Tech","Family","Wellness"];
 const SORT_OPTIONS = [
   { value: "date",       label: "Date"               },
-  { value: "price_asc",  label: "Price: Low to High" },
-  { value: "price_desc", label: "Price: High to Low" },
+  { value: "price_asc",  label: "Price: Low to High (by currency)" },
+  { value: "price_desc", label: "Price: High to Low (by currency)" },
 ];
 
 const CAT_COLOR_MAP: Record<string, string> = {
@@ -42,8 +46,9 @@ const SOURCE_COLORS: Record<string,string> = {
   eventbrite:"#f05537", ticketmaster:"#026cdf", meetup:"#ed1c40",
 };
 
-function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
+function EventGridCard({ event, onSave, saved, onAddToPlanner, allowPersonalActions }: {
   event: CatalogEvent; onSave: () => void; saved: boolean; onAddToPlanner: () => void;
+  allowPersonalActions: boolean;
 }) {
   const color = getCatColor(event.category);
   return (
@@ -61,12 +66,15 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
           </div>
         )}
         {/* Badges */}
-        <button onClick={e => { e.stopPropagation(); onSave(); }}
-          className={cn("absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-sm transition-colors shadow",
-            saved ? "bg-yellow-400 text-white" : "bg-white/90 text-[var(--color-text-muted)] hover:bg-white"
-          )}>
-          <Star className="w-3.5 h-3.5" fill={saved ? "currentColor" : "none"} />
-        </button>
+        {allowPersonalActions && (
+          <button aria-label={saved ? "Remove from saved events" : "Save event"}
+            onClick={e => { e.stopPropagation(); onSave(); }}
+            className={cn("absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-sm transition-colors shadow",
+              saved ? "bg-yellow-400 text-white" : "bg-white/90 text-[var(--color-text-muted)] hover:bg-white"
+            )}>
+            <Star className="w-3.5 h-3.5" fill={saved ? "currentColor" : "none"} />
+          </button>
+        )}
         {event.isFree && (
           <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[var(--color-free)] text-white text-[10px] font-bold shadow">
             FREE
@@ -115,12 +123,12 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner }: {
               className="p-1.5 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] hover:text-[var(--color-text-secondary)] transition-colors">
               <ExternalLink className="w-3.5 h-3.5" />
             </a>}
-            <button onClick={e => { e.stopPropagation(); onAddToPlanner(); }}
+            {allowPersonalActions && <button onClick={e => { e.stopPropagation(); onAddToPlanner(); }}
               title="Add to My Week"
               className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white transition-colors text-xs font-medium">
               <CalendarPlus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Add</span>
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -138,27 +146,37 @@ export default function DiscoverPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [freeOnly, setFreeOnly] = useState(false);
-  const [maxCost, setMaxCost] = useState<number | "">("");
+  const [maxCost, setMaxCost] = useState("");
+  const [priceError, setPriceError] = useState("");
   const [sortBy, setSortBy] = useState("date");
   const [showFilters, setShowFilters] = useState(false);
   const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
 
   const currentWeek = useCurrentPlannerWeek();
-  const budgetRemaining = summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)).remaining;
+  const budget = user ? summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)) : null;
+  const budgetRemainingMinor = budget?.remainingMinor ?? "0";
 
-  // Use location from profile, fall back to Detroit
-  const lat = userProfile?.lat ?? 42.3314;
-  const lng = userProfile?.lng ?? -83.0458;
-  const cityLabel = userProfile?.location || "Detroit area";
+  // Guest discovery uses the curated default region and never reads a persisted profile location.
+  const profile = user ? userProfile : null;
+  const coordinates = readProfileCoordinates(profile);
+  const lat = coordinates?.lat ?? DEFAULT_CATALOG_CENTER.lat;
+  const lng = coordinates?.lng ?? DEFAULT_CATALOG_CENTER.lng;
+  const cityLabel = coordinates ? profile?.location || "Selected area" : "Curated catalog · default region";
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
     const p = new URLSearchParams({ lat: String(lat), lng: String(lng), days: "14", limit: "60" });
     if (freeOnly) p.set("free", "true");
     if (maxCost !== "") {
-      p.set("maxCost", String(maxCost));
-      p.set("priceCurrency", "USD");
+      const maximumMinor = usdInputToMinor(maxCost);
+      if (maximumMinor === null) {
+        setPriceError("Enter a nonnegative USD amount with at most two decimal places.");
+        setLoading(false);
+        return;
+      }
+      p.set("maxCostMinor", maximumMinor);
     }
+    setPriceError("");
     if (category !== "All") p.set("category", category);
     try {
       const res = await fetch(`/api/events?${p}`);
@@ -180,19 +198,28 @@ export default function DiscoverPage() {
       );
     })
     .sort((a, b) => {
-      if (sortBy === "price_asc")  return a.cost - b.cost;
-      if (sortBy === "price_desc") return b.cost - a.cost;
+      if (sortBy === "price_asc") return compareCatalogPrices(a, b, "asc");
+      if (sortBy === "price_desc") return compareCatalogPrices(a, b, "desc");
       return new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime();
     });
 
   return (
     <div className="space-y-5">
+      {!user && (
+        <aside aria-label="Guest browsing" className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-[var(--color-text-primary)]">You’re browsing as a guest</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">Explore the public catalog. Create an account to save events and build a plan. No location permission is needed.</p>
+          </div>
+          <Link href="/signup" className="btn-primary shrink-0 rounded-xl px-4 py-2 text-center text-sm">Create a free account</Link>
+        </aside>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-header">Discover Events</h1>
           <p className="page-subtitle">
-            <MapPin className="inline w-3 h-3 mr-1" />
+            {coordinates && <MapPin className="inline w-3 h-3 mr-1" />}
             {cityLabel} · Next 14 days
           </p>
         </div>
@@ -209,16 +236,16 @@ export default function DiscoverPage() {
         <div className="flex gap-2">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-            <input type="text" value={search} onChange={e => setSearch(e.target.value)}
+            <input type="text" aria-label="Search events, venues, and categories" value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Search events, venues, categories…"
               className="w-full pl-9 pr-8 py-2 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
             {search && (
-              <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2">
+              <button type="button" aria-label="Clear event search" onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2">
                 <X className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
               </button>
             )}
           </div>
-          <button onClick={() => setShowFilters(!showFilters)}
+          <button type="button" aria-expanded={showFilters} aria-controls={showFilters ? "discovery-filters" : undefined} onClick={() => setShowFilters(!showFilters)}
             className={cn("flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
               showFilters
                 ? "bg-[var(--color-primary)] text-white"
@@ -227,7 +254,7 @@ export default function DiscoverPage() {
             <SlidersHorizontal className="w-4 h-4" />
             <span className="hidden sm:inline">Filters</span>
           </button>
-          <select value={sortBy} onChange={e => setSortBy(e.target.value)}
+          <select aria-label="Sort event listings" value={sortBy} onChange={e => setSortBy(e.target.value)}
             className="px-3 py-2 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm text-[var(--color-text-secondary)] focus:outline-none">
             {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
@@ -236,7 +263,7 @@ export default function DiscoverPage() {
         {/* Category pills */}
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
           {CATEGORIES.map(cat => (
-            <button key={cat} onClick={() => setCategory(cat)}
+            <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(cat)}
               className={cn("flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors",
                 category === cat
                   ? "bg-[var(--color-primary)] text-white"
@@ -249,7 +276,7 @@ export default function DiscoverPage() {
 
         {/* Extended filters */}
         {showFilters && (
-          <div className="flex flex-wrap gap-4 pt-2 border-t border-[var(--color-border-light)]">
+          <div id="discovery-filters" className="flex flex-wrap gap-4 pt-2 border-t border-[var(--color-border-light)]">
             <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer select-none">
               <input type="checkbox" checked={freeOnly} onChange={e => setFreeOnly(e.target.checked)}
                 className="accent-[var(--color-primary)]" />
@@ -257,14 +284,15 @@ export default function DiscoverPage() {
             </label>
             <div className="flex items-center gap-2">
               <DollarSign className="w-4 h-4 text-[var(--color-text-muted)]" />
-              <input type="number" aria-label="Maximum price in USD" placeholder="Max price (USD)" value={maxCost}
-                onChange={e => setMaxCost(e.target.value ? Number(e.target.value) : "")}
+              <input type="text" inputMode="decimal" aria-label="Maximum price in USD" placeholder="Max price (USD)" value={maxCost}
+                onChange={e => { setMaxCost(e.target.value); setPriceError(""); }}
                 className="w-24 px-2 py-1 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]" />
             </div>
-            {budgetRemaining > 0 && (
-              <button onClick={() => setMaxCost(budgetRemaining)}
+            {priceError && <p role="alert" className="basis-full text-xs text-[var(--color-text-danger)]">{priceError}</p>}
+            {user && BigInt(budgetRemainingMinor) > BigInt(0) && (
+              <button onClick={() => setMaxCost(minorToAmountInput(budgetRemainingMinor, "USD"))}
                 className="text-xs text-[var(--color-primary)] font-medium">
-                Use my budget (${budgetRemaining.toFixed(0)})
+                    Use my budget ({formatLedgerAmount(budgetRemainingMinor, "USD")})
               </button>
             )}
           </div>
@@ -296,7 +324,8 @@ export default function DiscoverPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map(ev => (
             <EventGridCard key={ev.id} event={ev}
-              saved={savedEventIds.includes(ev.id)}
+              saved={Boolean(user && savedEventIds.includes(ev.id))}
+              allowPersonalActions={Boolean(user)}
               onSave={() => {
                 toggleSavedEvent(ev.id);
                 toast(savedEventIds.includes(ev.id) ? "Removed from saved" : "Saved!", savedEventIds.includes(ev.id) ? "info" : "success");

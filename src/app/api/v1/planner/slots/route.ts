@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { plannerReplayCredential } from "@/lib/planner-sync-request";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { createPlannerSlot, listPlannerSlots, parsePlannerRange, parsePlannerSlot } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -10,7 +11,9 @@ export async function POST(request: Request) {
     const supabase = await createServerSupabaseClient();
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ code: "unauthorized" }, { status: 401 });
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 16 * 1024);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413 });
+    const body = payload.outcome === "ready" ? payload.body : null;
     if (body?.expectedSubject !== undefined && body.expectedSubject !== user.id) {
       return NextResponse.json({ code: "session_changed" }, { status: 403 });
     }

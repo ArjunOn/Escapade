@@ -21,7 +21,7 @@ Physical schema, actual keys, constraints and data mapping require local invento
 Auth identity 1:1 app user (unique mapping); user 1:N authorized profiles; profile 1:N itineraries/budgets/goals/expenses/journals; itinerary 1:N schedule items; activity 1:N schedule items; optional event occurrence references catalog activity/venue. Budget 1:N allocations; expense allocation settlement atomic to avoid double counting. Remaining = total - actual - outstanding commitments. Reject mixed currency unless explicit conversion snapshot, drafts not charged. End > start; blocking intervals [start,end), concurrent overlap prevention, DST tests. User-defined activity private by default. Goal links to scheduled items; experience optional linked to completion; journals private by default. Membership not blanket access. Idempotency keys scope to actor and operation; replay matching request only. Provider webhooks unique, signed and reconciled. Offline high-impact actions not executed automatically; permissions rechecked on sync. Revocation propagates and tombstones are scoped. Retention/deletion extends to embeddings, backups according to documented policy.
 
 ## Migration gate
-Read-only inspect current schema, migration status and legacy data shape without dumping sensitive rows. Approve branch and target; backup eligible data, additive schema, staged backfill with validation, dual compatibility where necessary, test restore and rollback/forward repair, then remove legacy only by separate approval. One canonical application migration history; no competing Prisma/Supabase edits. No SQL included or executed.
+Inspect a target's schema, migration status and legacy data shape without dumping sensitive rows before applying migrations there. Back up eligible data, stage and validate backfills, test restore and document rollback or forward repair. Use one canonical application migration history; do not create competing Prisma/Supabase edits. The blueprint itself does not authorize migration of a shared or production database.
 
 
 ## Verified local baseline
@@ -42,5 +42,9 @@ The second migration adds a nullable, unique `User.authUserId` for the verified 
 ## Budget ledger
 
 The additive budget ledger stores a period with one currency and a bigint limit. Commitments and expenses inherit the period currency. The composite reference requires a settlement expense and its commitment to belong to the same period, and the unique settlement key prevents duplicate expenses for that commitment. The server resolves the owner before settlement. Legacy BudgetLog and browser records are unchanged pending reconciliation.
+
+## Exact catalog prices
+
+`ExternalEvent.costMinor` and optional `costMaxMinor` store integer minor units with the listing currency. The current local migration preflights legacy float rows, converts only finite, nonnegative, correctly scaled, ordered and supported prices, then removes the old float columns. It fails atomically when a priced row has an unsupported currency, excess precision, a reversed range or an amount outside the bigint range. The migration was verified against synthetic legacy rows and a disposable database only; no existing shared or production database was inspected or changed. Before applying it to any such target, inspect the migration history and legacy row shape, back up, and resolve every preflight failure explicitly rather than silently rounding it.
 
 Durable planner slots use an owner-scoped exclusion constraint over half-open timestamp ranges. The migration enables the PostgreSQL btree_gist extension. Verify extension availability and required migration privileges on each target before applying it. Existing Activity and PlannedActivity records remain unchanged.

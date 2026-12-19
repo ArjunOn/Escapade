@@ -1,11 +1,17 @@
-> Development is authorized under AGENTS.md. Older G0/G1 instructions below describe the original starter-kit review. Follow DEVELOPMENT_PROGRESS.md for current status.
+# MCP: optional, development-only, least privilege
 
-# MCP: optional, development-only, read-only by default
-Start with zero servers. Local Git and file reading are sufficient for first audit. No live customer datasets. Read-only mode does not guarantee privacy or restrict access to a single repo; use scoped credentials and tool approval.
-- GitHub official MCP: inspect read-only endpoint/header support in official docs. Restrict token to Escapade repo read permissions only; if OAuth grants broader access, do not connect until scope is acceptable. Never enable write tools or automatic PR creation before explicit permission.
-- Supabase: development/synthetic project only; use project_ref and read_only=true. Verify project identity, features/tool permissions and connection settings. Do not use service role keys or production project. Read-only SQL can still reveal sensitive data; avoid personal data and restrict scopes. Review each tool call.
-- Figma, browser automation, documentation retrieval optional later; local Playwright tests preferred for M1. Verify official server sources and credentials before use. Consumer application tools are separate from development MCP.
-- Copy only desired server entry from templates/mcp.readonly.toml.example into existing `.codex/config.toml` after approval, do not overwrite other config. Replace placeholders and use supported secure authentication. Disable automatic tool approvals, verify list of tools and read-only behavior; disconnect if unexpected write tools exposed. Config is not active in this kit. Never commit tokens.
-Sources: https://developers.openai.com/codex/mcp ; https://github.com/github/github-mcp-server/blob/main/docs/server-configuration.md ; https://supabase.com/docs/guides/ai-tools/mcp
+The current project configuration starts with web search disabled and has no project MCP servers configured. Local Git, source inspection, synthetic fixtures, and offline verification are sufficient for routine development. Connect an external tool only when a specific authorized task needs it, and only after its identity, authentication scope, available tools, data handling, and cost are understood.
 
-Before G0, check user-level Codex settings, installed plugins and active MCP servers; disable all external integrations. The project example does not override all inherited tools. After approval, verify endpoint and supported auth, configure an explicit allowlist of necessary read tools using discovered names, keep approval prompts enabled, and test only on synthetic dev data. If read scope or auth is unclear, do not connect. OpenAI Docs MCP is optional, not needed for G0.
+- GitHub: prefer read-only repository scope for source inspection. Do not enable write tools, PR creation, or protected branch access as part of routine development.
+- Supabase: use an isolated synthetic development project only. Verify the project reference, role, permissions, and tool behavior. Never use a service-role key or production project. Read-only queries can still expose private data.
+- Figma, browser automation, and documentation retrieval are optional. Prefer local tests when they provide sufficient evidence. Development tools are separate from Escapade's consumer runtime.
+
+If a server is required, review its official source and exact configuration first. Add only the required entry to the existing `.codex/config.toml` without overwriting settings. Use supported secure authentication and the smallest useful tool allowlist. Keep approval prompts enabled, use synthetic data, and disconnect if scope or behavior is unclear. Never commit credentials. The example in `templates/mcp.readonly.toml.example` is inactive and is not permission to connect a server.
+
+External integrations remain disabled by default. The owner’s standing development authorization removes routine task approvals, but does not authorize external spending, production access, sharing private data, or a provider activation that needs separate credentials, consent, eligibility, or cost review.
+
+Sources:
+
+- https://developers.openai.com/codex/mcp
+- https://github.com/github/github-mcp-server/blob/main/docs/server-configuration.md
+- https://supabase.com/docs/guides/ai-tools/mcp

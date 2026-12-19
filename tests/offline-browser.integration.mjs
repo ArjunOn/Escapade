@@ -158,6 +158,18 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate('location.pathname === "/login" && document.readyState === "complete" && document.title !== "Escapade is offline"'));
     console.log('Verified Chromium offline navigation, a public-only cache, and online recovery.');
 
+    await send('Page.navigate', { url: origin + '/discover' });
+    await until(() => evaluate('location.pathname === "/discover" && document.body.textContent.includes("You’re browsing as a guest")'),
+      'public read-only guest discovery');
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(\'nav[aria-label="Main"] a\')].map(link => link.getAttribute("href"))'), ['/discover']);
+    assert.equal(await evaluate('document.querySelectorAll(\'nav[aria-label="Quick access"]\').length'), 0);
+    assert.equal(await evaluate('document.querySelectorAll(\'button[aria-label="Save event"], button[aria-label="Remove from saved events"], button[title="Add to My Week"]\').length'), 0);
+    assert.equal(await evaluate('document.querySelector(\'a[href="/signup"]\')?.textContent.includes("Create a free account")'), true);
+    assert.equal(await evaluate('document.querySelector(\'.app-topbar\')?.textContent.includes("Detroit")'), false);
+    assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+    await send('Page.navigate', { url: origin + '/login' });
+    await until(() => evaluate('location.pathname === "/login" && document.readyState === "complete"'));
+
     async function clickButton(text) {
       await until(() => evaluate(`(() => {
         const button = [...document.querySelectorAll('button')].find(node =>
@@ -287,23 +299,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
             };
           })()`);
           await until(() => evaluate(`(() => {
-            const button = document.querySelector('button[aria-label="Refresh nearby events"]');
+            const button = document.querySelector('button[aria-label="Refresh catalog events"]');
             if (!button) return false;
             button.click();
             return true;
-          })()`), 'refresh nearby events control');
-          await until(() => evaluate('window.nearbyRefreshes.length > 0'), 'dashboard requests nearby events after refresh');
-          await until(() => evaluate('document.body.textContent.includes("Nearby events couldn’t be loaded.")'), 'dashboard discovery unavailable');
+          })()`), 'refresh catalog events control');
+          await until(() => evaluate('window.nearbyRefreshes.length > 0'), 'dashboard requests catalog events after refresh');
+          await until(() => evaluate('document.body.textContent.includes("Catalog events couldn’t be loaded.")'), 'dashboard discovery unavailable');
           const refreshesBeforeRetry = await evaluate('window.nearbyFixtureFail = false; window.nearbyRefreshes.length');
           await clickButton('Try again');
-          await until(() => evaluate('document.body.textContent.includes("No nearby events found")'), 'dashboard discovery empty after retry');
+          await until(() => evaluate('document.body.textContent.includes("No events found in this catalog region")'), 'dashboard discovery empty after retry');
           assert.equal(await evaluate('window.nearbyRefreshes.length'), refreshesBeforeRetry + 1);
           assert.match(await evaluate('window.nearbyRefreshes.at(-1)'), /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/);
           const listing = fixture.savedListing;
           const saveControl = `[...document.querySelectorAll('button[aria-pressed]')]
             .find(button => button.getAttribute('aria-label') === ${JSON.stringify('Save ' + listing.title)})`;
           await evaluate(`window.nearbyFixtureEvents = [${JSON.stringify(listing)}];
-            document.querySelector('button[aria-label="Refresh nearby events"]').click()`);
+            document.querySelector('button[aria-label="Refresh catalog events"]').click()`);
           await until(() => evaluate(`(${saveControl})?.getAttribute("aria-pressed") === "false"`), 'dashboard listing can be saved');
           const persisted = `JSON.parse(localStorage.getItem("escapade-v2-auth-storage"))
             .state.accounts[${JSON.stringify(fixture.users[0].id)}].savedEventIds.includes(${JSON.stringify(listing.id)})`;
@@ -794,6 +806,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       throw error;
     }), 'calendar download created');
     assert.match(downloaded, /SUMMARY:Browser offline completion fixture\r\n/);
+    const reminderSelect = `document.querySelector('section[aria-label="Synced schedule"] select')`;
+    await evaluate(`${reminderSelect}.value = "15"; ${reminderSelect}.dispatchEvent(new Event("change", { bubbles: true }))`);
+    await clickButton('Download week as calendar file');
+    const reminderFile = await until(() => readFile(join(profile, 'escapade-planner-reminders.ics'), 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }), 'calendar with reminder downloaded');
+    assert.match(reminderFile, /BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M/);
     await clickButton('Download busy times only');
     const busyFile = await until(() => readFile(join(profile, 'escapade-busy-times.ics'), 'utf8').catch(error => {
       if (error.code === 'ENOENT') return null;
@@ -807,7 +827,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       throw error;
     }), 'private reflection download created');
     assert.ok(JSON.parse(reflectionFile).reflections.some(row => row.reflection === draft));
-    await clickButton('Download synced personal data');
+    await clickButton('Download all synced personal data');
     const accountFile = await until(() => readFile(join(profile, 'escapade-account.json'), 'utf8').catch(error => {
       if (error.code === 'ENOENT') return null;
       throw error;
@@ -816,21 +836,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(archive.profile.email, fixture.users[0].email);
     assert.equal(archive.slots.find(row => row.id === completionSlot.id).reflection, draft);
     await fixture.withLargeArchive(async () => {
-      await clickButton('Download synced personal data');
-      for (const number of [1, 2]) {
-        await clickButton('Download archive part ' + number);
-        const partFile = await until(() => readFile(join(profile, `escapade-account-part-${number}.json`), 'utf8').catch(error => {
-          if (error.code === 'ENOENT') return null;
-          throw error;
-        }), 'numbered account archive downloaded');
-        const { pagination, legacy } = JSON.parse(partFile);
-        assert.deepEqual(pagination, { part: number, nextPart: number === 1 ? 2 : null });
-        const expected = number === 1 ? Array.from({ length: 1000 }, (_, index) => index) : [1000];
-        assert.deepEqual(legacy.budgetHistory.map(row => row.amount), expected);
-      }
-      await until(() => evaluate(`${schedule}.textContent.includes("Downloaded the last part of your archive.")`),
-        'numbered archive completion notice');
-      console.log('Verified Chromium download of both numbered account archive parts.');
+      await clickButton('Download all synced personal data');
+      const completeFile = await until(() => readFile(join(profile, 'escapade-account.json'), 'utf8').catch(error => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      }), 'complete account archive downloaded');
+      const completeArchive = JSON.parse(completeFile);
+      assert.equal(completeArchive.legacy.budgetHistory.length, 1001);
+      assert.equal(completeArchive.groups.messages.length, 1001);
+      assert.equal(completeArchive.pagination, undefined);
+      console.log('Verified one-snapshot account archive download above 1,000 personal and shared records.');
     });
     assert.equal(downloaded.includes(draft), false);
     const importItem = 'Synthetic calendar import';
@@ -1300,6 +1315,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`document.querySelector('section[aria-label="Save $100 for a weekend plan"]')?.textContent.includes("0 / 100 dollars")`),
       'goal created from the selected template');
     await evaluate(`(() => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
       const send = window.fetch.bind(window);
       window.fetch = (url, options) => {
         if (String(url).startsWith("/api/goals/") && options?.method === "PATCH") {
@@ -1312,29 +1328,55 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const increaseGoal = `document.querySelector('button[aria-label="Increase progress for Save $100 for a weekend plan"]')`;
     const templateGoalCard = `(${increaseGoal}).closest("section")`;
     await evaluate(`${increaseGoal}.click()`);
-    await until(() => evaluate('document.querySelector("[role=alert]")?.textContent.includes("Could not update goal progress")'),
-      'failed check-in reports the error');
-    assert.equal(await evaluate(`${templateGoalCard}.textContent.includes("0 / 100 dollars")`), true);
-    await evaluate(`${increaseGoal}.click()`);
-    await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars")`), 'retry shows the saved goal progress');
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars") &&
+      ${templateGoalCard}.textContent.includes("saved on this device")`), 'offline check-in is labeled as a local draft');
+    assert.equal(await evaluate(`(async () => {
+      const rows = await new Promise((resolve, reject) => {
+        const open = indexedDB.open("escapade-planner", 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const request = db.transaction("pending", "readonly").objectStore("pending").index("subject")
+            .getAll(${JSON.stringify(fixture.users[1].id)});
+          request.onsuccess = () => { db.close(); resolve(request.result); };
+          request.onerror = () => { db.close(); reject(request.error); };
+        };
+      });
+      const queued = rows.find(entry => entry.kind === "goal-progress");
+      return queued && queued.version === 1 && queued.expectedCurrentValue === 0 && queued.currentValue === 1 &&
+        queued.subject === ${JSON.stringify(fixture.users[1].id)};
+    })()`), true, 'goal update is durably queued for its account');
+    assert.equal(await evaluate(`(async () => {
+      const { goals } = await (await fetch("/api/goals")).json();
+      return goals.find(entry => entry.title === "Save $100 for a weekend plan").currentValue;
+    })()`), 0, 'offline draft is not presented as a server update');
+    await evaluate(`Object.defineProperty(navigator, "onLine", { configurable: true, value: true }); window.dispatchEvent(new Event("online"));`);
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars") &&
+      !${templateGoalCard}.textContent.includes("saved on this device")`), 'reconnect replays and clears the local goal draft');
+    assert.equal(await evaluate(`(async () => {
+      const { goals } = await (await fetch("/api/goals")).json();
+      return goals.find(entry => entry.title === "Save $100 for a weekend plan").currentValue;
+    })()`), 1);
     assert.equal(await evaluate(`(async () => {
       const response = await fetch("/api/goals");
       const { goals } = await response.json();
       const goal = goals.find(entry => entry.title === "Save $100 for a weekend plan");
       return fetch("/api/goals/" + encodeURIComponent(goal.id), {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentValue: 2, expectedCurrentValue: 1, status: "active" }),
+        headers: { "Content-Type": "application/json", "X-Escapade-Subject": ${JSON.stringify(fixture.users[1].id)} },
+        body: JSON.stringify({ currentValue: 4, expectedCurrentValue: 1, status: "active" }),
       }).then(result => result.status);
     })()`), 200);
-    assert.equal(await evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars")`), true);
     await evaluate(`${increaseGoal}.click()`);
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("2 / 100 dollars") &&
-      document.querySelector("[role=alert]")?.textContent.includes("Goal progress changed.")`),
-      'stale goal update refreshes the saved progress');
+      ${templateGoalCard}.textContent.includes("Current saved progress: 4 / 100 dollars")`),
+      'competing goal update is retained for explicit review');
+    await clickButton('Discard device draft and use saved progress');
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("4 / 100 dollars") &&
+      !${templateGoalCard}.textContent.includes("saved on this device")`), 'explicit discard loads the saved progress');
     await evaluate(`${increaseGoal}.click()`);
-    await until(() => evaluate(`${templateGoalCard}.textContent.includes("3 / 100 dollars")`),
-      'check-in after review advances the refreshed goal');
+    await until(() => evaluate(`${templateGoalCard}.textContent.includes("5 / 100 dollars")`),
+      'check-in after conflict review advances the refreshed goal');
 
     await evaluate(`(() => {
       const send = window.fetch.bind(window);
@@ -1925,7 +1967,21 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
-    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
+    const queuedAvailabilityExport = {
+      kind: 'availability', version: 1, subject: accountIds[0], operationId: 'availability-export-operation',
+      expectedRevision: 0, availability: { timeZone: 'UTC', windows: [] },
+    };
+    const queuedPreferencesExport = {
+      kind: 'preferences', version: 1, subject: accountIds[0], operationId: 'preferences-export-operation',
+      expectedRevision: 0, preferences: { interests: [], vibes: [], travelMode: 'standard' },
+    };
+    const queuedGoalProgressExport = {
+      kind: 'goal-progress', version: 1, subject: accountIds[0], operationId: 'goal-progress-export-operation',
+      goalId: 'goal-export', expectedCurrentValue: 1, currentValue: 2, status: 'active',
+    };
+    await send('Network.setBlockedURLs', { urls: [
+      'https://*', origin + '/api/v1/planner/slots*', origin + '/api/v1/planner/availability', origin + '/api/v1/planner/preferences',
+    ] });
     const seedPending = rows => evaluate(`new Promise((resolve, reject) => {
       const open = indexedDB.open("escapade-planner", 1);
       open.onerror = () => reject(open.error);
@@ -1937,15 +1993,45 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         tx.onabort = () => { db.close(); reject(tx.error); };
       };
     })`);
-    await seedPending(discarded);
+    await seedPending([...discarded, queuedAvailabilityExport, queuedPreferencesExport, queuedGoalProgressExport]);
     await openPlannerAs(0);
-    await clickButton('Discard all pending planner changes');
+    await clickButton('Discard pending activity changes');
     await clickButton('Keep pending changes');
     assert.ok((await queue()).some(row => row.operationId === discarded[0].operationId));
-    await clickButton('Discard all pending planner changes');
+    await clickButton('Discard pending activity changes');
     await clickButton('Confirm discard pending changes');
     await until(async () => !(await queue()).some(row => row.operationId === discarded[0].operationId), 'owner queue cleared');
+    assert.ok((await queue()).some(row => row.operationId === queuedAvailabilityExport.operationId),
+      'discarding activity requests preserves the separately queued availability draft');
+    assert.ok((await queue()).some(row => row.operationId === queuedPreferencesExport.operationId),
+      'discarding activity requests preserves the separately queued preferences draft');
+    assert.ok((await queue()).some(row => row.operationId === queuedGoalProgressExport.operationId),
+      'discarding activity requests preserves the separately queued goal progress draft');
     assert.ok((await queue()).some(row => row.operationId === discarded[1].operationId));
+    const damagedPlannerEntry = { kind: 'create', version: 2, subject: fixture.users[0].id,
+      operationId: 'future-planner-operation', title: 'Unsupported queue entry',
+      startsAt: '2026-12-01T09:00:00.000Z', endsAt: '2026-12-01T10:00:00.000Z', timeZone: 'UTC' };
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.damagedPlannerReplayCount = 0;
+      window.fetch = (input, options) => {
+        if (String(input).includes('/api/v1/planner/slots') && options?.body?.includes('future-planner-operation')) {
+          window.damagedPlannerReplayCount++;
+        }
+        return original(input, options);
+      };
+    })()`);
+    await seedPending([damagedPlannerEntry]);
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(() => evaluate('document.querySelector("#synced-schedule")?.textContent.includes("Unsupported or damaged planner update")'),
+      'unsupported planner queue entry has a safe recovery message');
+    assert.equal(await evaluate('window.damagedPlannerReplayCount'), 0,
+      'unsupported planner queue entry is not sent to the API');
+    await clickButton('Discard damaged update');
+    assert.equal(await evaluate('document.activeElement === document.querySelector("#synced-schedule h2")'), true,
+      'keyboard focus returns to the planner heading after a damaged update is removed');
+    await until(async () => !(await queue()).some(row => row.operationId === damagedPlannerEntry.operationId),
+      'unsupported planner queue entry can be discarded');
     assert.deepEqual(await fixture.verify(title, day), []);
     console.log('Verified Chromium account-scoped pending queue removal.');
     const browserState = 'JSON.parse(localStorage.getItem("escapade-v2-auth-storage")).state';
@@ -2314,6 +2400,162 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     await until(() => evaluate(`(${travelMode})?.value === "bicycle"`), 'cycling preference persists after navigation');
     await saveTravelMode('standard');
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const original = window.fetch;
+      window.availabilityFetchAudit = [];
+      window.fetch = function(input, init) {
+        if (!String(input).includes('/api/v1/planner/availability')) return original.call(this, input, init);
+        const entry = { url: String(input), method: init?.method ?? 'GET', hasSignal: Boolean(init?.signal),
+          abortedAtStart: init?.signal?.aborted ?? null, startedAt: Date.now() };
+        window.availabilityFetchAudit.push(entry);
+        return original.call(this, input, init).then(response => {
+          entry.status = response.status;
+          entry.resolvedAt = Date.now();
+          return response;
+        }, error => {
+          entry.error = String(error);
+          entry.rejectedAt = Date.now();
+          throw error;
+        });
+      };
+    })()` });
+    await openPlannerAs(0);
+
+    const weeklyAvailability = `document.querySelector('section[aria-label="Synced availability"]')`;
+    const availabilityZone = `${weeklyAvailability}.querySelector('input[maxlength="80"]')`;
+    const availabilityProbe = await evaluate(`fetch("/api/v1/planner/availability", {
+      cache: "no-store", headers: { "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)} },
+    }).then(async response => ({ status: response.status, body: await response.json() }))`);
+    assert.equal(availabilityProbe.status, 200, JSON.stringify(availabilityProbe));
+    const availabilityView = await evaluate(`({
+      path: location.pathname,
+      sections: [...document.querySelectorAll("section[aria-label]")].map(section => section.getAttribute("aria-label")),
+      tail: document.body.innerText.slice(-1200),
+    })`);
+    assert.ok(availabilityView.sections.includes("Synced availability"), JSON.stringify(availabilityView));
+    let availabilityComponentFetch;
+    try {
+      availabilityComponentFetch = await until(async () => evaluate(
+        'window.availabilityFetchAudit.find(entry => entry.method === "GET" && entry.hasSignal && entry.status === 200)'),
+      'availability component request completed');
+    } catch (cause) {
+      throw new Error((cause instanceof Error ? cause.message : String(cause)) + '; observed requests: ' +
+        JSON.stringify(await evaluate('window.availabilityFetchAudit')));
+    }
+    assert.equal(availabilityComponentFetch.abortedAtStart, false);
+    await until(() => evaluate(`Boolean(${availabilityZone}) || Boolean(${weeklyAvailability}?.querySelector("[role=alert]"))`),
+      'availability form or error shown');
+    assert.ok(await evaluate(`Boolean(${availabilityZone})`),
+      await evaluate(`${weeklyAvailability}?.textContent`));
+    const readAvailabilityState = `fetch("/api/v1/planner/availability", {
+      headers: { "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)} },
+    }).then(response => response.json())`;
+    let priorAvailability = await evaluate(readAvailabilityState);
+    async function replaceAvailabilityFromAnotherTab(state, timeZone) {
+      return evaluate(`fetch("/api/v1/planner/availability", {
+        method: "PUT", headers: {
+          "Content-Type": "application/json", "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)},
+        },
+        body: ${JSON.stringify(JSON.stringify({ ...state.availability, timeZone, expectedRevision: state.revision }))},
+      }).then(response => response.status)`);
+    }
+    await evaluate(`${availabilityZone}.focus(); ${availabilityZone}.select()`);
+    await send('Input.insertText', { text: 'Europe/Paris' });
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/availability'] });
+    await clickButton('Save availability');
+    await until(() => evaluate(`${weeklyAvailability}.textContent.includes("Availability is saved on this device and will sync when online.")`),
+      'availability draft retained when its endpoint is offline');
+    const queuedAvailability = await until(async () => (await queue()).find(entry => entry.kind === 'availability'),
+      'versioned availability queued');
+    assert.equal(queuedAvailability.version, 1);
+    assert.equal(queuedAvailability.subject, fixture.users[0].id);
+    assert.equal(queuedAvailability.expectedRevision, priorAvailability.revision);
+    assert.equal(queuedAvailability.availability.timeZone, 'Europe/Paris');
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(async () => !(await queue()).some(entry => entry.kind === 'availability'), 'availability replay clears its queue');
+    priorAvailability = await evaluate(readAvailabilityState);
+    assert.equal(priorAvailability.availability.timeZone, 'Europe/Paris');
+    assert.ok(priorAvailability.revision > queuedAvailability.expectedRevision);
+
+    await evaluate(`${availabilityZone}.focus(); ${availabilityZone}.select()`);
+    await send('Input.insertText', { text: 'Asia/Tokyo' });
+    assert.equal(await replaceAvailabilityFromAnotherTab(priorAvailability, 'America/New_York'), 200);
+    await clickButton('Save availability');
+    await until(() => evaluate(`${weeklyAvailability}.textContent.includes("Availability changed in another session.")`),
+      'stale availability save declined');
+    assert.equal(await evaluate(`${availabilityZone}.value`), 'Asia/Tokyo');
+    assert.equal((await evaluate(readAvailabilityState)).availability.timeZone, 'America/New_York');
+    await clickButton('Replace draft with saved availability');
+    await until(() => evaluate(`${availabilityZone}.value === "America/New_York"`), 'latest availability loaded explicitly');
+    assert.equal(await replaceAvailabilityFromAnotherTab(await evaluate(readAvailabilityState), priorAvailability.availability.timeZone), 200);
+
+    const syncedPreferences = `document.querySelector('section[aria-label="Synced interests"]')`;
+    const preferenceAreas = `${syncedPreferences}.querySelectorAll('textarea')`;
+    const preferenceMode = `${syncedPreferences}.querySelector('select')`;
+    const readPreferenceState = `fetch("/api/v1/planner/preferences", {
+      headers: { "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)} },
+    }).then(response => response.json())`;
+    const originalPreferences = await evaluate(readPreferenceState);
+    async function setPreferenceField(index, value) {
+      await evaluate(`(() => {
+        const input = ${preferenceAreas}[${index}];
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    }
+    async function setPreferenceMode(value) {
+      await evaluate(`(() => {
+        const select = ${preferenceMode};
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, ${JSON.stringify(value)});
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    }
+    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/preferences'] });
+    await setPreferenceField(0, 'Jazz\nHiking');
+    await setPreferenceField(1, 'Calm');
+    await setPreferenceMode('walk');
+    await clickButton('Save preferences');
+    await until(() => evaluate(`${syncedPreferences}.textContent.includes("Preferences are saved on this device and will sync when online.")`),
+      'preferences draft retained when its endpoint is offline');
+    const queuedPreferences = await until(async () => (await queue()).find(entry => entry.kind === 'preferences'),
+      'versioned preferences queued');
+    assert.equal(queuedPreferences.version, 1);
+    assert.equal(queuedPreferences.subject, fixture.users[0].id);
+    assert.equal(queuedPreferences.expectedRevision, originalPreferences.revision);
+    assert.deepEqual(queuedPreferences.preferences, { interests: ['Jazz', 'Hiking'], vibes: ['Calm'], travelMode: 'walk' });
+    await send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await evaluate('window.dispatchEvent(new Event("online"))');
+    await until(async () => !(await queue()).some(entry => entry.kind === 'preferences'), 'preferences replay clears its queue');
+    let savedPreferences = await evaluate(readPreferenceState);
+    assert.deepEqual(savedPreferences.preferences, queuedPreferences.preferences);
+    assert.ok(savedPreferences.revision > queuedPreferences.expectedRevision);
+
+    const preferenceDraft = { interests: ['Theatre'], vibes: ['Relaxed'], travelMode: 'walk' };
+    await setPreferenceField(0, preferenceDraft.interests.join('\n'));
+    await setPreferenceField(1, preferenceDraft.vibes.join('\n'));
+    await setPreferenceMode(preferenceDraft.travelMode);
+    const competingPreferences = { interests: ['Painting'], vibes: ['Quiet'], travelMode: 'bicycle' };
+    const competingPreferenceStatus = await evaluate(`fetch("/api/v1/planner/preferences", {
+      method: "PUT", headers: { "Content-Type": "application/json", "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)} },
+      body: ${JSON.stringify(JSON.stringify({ ...competingPreferences, expectedRevision: savedPreferences.revision }))},
+    }).then(response => response.status)`);
+    assert.equal(competingPreferenceStatus, 200);
+    await clickButton('Save preferences');
+    await until(() => evaluate(`${syncedPreferences}.textContent.includes("Preferences changed in another session.")`),
+      'stale preferences save preserved for review');
+    assert.equal(await evaluate(`${preferenceAreas}[0].value`), preferenceDraft.interests.join('\n'));
+    await clickButton('Replace draft with saved preferences');
+    await until(() => evaluate(`${preferenceAreas}[0].value === "Painting"`), 'latest preferences loaded explicitly');
+    savedPreferences = await evaluate(readPreferenceState);
+    const preferencesToRestore = originalPreferences.preferences ?? { interests: [], vibes: [], travelMode: 'standard' };
+    const restoredPreferenceStatus = await evaluate(`fetch("/api/v1/planner/preferences", {
+      method: "PUT", headers: { "Content-Type": "application/json", "X-Escapade-Subject": ${JSON.stringify(fixture.users[0].id)} },
+      body: ${JSON.stringify(JSON.stringify({ ...preferencesToRestore, expectedRevision: savedPreferences.revision }))},
+    }).then(response => response.status)`);
+    assert.equal(restoredPreferenceStatus, 200);
+
 
     const savingsTitle = 'Synthetic savings goal';
     assert.equal(await evaluate(`fetch("/api/goals", {
@@ -2375,10 +2617,15 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       const emails = ${JSON.stringify(emails)};
       envelope.state.legacyAccounts = Object.fromEntries(emails.map((email, index) => [email, envelope.state.accounts[ids[index]]]));
       envelope.state.legacyAccounts[emails[0]].userProfile.password = "synthetic-legacy-credential";
+      envelope.state.accounts[ids[0]].activities = Array.from({ length: 1001 }, (_, index) => ({
+        id: "large-local-activity-" + index, title: "Synthetic large local activity",
+      }));
       localStorage.setItem(name, JSON.stringify(envelope));
     })()`);
-    await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
-    await seedPending([discarded[0]]);
+    await send('Network.setBlockedURLs', { urls: [
+      'https://*', origin + '/api/v1/planner/slots*', origin + '/api/v1/planner/availability', origin + '/api/v1/planner/preferences',
+    ] });
+    await seedPending([discarded[0], queuedAvailabilityExport, queuedPreferencesExport]);
     await openPlannerAs(0);
     await clickButton('Download data stored in this browser');
     const browserFile = await until(() => readFile(join(profile, 'escapade-browser-data.json'), 'utf8').catch(error => {
@@ -2387,6 +2634,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }), 'browser archive downloaded');
     const browserArchive = JSON.parse(browserFile);
     assert.equal(browserArchive.local.profile.email, emails[0]);
+    assert.equal(browserArchive.local.activities.length, 1001);
+    assert.equal(browserArchive.local.activities[1000].id, 'large-local-activity-1000');
     const exportedWeek = browserArchive.local.history.find(entry => entry.archivedActivities?.some(activity => activity.id === 'archive-this-week'));
     assert.ok(exportedWeek, 'browser export preserves selected-week activity details');
     assert.match(exportedWeek.weekStartDate, /^\d{4}-\d{2}-\d{2}$/);
@@ -2396,8 +2645,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.ok(browserArchive.local.expenses.some(expense => expense.id === 'keep-previous-expense'));
     assert.ok(browserArchive.local.journalEntries.some(entry => entry.id === 'keep-planner-journal'));
     assert.deepEqual(browserArchive.legacy.map(record => record.profile.email), [emails[0]]);
-    assert.deepEqual(browserArchive.pendingChanges.map(row => row.operationId), [discarded[0].operationId]);
-    assert.ok(!('subject' in browserArchive.pendingChanges[0]));
+    assert.deepEqual(browserArchive.pendingChanges.map(row => row.operationId).sort(),
+      [discarded[0].operationId, queuedAvailabilityExport.operationId, queuedPreferencesExport.operationId,
+        queuedGoalProgressExport.operationId].sort());
+    assert.ok(browserArchive.pendingChanges.every(row => !('subject' in row)));
     assert.doesNotMatch(browserFile, /synthetic-legacy-credential/);
     assert.ok(!browserFile.includes(emails[1]));
     await clickButton('Clear this browser’s local profile and history');
@@ -2405,7 +2656,10 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.ok((await evaluate(browserState)).accounts[accountIds[0]]);
     await clickButton('Clear this browser’s local profile and history');
     await clickButton('Confirm clear local data');
-    await until(() => evaluate(`${privacy}.textContent.includes("Your local profile and planner history were cleared")`), 'local data cleared');
+    await until(() => evaluate(`${privacy}.textContent.includes("Your local profile, planner history, and queued changes were cleared")`), 'local data cleared');
+    const queueAfterLocalClear = await queue();
+    assert.ok(!queueAfterLocalClear.some(row => row.subject === accountIds[0]), 'local clear removes only the owner’s queued changes');
+    assert.ok(queueAfterLocalClear.some(row => row.subject === accountIds[1]), 'local clear preserves the other account’s queue');
     const stored = await evaluate(browserState);
     assert.equal(stored.accounts[accountIds[0]], undefined);
     assert.equal(stored.legacyAccounts[emails[0]], undefined);
@@ -2413,7 +2667,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.ok(stored.legacyAccounts[emails[1]]);
     console.log('Verified Chromium owner-only cleanup of current and legacy browser profiles.');
     console.log('Verified Chromium expense settlement, reload persistence, synced goal progress and second-account isolation.');
-    console.log('Verified Chromium offline replay, account isolation, keyboard week navigation, and reflection recovery.');
+    console.log('Verified Chromium offline planner and goal replay, account isolation, keyboard week navigation, and reflection recovery.');
   } finally {
     socket?.close();
     if (browser.pid && browser.exitCode === null && browser.signalCode === null) {

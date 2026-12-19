@@ -4,16 +4,8 @@ import { parseItineraryApproval } from "./itinerary-approval.ts";
 import { merchantApplicationFields } from "./merchant-application.ts";
 import { merchantDraftFields } from "./merchant-listing-draft.ts";
 
-const limit = 1000;
-export function parseAccountExportPart(value: string | null) {
-  if (value === null) return undefined;
-  if (!/^[1-9]\d{0,6}$/.test(value) || Number(value) > 2_147_484) return null;
-  return Number(value);
-}
-
-export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, userId: string, part?: number) {
-  const batch = { take: limit + 1, skip: ((part ?? 1) - 1) * limit };
-  const page = { ...batch, orderBy: { id: "asc" } } as const;
+export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, userId: string) {
+  const page = { orderBy: { id: "asc" } } as const;
   return db.$transaction(async tx => {
     const owned = { userId };
     const ledger = { period: owned };
@@ -62,7 +54,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
       tx.budgetLog.findMany({ where: owned, ...page,
         select: { amount: true, category: true, direction: true, note: true, occurredAt: true } }),
       tx.planningGroup.findMany({ where: { ownerId: userId }, ...page, select: { id: true, name: true } }),
-      tx.planningGroupMember.findMany({ where: owned, ...batch, orderBy: { groupId: "asc" },
+      tx.planningGroupMember.findMany({ where: owned, orderBy: [{ groupId: "asc" }, { userId: "asc" }],
         select: { groupId: true, role: true, state: true, invitationExpiresAt: true } }),
       tx.groupItineraryItem.findMany({
         where: { group: readableGroup, sourceSlot: { ...owned, cancelledAt: null, user: eligible } }, ...page,
@@ -70,7 +62,7 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
       }),
       tx.groupExpenseShare.findMany({
         where: { ...owned, user: eligible, allocation: { group: readableGroup, shares: { every: { user: eligible } } } },
-        ...batch, orderBy: { allocationId: "asc" },
+        orderBy: [{ allocationId: "asc" }, { userId: "asc" }],
         select: { allocationId: true, amountMinor: true, allocation: { select: {
           groupId: true, participantCount: true, _count: { select: { shares: true } },
           sourceExpense: { select: { period: { select: { currency: true } } } },
@@ -87,15 +79,8 @@ export async function readAccountExport(db: Pick<PrismaClient, "$transaction">, 
         select: { id: true, groupId: true, body: true, createdAt: true } }),
       tx.merchantListingDraft.findMany({ where: { application: owned, withdrawnAt: null }, ...page, select: merchantDraftFields }),
     ]);
-    const collections = [availability, activities, slots, goals, budgets, commitments, expenses, memory, savedEvents,
-      devices, grants, grantAccesses, deletionRequests, weekends, plannedActivities, budgetHistory,
-      ownedGroups, memberships, publications, shares, drafts, reservations, groupReports, groupMessages, merchantListingDrafts];
-    const hasMore = collections.some(rows => rows.length > limit);
-    if (part === undefined && hasMore) return { outcome: "too_large" } as const;
-    for (const rows of collections) if (rows.length > limit) rows.pop();
     return { outcome: "ready", archive: {
       version: 1, profile, availability, slots, goals, memory, savedEvents, merchantListingDrafts,
-      ...(part !== undefined && { pagination: { part, nextPart: hasMore ? part + 1 : null } }),
       privacy: { devices, grants, grantAccesses, deletionRequests },
       legacy: { weekends, plannedActivities, budgetHistory },
       groups: { ownedGroups, memberships, publications, reports: groupReports, messages: groupMessages, expenseShares: shares

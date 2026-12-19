@@ -2,7 +2,7 @@
 
 import { SyncedProgress } from "@/components/features/planner/SyncedProgress";
 import { useAuth } from "@/contexts/AuthContext";
-import { sumUsd } from "@/lib/usd-budget";
+import { formatUsdAmount, sumUsd } from "@/lib/usd-budget";
 import { useMemo } from "react";
 import { useAppStore } from "@/store";
 import {
@@ -102,8 +102,8 @@ function AccountInsights() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile icon={CheckCircle2} label="Completion" value={`${completionRate}%`}
           sub={`${activities.filter(a=>a.completed).length}/${activities.length} done`} color="#34a853" />
-        <StatTile icon={DollarSign} label="Total spent" value={`$${totalSpent.toFixed(0)}`}
-          sub={`goal: $${weeklySavingsGoal}/wk`} color="#ea4335" />
+        <StatTile icon={DollarSign} label="Total spent" value={formatUsdAmount(totalSpent)}
+          sub={`goal: ${formatUsdAmount(weeklySavingsGoal)}/wk`} color="#ea4335" />
         <StatTile icon={Flame} label="Streak" value={`${gamification.streak} wks`}
           sub="planning streak" color="#f57c00" />
         <StatTile icon={Trophy} label="Score" value={`${gamification.weekendScore}/100`}
@@ -249,7 +249,7 @@ function AccountInsights() {
                       ) : null}
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">${h.totalSpent}</p>
+                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">{formatUsdAmount(h.totalSpent)}</p>
                       <p className={cn("text-xs font-medium",
                         h.totalSpent <= h.savingsGoal ? "text-[var(--color-text-success)]" : "text-[var(--color-text-error)]")}>
                         {h.totalSpent <= h.savingsGoal ? "On budget" : "Over budget"}

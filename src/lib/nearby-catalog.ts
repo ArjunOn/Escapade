@@ -1,6 +1,7 @@
 import { Prisma, type ExternalEvent } from "@prisma/client";
 import { prisma } from "@/lib/db-utils";
 import { EVENT_SOURCE_FRESHNESS_MS } from "@/lib/event-source";
+import { isNonnegativeMinorAmount, ledgerCurrencyFractionDigits } from "./budget-display.ts";
 
 type NearbyCatalogQuery = {
   lat: number;
@@ -10,7 +11,7 @@ type NearbyCatalogQuery = {
   to: Date;
   limit: number;
   free?: boolean;
-  maxCost?: number;
+  maxCostMinor?: string;
   priceCurrency?: string;
   category?: string;
   sourceFreshAt?: Date;
@@ -20,7 +21,7 @@ type NearbyCatalogQuery = {
 };
 
 export function findNearbyCatalog({
-  lat, lng, radius, from, to, limit, free, maxCost, priceCurrency, category, sourceFreshAt, draftBudgetMinor,
+  lat, lng, radius, from, to, limit, free, maxCostMinor, priceCurrency, category, sourceFreshAt, draftBudgetMinor,
   availableIntervals, occupiedIntervals,
 }: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
@@ -31,8 +32,13 @@ export function findNearbyCatalog({
       AND "endDateTime" <= (${endsAt}::timestamptz AT TIME ZONE 'UTC'))
   `);
   if (timeFilters?.length === 0) return Promise.resolve([]);
-  // Legacy catalog prices are floats. Read their decimal text before comparing to an exact ledger amount.
-  const listedPrice = Prisma.sql`greatest(cost, "costMax")::text::numeric`;
+  const listedPriceMinor = Prisma.sql`greatest("costMinor", "costMaxMinor")`;
+  const exactBudgetMinor = draftBudgetMinor ?? maxCostMinor;
+  const exactCurrency = priceCurrency ?? "USD";
+  if (exactBudgetMinor !== undefined &&
+      (!isNonnegativeMinorAmount(exactBudgetMinor) || ledgerCurrencyFractionDigits(exactCurrency) === null)) {
+    return Promise.resolve([]);
+  }
   // Compare haversines directly. The periodic longitude term handles the date line.
   return prisma.$queryRaw<ExternalEvent[]>(Prisma.sql`
     SELECT * FROM "ExternalEvent"
@@ -40,16 +46,11 @@ export function findNearbyCatalog({
       AND "startDateTime" BETWEEN (${from.toISOString()}::timestamptz AT TIME ZONE 'UTC')
                               AND (${to.toISOString()}::timestamptz AT TIME ZONE 'UTC')
       ${free ? Prisma.sql`AND "isFree"` : Prisma.empty}
-      ${maxCost === undefined ? Prisma.empty : priceCurrency ? Prisma.sql`
-        AND ("isFree" OR (currency = ${priceCurrency} AND cost >= 0 AND greatest(cost, "costMax") > 0
-          AND greatest(cost, "costMax") <= ${maxCost}))
-      ` : Prisma.sql`AND cost <= ${maxCost}`}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
-      ${draftBudgetMinor === undefined ? Prisma.empty : Prisma.sql`
-        AND cost >= 0
-        AND ${listedPrice} * 100 <= ${draftBudgetMinor}::numeric
-        AND ${listedPrice} = trunc(${listedPrice}, 2)
-        AND ((${listedPrice} = 0 AND "isFree") OR (${listedPrice} > 0 AND currency = 'USD'))
+      ${exactBudgetMinor === undefined ? Prisma.empty : Prisma.sql`
+        AND "costMinor" >= 0
+        AND ${listedPriceMinor} <= ${exactBudgetMinor}::bigint
+        AND ((${listedPriceMinor} = 0 AND "isFree") OR (${listedPriceMinor} > 0 AND currency = ${exactCurrency}))
       `}
       ${timeFilters ? Prisma.sql`AND (${Prisma.join(timeFilters, " OR ")})` : Prisma.empty}
       ${occupiedIntervals?.length ? Prisma.sql`AND NOT EXISTS (

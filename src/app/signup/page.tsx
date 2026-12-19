@@ -48,7 +48,7 @@ function BrandPanel() {
 
         <div className="space-y-4">
           {[
-            { icon: MapPin,   text: "Real events from Eventbrite & Ticketmaster" },
+            { icon: MapPin,   text: "Browse the public event catalog as a guest" },
             { icon: Calendar, text: "Budget-aware planning with weekly goals"     },
             { icon: Sparkles, text: "AI weekend planner tailored to your vibe"   },
           ].map(item => (
@@ -65,7 +65,7 @@ function BrandPanel() {
       <div className="flex gap-8 relative z-10">
         {[
           { value: "Free",  label: "No credit card" },
-          { value: "10+",   label: "Cities covered" },
+          { value: "Free", label: "Core features" },
           { value: "AI",    label: "Powered planner"},
         ].map(s => (
           <div key={s.label}>
@@ -210,7 +210,7 @@ function SignupForm() {
               Create your account
             </h1>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-              Start discovering events near you — it&apos;s free
+              Browse the event catalog and plan a weekend — it&apos;s free
             </p>
           </div>
 
@@ -393,6 +393,10 @@ function SignupForm() {
             <p className="text-center text-sm text-[var(--color-text-secondary)]">
               Already have an account?{" "}
               <Link href="/login" className="text-[var(--color-primary)] font-semibold hover:underline">Sign in</Link>
+            </p>
+            <p className="text-center text-sm text-[var(--color-text-secondary)]">
+              Want to browse first?{" "}
+              <Link href="/discover" className="text-[var(--color-primary)] font-semibold hover:underline">Explore as a guest</Link>
             </p>
           </div>
         </div>

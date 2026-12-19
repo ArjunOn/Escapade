@@ -41,10 +41,9 @@ npm run dev
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 DATABASE_URL=                    # Prisma / Supabase Postgres connection string
-OPENAI_API_KEY=                  # For AI Planner
-TICKETMASTER_API_KEY=            # For event discovery
-EVENTBRITE_API_KEY=              # For event discovery
 ```
+
+These are app runtime settings for an approved nonproduction Auth/database environment; do not use production credentials for local verification. The disposable verifier supplies its own synthetic Auth and database settings. The default local planner uses deterministic checks and a mock conversation provider; synthetic event fixtures need no provider keys. Cloud AI and live event-provider activation require separate approval and must not be enabled as part of routine local setup.
 
 ---
 

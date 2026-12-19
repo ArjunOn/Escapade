@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { listGroupExpenseShares, readGroupExpenseShare, saveGroupExpenseAllocation, withdrawOwnedGroupExpenseAllocation } from "@/lib/group-expense";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -40,7 +41,9 @@ async function handle(request: NextRequest) {
       return share ? NextResponse.json({ share }, { headers }) : unavailable();
     }
 
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 32 * 1024);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413, headers });
+    const body = payload.outcome === "ready" ? payload.body : null;
     if (request.method === "DELETE") {
       if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||
           typeof body.allocationId !== "string" || !identifier.test(body.allocationId) ||

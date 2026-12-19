@@ -4,6 +4,7 @@
  */
 
 import { parseProviderEventTimes } from "../lib/provider-event-time.ts";
+import { amountInputToMinor } from "../lib/budget-display.ts";
 
 const BASE_URL = "https://app.ticketmaster.com/discovery/v2";
 
@@ -93,8 +94,10 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
   if (!times) return null;
   const venue = event._embedded?.venues?.[0];
   const price = event.priceRanges?.[0];
-  const priced = price && Number.isFinite(price.min) && Number.isFinite(price.max) &&
-    price.min >= 0 && price.max >= price.min && /^[A-Z]{3}$/.test(price.currency);
+  const costMinor = price ? amountInputToMinor(String(price.min), price.currency) : null;
+  const costMaxMinor = price ? amountInputToMinor(String(price.max), price.currency) : null;
+  const priced = Boolean(price && costMinor !== null && costMaxMinor !== null &&
+    BigInt(costMinor) <= BigInt(costMaxMinor));
   const classification = event.classifications?.[0];
   const bestImage = event.images?.find(i => i.ratio === "16_9" && i.width > 500)
     || event.images?.[0];
@@ -112,11 +115,11 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
     title: event.name,
     description: event.info?.slice(0, 500) || null,
     ...times,
-    cost: priced ? price.min : 0,
-    costMax: priced ? price.max : null,
+    costMinor: BigInt(priced ? costMinor! : "0"),
+    costMaxMinor: priced ? BigInt(costMaxMinor!) : null,
     currency: priced ? price.currency : "USD",
     isVirtual: false,
-    isFree: Boolean(priced && price.max === 0),
+    isFree: Boolean(priced && costMaxMinor === "0"),
     locationName: venue?.name || null,
     address: venue?.address?.line1 || null,
     lat: venue?.location?.latitude ? parseFloat(venue.location.latitude) : null,

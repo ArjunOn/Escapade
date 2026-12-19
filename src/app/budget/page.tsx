@@ -1,7 +1,7 @@
 "use client";
 
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
-import { expensesInRange, parseBrowserUsd, sumUsd, summarizeUsdBudget } from "@/lib/usd-budget";
+import { expensesInRange, formatUsdAmount, parseBrowserUsd, sumUsd, summarizeUsdBudget, usdAmountInput } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
 import { SyncedBudgetPanel } from "@/components/features/budget/SyncedBudgetPanel";
 import { useAuth } from "@/contexts/AuthContext";
@@ -33,7 +33,7 @@ function AccountBudget({ subject }: { subject: string }) {
   const { expenses, weeklySavingsGoal, setWeeklySavingsGoal, addExpense, removeExpense } = useAppStore();
   const { toast } = useToast();
   const [editingGoal, setEditingGoal] = useState(false);
-  const [goalInput, setGoalInput] = useState(String(weeklySavingsGoal || 0));
+  const [goalInput, setGoalInput] = useState(usdAmountInput(weeklySavingsGoal || 0));
   const [goalError, setGoalError] = useState("");
   const [expenseError, setExpenseError] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -102,9 +102,9 @@ function AccountBudget({ subject }: { subject: string }) {
             </form>
           ) : (
             <button aria-label="Edit browser weekly budget"
-              onClick={() => { setGoalInput(String(weeklySavingsGoal)); setGoalError(""); setEditingGoal(true); }}
+              onClick={() => { setGoalInput(usdAmountInput(weeklySavingsGoal)); setGoalError(""); setEditingGoal(true); }}
               className="flex items-center gap-1 text-sm text-[var(--color-primary)] font-medium">
-              <Edit2 className="w-3.5 h-3.5" /> ${weeklySavingsGoal}
+              <Edit2 className="w-3.5 h-3.5" /> {formatUsdAmount(weeklySavingsGoal)}
             </button>
           )}
         </div>
@@ -112,12 +112,12 @@ function AccountBudget({ subject }: { subject: string }) {
         {/* Big numbers */}
         <div className="grid grid-cols-3 gap-4">
           <div className="text-center">
-            <p className="text-2xl font-medium text-[var(--color-text-primary)]">${totalSpent.toFixed(2)}</p>
+            <p className="text-2xl font-medium text-[var(--color-text-primary)]">{formatUsdAmount(totalSpent)}</p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
             <p className={cn("text-2xl font-medium", remaining === 0 ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
-              ${remaining.toFixed(2)}
+              {formatUsdAmount(remaining)}
             </p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">remaining</p>
           </div>
@@ -143,7 +143,7 @@ function AccountBudget({ subject }: { subject: string }) {
               <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: CAT_COLORS[cat] || "#9aa0a6" }} />
               <div className="flex-1">
                 <div className="flex justify-between text-xs font-medium text-[var(--color-text-primary)] mb-1">
-                  <span>{cat}</span><span>${amt.toFixed(2)}</span>
+                  <span>{cat}</span><span>{formatUsdAmount(amt)}</span>
                 </div>
                 <div className="h-1.5 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${(amt / totalSpent) * 100}%`, background: CAT_COLORS[cat] || "#9aa0a6" }} />
@@ -177,7 +177,7 @@ function AccountBudget({ subject }: { subject: string }) {
                   <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{exp.description || exp.category}</p>
                   <p className="text-xs text-[var(--color-text-secondary)]">{exp.category} · {exp.date}</p>
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-text-error)]">-${exp.amount.toFixed(2)}</span>
+                <span className="text-sm font-semibold text-[var(--color-text-error)]">-{formatUsdAmount(exp.amount)}</span>
                 <button onClick={() => { removeExpense(exp.id); toast("Expense removed", "info"); }} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

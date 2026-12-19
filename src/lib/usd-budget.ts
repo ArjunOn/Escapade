@@ -1,5 +1,5 @@
 import { parseISO } from "date-fns";
-import { usdInputToMinor } from "./budget-display.ts";
+import { formatLedgerAmount, minorToAmountInput, usdInputToMinor } from "./budget-display.ts";
 
 const hundred = BigInt(100);
 const zero = BigInt(0);
@@ -39,12 +39,26 @@ export function sumUsd(values: Iterable<number>): number {
   return Number(sumCents(values)) / 100;
 }
 
+export function formatUsdAmount(dollars: number): string {
+  return formatLedgerAmount(legacyCents(dollars).toString(), "USD", "en-US");
+}
+
+export function usdAmountInput(dollars: number): string {
+  return minorToAmountInput(legacyCents(dollars).toString(), "USD");
+}
+
 export function summarizeUsdBudget(limit: number, expenses: readonly { amount: number }[]) {
   const spent = sumCents(expenses.map(({ amount }) => amount));
-  const balance = legacyCents(limit) - spent;
+  const limitMinor = legacyCents(limit);
+  const balance = limitMinor - spent;
+  const remaining = balance > zero ? balance : zero;
   return {
+    totalSpentMinor: spent.toString(),
+    limitMinor: limitMinor.toString(),
+    budgetLimitMinor: (limitMinor > zero ? limitMinor : zero).toString(),
+    remainingMinor: remaining.toString(),
     totalSpent: Number(spent) / 100,
-    remaining: Number(balance > zero ? balance : zero) / 100,
+    remaining: Number(remaining) / 100,
   };
 }
 

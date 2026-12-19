@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { useAppStore } from "@/lib/store";
 import { readBrowserAccountExport } from "@/lib/browser-account-export";
+import { jsonStream } from "@/lib/json-stream";
+import { clearPendingAccountQueue } from "@/lib/planner-offline";
 
 const endpoint = "/api/v1/account/deletion-request";
 type PendingRequest = { id: string };
@@ -25,7 +27,8 @@ export function AccountDeletionRequest({ subject, verifiedEmail }: { subject: st
     try {
       const archive = await readBrowserAccountExport(useAppStore.getState, subject, verifiedEmail);
       if (!archive) throw new Error("Local session changed");
-      const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
+      const file = await new Response(jsonStream(archive), { headers: { "Content-Type": "application/json" } }).blob();
+      const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
       link.download = "escapade-browser-data.json";
@@ -38,11 +41,13 @@ export function AccountDeletionRequest({ subject, verifiedEmail }: { subject: st
     }
   }
 
-  function clearLocalData() {
+  async function clearLocalData() {
     try {
+      if (useAppStore.getState().currentSubject !== subject) throw new Error("Local session changed");
+      await clearPendingAccountQueue(subject);
       if (!clearLocalAccount(subject, verifiedEmail)) throw new Error("Local session changed");
       setConfirmLocalClear(false);
-      setLocalMessage("Your local profile and planner history were cleared from this browser.");
+      setLocalMessage("Your local profile, planner history, and queued changes were cleared from this browser.");
     } catch {
       setLocalMessage("Could not clear your local data. Reopen the planner and try again.");
     }
@@ -125,8 +130,8 @@ export function AccountDeletionRequest({ subject, verifiedEmail }: { subject: st
     <button type="button" className="btn-secondary" disabled={exportingLocal}
       onClick={() => void downloadLocalData()}>Download data stored in this browser</button>
     {confirmLocalClear ? <div className="space-y-2">
-      <p className="text-sm">This clears your local profile, activities, expenses, and journal from this browser. Close other Escapade tabs first.</p>
-      <button type="button" className="btn-secondary" onClick={clearLocalData}>Confirm clear local data</button>
+      <p className="text-sm">This clears your local profile, activities, expenses, journal, and queued planner changes from this browser. Close other Escapade tabs first.</p>
+      <button type="button" className="btn-secondary" onClick={() => void clearLocalData()}>Confirm clear local data</button>
       <button type="button" className="btn-secondary" onClick={() => setConfirmLocalClear(false)}>Keep local data</button>
     </div> : <button type="button" className="btn-secondary" onClick={() => setConfirmLocalClear(true)}>
       Clear this browser’s local profile and history

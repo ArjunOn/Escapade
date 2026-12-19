@@ -5,6 +5,7 @@
  */
 
 import { parseProviderEventTimes } from "../lib/provider-event-time.ts";
+import { amountInputToMinor } from "../lib/budget-display.ts";
 
 export interface EventbriteEvent {
   id: string;
@@ -105,10 +106,10 @@ export function mapEventbriteToExternalEvent(event: EventbriteEvent) {
   const ticketing = event.ticket_availability;
   const minimum = ticketing?.minimum_ticket_price;
   const maximum = ticketing?.maximum_ticket_price;
-  const cost = minimum && /^\d+(?:\.\d+)?$/.test(minimum.major_value) ? Number(minimum.major_value) : NaN;
-  const costMax = maximum && /^\d+(?:\.\d+)?$/.test(maximum.major_value) ? Number(maximum.major_value) : NaN;
-  const priced = Boolean(minimum && maximum && /^[A-Z]{3}$/.test(minimum.currency) && minimum.currency === maximum.currency &&
-    Number.isFinite(cost) && Number.isFinite(costMax) && cost <= costMax && costMax > 0);
+  const costMinor = minimum ? amountInputToMinor(minimum.major_value, minimum.currency) : null;
+  const costMaxMinor = maximum ? amountInputToMinor(maximum.major_value, maximum.currency) : null;
+  const priced = Boolean(minimum && maximum && minimum.currency === maximum.currency && costMinor !== null &&
+    costMaxMinor !== null && BigInt(costMinor) <= BigInt(costMaxMinor) && BigInt(costMaxMinor) > BigInt(0));
 
   return {
     sourceId: event.id,
@@ -116,8 +117,8 @@ export function mapEventbriteToExternalEvent(event: EventbriteEvent) {
     title: event.name.text,
     description: event.description?.text?.slice(0, 500) || null,
     ...times,
-    cost: priced ? cost : 0,
-    costMax: priced ? costMax : null,
+    costMinor: BigInt(priced ? costMinor! : "0"),
+    costMaxMinor: priced ? BigInt(costMaxMinor!) : null,
     currency: priced ? minimum!.currency : "USD",
     isVirtual: !venue,
     isFree: event.is_free === true && !priced,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { listGroupItinerary, removeGroupItineraryItem, shareOwnedPlannerSlot } from "@/lib/group-itinerary";
 import { parsePlannerRange } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -37,7 +38,9 @@ async function handle(request: NextRequest) {
       return NextResponse.json({ items }, { headers });
     }
 
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 4096);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413, headers });
+    const body = payload.outcome === "ready" ? payload.body : null;
     const publishing = request.method === "POST";
     const itemId = publishing ? body?.slotId : body?.itemId;
     if (typeof body?.groupId !== "string" || !identifier.test(body.groupId) ||

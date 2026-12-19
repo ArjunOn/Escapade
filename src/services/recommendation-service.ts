@@ -1,18 +1,19 @@
 /**
  * Recommendation Service
  * Bridges the Zustand store context with the real scoring engine.
- * Fetches live events from the API and scores them for the current user.
+ * Fetches catalog listings from the API and scores them for the current user.
  */
 
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { scoreEvents, type RecommendationContext, type ScoredEvent } from "../lib/recommendation-engine.ts";
 import type { AvailabilityWindow } from "@/lib/types";
+import { isNonnegativeMinorAmount } from "../lib/budget-display.ts";
 
 export interface LocalRecommendationParams {
   subject: string;
   userPreferences: string[];
   userVibes: string[];
-  weeklyBudgetRemaining: number;
+  weeklyBudgetRemainingMinor: string;
   userLat?: number;
   userLng?: number;
   availabilityWindows: AvailabilityWindow[];
@@ -30,9 +31,8 @@ export async function fetchAndScoreRecommendations(
   try {
     const lat = params.userLat ?? 42.3314;
     const lng = params.userLng ?? -83.0458;
-    const maxCost = Number.isFinite(params.weeklyBudgetRemaining)
-      ? Math.max(0, params.weeklyBudgetRemaining)
-      : undefined;
+    const budgetRemainingMinor = isNonnegativeMinorAmount(params.weeklyBudgetRemainingMinor)
+      ? params.weeklyBudgetRemainingMinor : "0";
 
     const query = new URLSearchParams({
       lat: String(lat),
@@ -40,10 +40,7 @@ export async function fetchAndScoreRecommendations(
       days: "14",
       limit: "60",
     });
-    if (maxCost !== undefined) {
-      query.set("maxCost", String(maxCost));
-      query.set("priceCurrency", "USD");
-    }
+    query.set("maxCostMinor", budgetRemainingMinor);
 
     const [res, synced] = await Promise.all([
       fetch(`/api/events?${query}`, { signal }),
@@ -69,7 +66,7 @@ export async function fetchAndScoreRecommendations(
       userLng: lng,
       userPreferences: synced?.interests ?? params.userPreferences,
       userVibes: synced?.vibes ?? params.userVibes,
-      weeklyBudgetRemaining: params.weeklyBudgetRemaining,
+      weeklyBudgetRemainingMinor: budgetRemainingMinor,
       availabilityWindows: params.availabilityWindows,
     };
 

@@ -1,5 +1,8 @@
 import type { AppState, UserData } from "./types";
-import { pendingPlannerSlots } from "./planner-offline";
+import { pendingAccountOperations } from "./planner-offline.ts";
+
+type BrowserAccountOperation = Awaited<ReturnType<typeof pendingAccountOperations>>[number];
+type ReadPendingAccountOperations = (subject: string) => Promise<BrowserAccountOperation[]>;
 
 function projectLocalAccount(data: UserData) {
   const { name, email, preferences, vibes, budgetTier, location, lat, lng, bio, onboardingCompleted } = data.userProfile;
@@ -18,17 +21,20 @@ function projectLocalAccount(data: UserData) {
 export async function readBrowserAccountExport(
   readState: () => Pick<AppState, "currentSubject" | "accounts" | "legacyAccounts">,
   subject: string, verifiedEmail?: string,
+  readPending: ReadPendingAccountOperations = pendingAccountOperations,
 ) {
-  if (readState().currentSubject !== subject) return null;
-  const rows = await pendingPlannerSlots(subject);
-  const { currentSubject, accounts, legacyAccounts } = readState();
-  if (currentSubject !== subject) return null;
-  const account = Object.hasOwn(accounts, subject) ? accounts[subject] : undefined;
+  const before = readState();
+  if (before.currentSubject !== subject) return null;
+  const account = Object.hasOwn(before.accounts, subject) ? before.accounts[subject] : undefined;
+  const legacyAccounts = before.legacyAccounts;
+  const queued = await readPending(subject);
+  const after = readState();
+  if (after.currentSubject !== subject || after.accounts[subject] !== account || after.legacyAccounts !== legacyAccounts) return null;
   const email = verifiedEmail?.trim().toLowerCase();
   const legacy = Object.entries(legacyAccounts)
     .filter(([key]) => key.trim().toLowerCase() === email)
     .map(([, data]) => projectLocalAccount(data));
-  const pendingChanges = rows.map(row => {
+  const pendingChanges = queued.map(row => {
     const { subject: owner, ...operation } = row;
     return owner === subject ? operation : null;
   }).filter(row => row !== null);

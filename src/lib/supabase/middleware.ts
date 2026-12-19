@@ -1,13 +1,15 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isSupabaseConfigured, readSupabaseConfiguration } from '@/lib/supabase/config'
 
 export async function updateSession(request: NextRequest, headers = request.headers) {
   let response = NextResponse.next({ request: { headers } })
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key'
+  if (!isSupabaseConfigured()) return response
 
-  const supabase = createServerClient(url, key, {
+  const config = readSupabaseConfiguration()
+
+  const supabase = createServerClient(config.url, config.anonKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet) => {

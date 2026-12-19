@@ -42,6 +42,7 @@ model User {
   engagement   EngagementMetric[]
   aiLogs       AiLog[]
   availabilityTimeZone String?
+  availabilityRevision Int @default(0)
   availability UserAvailability[]
   savedEvents  SavedEvent[]
   goals        Goal[]
@@ -422,8 +423,8 @@ model ExternalEvent {
   description  String?
   startDateTime DateTime
   endDateTime   DateTime?
-  cost         Float    @default(0)
-  costMax      Float?   // for ranged pricing
+  costMinor    BigInt   @default(0)
+  costMaxMinor BigInt?  // for ranged pricing
   currency     String   @default("USD")
   isVirtual    Boolean  @default(false)
   isFree       Boolean  @default(false)
@@ -645,6 +646,7 @@ model PlannerPreference {
   interests String[]
   vibes     String[]
   travelMode PlannerTravelMode @default(standard)
+  revision  Int @default(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

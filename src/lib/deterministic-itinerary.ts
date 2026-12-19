@@ -1,4 +1,4 @@
-import { formatLedgerAmount, usdInputToMinor } from "./budget-display.ts";
+import { formatLedgerAmount, isNonnegativeMinorAmount } from "./budget-display.ts";
 import { defaultTravelMode, travelModes, travelTimeMs, type TravelMode } from "./planner-travel-mode.ts";
 
 type Event = {
@@ -6,8 +6,8 @@ type Event = {
   title: string;
   startDateTime: Date | string;
   endDateTime?: Date | string | null;
-  cost?: number | null;
-  costMax?: number | null;
+  costMinor?: string | bigint | null;
+  costMaxMinor?: string | bigint | null;
   currency?: string | null;
   isFree?: boolean;
   isVirtual?: boolean;
@@ -60,15 +60,21 @@ export function hasTravelGapConflict(stop: TravelStop, otherStops: readonly Trav
   });
 }
 
-export function itineraryBudgetMinor(budget: number | string): string {
-  return typeof budget === "string"
-    ? (/^\d+$/.test(budget) ? budget : "0")
-    : usdInputToMinor(String(budget)) ?? "0";
+export function itineraryBudgetMinor(budget: string): string {
+  return isNonnegativeMinorAmount(budget) ? budget : "0";
+}
+
+function catalogMinor(value: string | bigint | null | undefined) {
+  if (typeof value === "bigint") {
+    const maximum = BigInt("9223372036854775807");
+    return value >= BigInt(0) && value <= maximum ? value.toString() : null;
+  }
+  return isNonnegativeMinorAmount(value) ? value : null;
 }
 
 export function selectItinerary(
   candidates: readonly Event[],
-  budget: number | string,
+  budget: string,
   occupied: readonly { startsAt: string; endsAt: string }[],
   now: Date,
   existingVenues: readonly TravelStop[] = [],
@@ -87,11 +93,12 @@ export function selectItinerary(
     const location = eventLocation(event);
     if (location && located.some(other => travelGapTooShort({ ...slot, location }, other, mode))) continue;
 
-    if (typeof event.cost !== "number" || !Number.isFinite(event.cost) || event.cost < 0) continue;
-    const cost = Math.max(event.cost, event.costMax ?? event.cost);
-    if (cost === 0 && event.isFree !== true) continue;
-    const amountMinor = usdInputToMinor(String(cost));
-    if (amountMinor === null || (amountMinor !== "0" && event.currency !== "USD")) continue;
+    const costMinor = catalogMinor(event.costMinor);
+    const costMaxMinor = event.costMaxMinor == null ? costMinor : catalogMinor(event.costMaxMinor);
+    if (costMinor === null || costMaxMinor === null) continue;
+    const amountMinor = BigInt(costMinor) > BigInt(costMaxMinor) ? costMinor : costMaxMinor;
+    if (amountMinor === "0" && event.isFree !== true) continue;
+    if (amountMinor !== "0" && event.currency !== "USD") continue;
     const amount = BigInt(amountMinor);
     if (total + amount > limit) continue;
 

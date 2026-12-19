@@ -3,6 +3,7 @@ import { resolveAppUser } from "@/lib/app-identity";
 import { plannerActionRevision, plannerReplayCredential } from "@/lib/planner-sync-request";
 import { runPlannerMutation } from "@/lib/planner-sync-device";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { cancelPlannerSlot, parsePlannerSlotEdit, revisePlannerSlot } from "@/lib/planner-slots";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -15,7 +16,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (expectedSubject !== null && expectedSubject !== user.id) {
       return NextResponse.json({ code: "session_changed" }, { status: 403 });
     }
-    const input = parsePlannerSlotEdit(await request.json().catch(() => null));
+    const payload = await readBoundedJson(request.body, 16 * 1024);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413 });
+    const input = parsePlannerSlotEdit(payload.outcome === "ready" ? payload.body : null);
     if (!input) return NextResponse.json({ code: "invalid_slot_edit" }, { status: 400 });
     const actor = await resolveAppUser(db.user, user);
     const credential = await plannerReplayCredential(request, user.id);

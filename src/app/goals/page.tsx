@@ -10,6 +10,11 @@ import {
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import type { Goal } from "@/lib/types";
+import {
+  isValidQueuedGoalProgress, markQueuedGoalProgressConflict, pendingQueuedGoalProgress, removeQueuedGoalProgress,
+  storeQueuedGoalProgress, submitQueuedGoalProgress,
+} from "@/lib/planner-offline";
+import type { GoalProgressReplayResult, QueuedGoalProgress } from "@/lib/planner-offline";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -38,11 +43,16 @@ function progressPct(goal: Goal) {
   return Math.min((goal.currentValue / goal.targetValue) * 100, 100);
 }
 
-function GoalCard({ goal, busy, onDelete, onCheckIn }: {
+function GoalCard({ goal, busy, pending, pendingNotice, savedCurrentValue, onDelete, onCheckIn, onRetry, onDiscardDraft }: {
   busy: boolean;
   goal: Goal;
+  pending?: QueuedGoalProgress;
+  pendingNotice?: string;
+  savedCurrentValue?: number;
   onDelete: (id: string) => void;
   onCheckIn: (id: string, delta: number) => void;
+  onRetry: (entry: QueuedGoalProgress) => void;
+  onDiscardDraft: (entry: QueuedGoalProgress) => void;
 }) {
   const cat = CAT_INFO[goal.category ?? ""] ?? { color: "#9aa0a6", icon: Target };
   const CatIcon = cat.icon ?? Target;
@@ -76,12 +86,27 @@ function GoalCard({ goal, busy, onDelete, onCheckIn }: {
               </span>
             )
           }
-          <button disabled={busy} aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}
+          <button disabled={busy || Boolean(pending)} aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}
             className="p-1 rounded-full hover:bg-red-50 hover:text-red-500 text-[var(--color-text-muted)] transition-colors">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
+
+      {pending && <div className="space-y-1 rounded-lg bg-[var(--color-bg-alt)] p-2 text-xs">
+        <p role={pending.conflict ? "alert" : "status"} className="text-[var(--color-text-secondary)]">
+          {pendingNotice ?? pending.conflict ?? "Progress is saved on this device and waiting to sync."}
+        </p>
+        {pending.conflict && <>
+          {savedCurrentValue !== undefined && <p className="text-[var(--color-text-muted)]">
+            Current saved progress: {savedCurrentValue.toFixed(0)} / {goal.targetValue} {goal.unit}
+          </p>}
+          <button type="button" disabled={busy} onClick={() => onDiscardDraft(pending)}
+            className="underline text-[var(--color-primary)]">Discard device draft and use saved progress</button>
+        </>}
+        {!pending.conflict && <button type="button" disabled={busy} onClick={() => onRetry(pending)}
+          className="underline text-[var(--color-primary)]">Retry goal progress sync</button>}
+      </div>}
 
       {/* Progress bar */}
       <div>
@@ -109,11 +134,11 @@ function GoalCard({ goal, busy, onDelete, onCheckIn }: {
         {goal.syncedCompletion && <span className="text-xs">Counts synced completions</span>}
         {!done && !goal.syncedCompletion && (
           <div className="flex items-center gap-1 ml-auto">
-            <button disabled={busy} aria-label={`Decrease progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, -1)}
+            <button disabled={busy || Boolean(pending)} aria-label={`Decrease progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, -1)}
               className="px-2 py-1 text-xs rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]">
               −1
             </button>
-            <button disabled={busy} aria-label={`Increase progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, 1)}
+            <button disabled={busy || Boolean(pending)} aria-label={`Increase progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, 1)}
               className="px-2 py-1 text-xs rounded-lg font-medium text-white transition-colors"
               style={{ background: cat.color }}>
               +1 {goal.unit.split("-")[0]}
@@ -164,25 +189,25 @@ function AddGoalModal({ template, onClose, onAdd }: {
       <div className="bg-[var(--color-surface)] rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">New Goal</h2>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
+          <button type="button" aria-label="Close new goal dialog" onClick={onClose} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
             <X className="w-4 h-4 text-[var(--color-text-muted)]" />
           </button>
         </div>
 
         {/* Title */}
         <div>
-          <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Goal title</label>
-          <input value={title} onChange={e => setTitle(e.target.value)}
+          <label htmlFor="new-goal-title" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Goal title</label>
+          <input id="new-goal-title" value={title} onChange={e => setTitle(e.target.value)}
             placeholder="e.g. Attend 4 events this month"
             className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
         </div>
 
         {/* Type */}
         <div>
-          <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1.5 block">Timeframe</label>
-          <div className="flex gap-2">
+          <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">Timeframe</p>
+          <div role="group" aria-label="Goal timeframe" className="flex gap-2">
             {(["short_term", "long_term"] as const).map(t => (
-              <button key={t} onClick={() => setType(t)}
+              <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}
                 className={cn("flex-1 py-2 rounded-xl text-sm font-medium border transition-colors",
                   type === t
                     ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
@@ -196,12 +221,12 @@ function AddGoalModal({ template, onClose, onAdd }: {
 
         {/* Category */}
         <div>
-          <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1.5 block">Category</label>
-          <div className="grid grid-cols-5 gap-1.5">
+          <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">Category</p>
+          <div role="group" aria-label="Goal category" className="grid grid-cols-5 gap-1.5">
             {CATEGORIES.map(cat => {
               const CatIcon = cat.icon;
               return (
-                <button key={cat.value} onClick={() => setCategory(cat.value as Goal['category'])}
+                <button key={cat.value} type="button" aria-pressed={category === cat.value} onClick={() => setCategory(cat.value as Goal['category'])}
                   className={cn("flex flex-col items-center gap-1 p-2 rounded-xl border text-xs transition-colors",
                     category === cat.value
                       ? "border-transparent text-white"
@@ -219,14 +244,14 @@ function AddGoalModal({ template, onClose, onAdd }: {
         {/* Target */}
         <div className="flex gap-2">
           <div className="flex-1">
-            <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Target</label>
-            <input type="number" value={targetValue} min={1}
+            <label htmlFor="new-goal-target" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Target</label>
+            <input id="new-goal-target" type="number" value={targetValue} min={1}
               onChange={e => setTargetValue(Number(e.target.value))}
               className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
           </div>
           <div className="flex-1">
-            <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Unit</label>
-            <select value={unit} onChange={e => setUnit(e.target.value)}
+            <label htmlFor="new-goal-unit" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Unit</label>
+            <select id="new-goal-unit" value={unit} onChange={e => setUnit(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
               {UNITS.map(u => <option key={u} value={u}>{u}</option>)}
             </select>
@@ -240,15 +265,15 @@ function AddGoalModal({ template, onClose, onAdd }: {
 
         {/* Deadline */}
         <div>
-          <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Deadline (optional)</label>
-          <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)}
+          <label htmlFor="new-goal-deadline" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Deadline (optional)</label>
+          <input id="new-goal-deadline" type="date" value={deadline} onChange={e => setDeadline(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
         </div>
 
         {/* Description */}
         <div>
-          <label className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Note (optional)</label>
-          <input value={description} onChange={e => setDescription(e.target.value)}
+          <label htmlFor="new-goal-note" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Note (optional)</label>
+          <input id="new-goal-note" value={description} onChange={e => setDescription(e.target.value)}
             placeholder="Why does this goal matter?"
             className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
         </div>
@@ -274,34 +299,143 @@ function AddGoalModal({ template, onClose, onAdd }: {
 
 export default function GoalsPage() {
   const { user } = useAuth();
-  return <AccountGoals key={user?.id ?? "guest"} signedIn={Boolean(user)} />;
+  return <AccountGoals key={user?.id ?? "guest"} subject={user?.id ?? null} />;
 }
 
-function AccountGoals({ signedIn }: { signedIn: boolean }) {
+function AccountGoals({ subject }: { subject: string | null }) {
+  const signedIn = Boolean(subject);
   const { activities } = useAppStore();
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [queuedProgress, setQueuedProgress] = useState<QueuedGoalProgress[]>([]);
+  const [queueNotices, setQueueNotices] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [goalDraft, setGoalDraft] = useState<GoalTemplate | null>();
   const [mutationError, setMutationError] = useState("");
   const [busy, setBusy] = useState(false);
   const mutating = useRef(false);
+  const activeSubject = useRef(subject);
+  const inFlight = useRef(new Set<string>());
+  activeSubject.current = subject;
 
-  const fetchGoals = useCallback(async () => {
-    if (!signedIn) return;
+  const fetchGoals = useCallback(async (signal?: AbortSignal) => {
+    if (!subject) return false;
     try {
-      const res = await fetch("/api/goals");
-      if (res.ok) {
-        const data = await res.json();
-        setGoals(data.goals || []);
-      }
-    } catch {}
+      const res = await fetch("/api/goals", { signal, cache: "no-store", headers: { "X-Escapade-Subject": subject } });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (activeSubject.current !== subject || signal?.aborted) return false;
+      setGoals(data.goals || []);
+      return true;
+    } catch { return false; }
     finally { setLoading(false); }
-  }, [signedIn]);
+  }, [subject]);
 
-  useEffect(() => { fetchGoals(); }, [fetchGoals]);
+  const refreshQueue = useCallback(async (owner: string) => {
+    const entries = await pendingQueuedGoalProgress(owner);
+    if (activeSubject.current === owner) setQueuedProgress(entries);
+    return entries;
+  }, []);
 
-  const completed = goals.filter(goal => goal.status === "completed" || progressPct(goal) >= 100);
-  const active = goals.filter(goal => goal.status === "active" && progressPct(goal) < 100);
+  const replayEntry = useCallback(async (entry: QueuedGoalProgress, signal?: AbortSignal) => {
+    const key = `${entry.subject}:${entry.operationId}`;
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    if (activeSubject.current === entry.subject) setBusy(true);
+    try {
+      const result: GoalProgressReplayResult = await submitQueuedGoalProgress(entry, signal);
+      if (signal?.aborted || activeSubject.current !== entry.subject) return;
+      const current = await pendingQueuedGoalProgress(entry.subject);
+      if (signal?.aborted || activeSubject.current !== entry.subject ||
+          !current.some(item => item.operationId === entry.operationId)) return;
+      if (result === "pending") {
+        setQueuedProgress(current);
+        setQueueNotices(previous => ({ ...previous, [entry.operationId]: "Progress is saved on this device and waiting to sync." }));
+        return;
+      }
+      if (result === "session_changed") {
+        setQueuedProgress(current);
+        setQueueNotices(previous => ({ ...previous, [entry.operationId]: "Your session changed. This draft remains with its original account." }));
+        return;
+      }
+      if (result === "rejected") {
+        await markQueuedGoalProgressConflict(entry, "The server rejected this update. Review the saved goal before discarding this device draft.");
+        setQueueNotices(previous => { const next = { ...previous }; delete next[entry.operationId]; return next; });
+        await refreshQueue(entry.subject);
+        return;
+      }
+      if (result.status === "saved") {
+        await removeQueuedGoalProgress(entry);
+        setQueueNotices(previous => { const next = { ...previous }; delete next[entry.operationId]; return next; });
+        setGoals(previous => previous.map(goal => goal.id === entry.goalId
+          ? { ...goal, currentValue: result.state.currentValue, status: result.state.status } : goal));
+        await refreshQueue(entry.subject);
+        await fetchGoals(signal);
+        return;
+      }
+      await markQueuedGoalProgressConflict(entry, result.message);
+      setQueueNotices(previous => { const next = { ...previous }; delete next[entry.operationId]; return next; });
+      await refreshQueue(entry.subject);
+      await fetchGoals(signal);
+    } catch {
+      if (!signal?.aborted && activeSubject.current === entry.subject) {
+        const current = await pendingQueuedGoalProgress(entry.subject).catch(() => []);
+        setQueuedProgress(current);
+        setQueueNotices(previous => ({ ...previous, [entry.operationId]: "Progress is saved on this device and waiting to sync." }));
+      }
+    } finally {
+      inFlight.current.delete(key);
+      if (activeSubject.current === entry.subject) setBusy(false);
+    }
+  }, [fetchGoals, refreshQueue]);
+
+  const retryPending = useCallback(async (signal?: AbortSignal) => {
+    if (!subject) return;
+    const entries = await pendingQueuedGoalProgress(subject).catch(() => []);
+    if (signal?.aborted || activeSubject.current !== subject) return;
+    setQueuedProgress(entries);
+    for (const entry of entries) {
+      if (signal?.aborted || entry.conflict) continue;
+      if (typeof navigator !== "undefined" && !navigator.onLine && isValidQueuedGoalProgress(entry)) continue;
+      await replayEntry(entry, signal);
+    }
+  }, [replayEntry, subject]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setGoals([]);
+    setQueuedProgress([]);
+    setQueueNotices({});
+    setMutationError("");
+    setLoading(Boolean(subject));
+    if (subject) {
+      void (async () => {
+        const entries = await pendingQueuedGoalProgress(subject).catch(() => []);
+        if (controller.signal.aborted || activeSubject.current !== subject) return;
+        setQueuedProgress(entries);
+        for (const entry of entries) {
+          if (entry.conflict) continue;
+          setQueueNotices(previous => ({ ...previous, [entry.operationId]: "Progress is saved on this device and waiting to sync." }));
+        }
+        await fetchGoals(controller.signal);
+        if (controller.signal.aborted || activeSubject.current !== subject) return;
+        await retryPending(controller.signal);
+      })();
+    }
+    const onOnline = () => { void retryPending(controller.signal); };
+    window.addEventListener("online", onOnline);
+    return () => {
+      controller.abort();
+      window.removeEventListener("online", onOnline);
+    };
+  }, [fetchGoals, retryPending, subject]);
+
+  const visibleGoals = goals.map(goal => {
+    const pending = queuedProgress.find(entry => entry.goalId === goal.id);
+    return pending && isValidQueuedGoalProgress(pending)
+      ? { ...goal, currentValue: pending.currentValue, status: pending.status } : goal;
+  });
+  const completed = visibleGoals.filter(goal => goal.status === "completed" || progressPct(goal) >= 100);
+  const active = visibleGoals.filter(goal => goal.status === "active" && progressPct(goal) < 100);
   const shortTerm = active.filter(goal => goal.type === "short_term");
   const longTerm = active.filter(goal => goal.type === "long_term");
 
@@ -319,36 +453,66 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
     const goal = goals.find(entry => entry.id === id);
     if (!goal || mutating.current) return;
     const deleting = delta === undefined;
+    if (!deleting && queuedProgress.some(entry => entry.goalId === id)) return;
     const currentValue = Math.max(0, Math.min(goal.currentValue + (delta ?? 0), goal.targetValue));
     mutating.current = true;
     setBusy(true);
     setMutationError("");
     try {
-      const response = await fetch(`/api/goals/${encodeURIComponent(id)}`, deleting ? { method: "DELETE" } : {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentValue, expectedCurrentValue: goal.currentValue,
-          status: currentValue >= goal.targetValue ? "completed" : "active" }),
-      });
-      if (deleting && (response.ok || response.status === 404)) {
+      if (!deleting && subject) {
+        const entry: QueuedGoalProgress = {
+          kind: "goal-progress", version: 1, subject, operationId: `goal-progress:${crypto.randomUUID()}`,
+          goalId: goal.id, expectedCurrentValue: goal.currentValue, currentValue,
+          status: currentValue >= goal.targetValue ? "completed" : "active",
+        };
+        const stored = await storeQueuedGoalProgress(entry);
+        if (!stored) {
+          await refreshQueue(subject);
+          setMutationError("A progress update for this goal is already waiting on this device. Review it before trying again.");
+          return;
+        }
+        setQueuedProgress(previous => [...previous, entry]);
+        setQueueNotices(previous => ({ ...previous, [entry.operationId]: "Progress is saved on this device and waiting to sync." }));
+        if (navigator.onLine) await replayEntry(entry);
+        return;
+      }
+      const response = await fetch(`/api/goals/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (response.ok || response.status === 404) {
         setGoals(previous => previous.filter(entry => entry.id !== id));
         return;
       }
-      if (!deleting && response.status === 409) {
-        await fetchGoals();
-        setMutationError("Goal progress changed. Review the saved value before trying again.");
-        return;
-      }
-      if (!response.ok) throw new Error("Goal mutation failed");
-      const { goal: persisted }: { goal: Goal } = await response.json();
-      setGoals(previous => previous.map(entry => entry.id === id ? persisted : entry));
+      throw new Error("Goal deletion failed");
     } catch {
-      setMutationError(deleting ? "Could not delete the goal. Try again." : "Could not update goal progress. Try again.");
+      setMutationError(deleting ? "Could not delete the goal. Try again." : "Could not save goal progress on this device. No server update was sent.");
     } finally {
       mutating.current = false;
       setBusy(false);
     }
   }
+
+  async function discardGoalDraft(entry: QueuedGoalProgress) {
+    if (activeSubject.current !== entry.subject || !entry.conflict) return;
+    try {
+      await removeQueuedGoalProgress(entry);
+      setQueueNotices(previous => { const next = { ...previous }; delete next[entry.operationId]; return next; });
+      await refreshQueue(entry.subject);
+      await fetchGoals();
+    } catch {
+      setMutationError("Could not remove the device draft. It remains saved on this device.");
+    }
+  }
+
+  const renderGoalCard = (goal: Goal) => {
+    const pending = queuedProgress.find(entry => entry.goalId === goal.id);
+    const savedGoal = goals.find(entry => entry.id === goal.id);
+    return <GoalCard key={goal.id} goal={goal} busy={busy} pending={pending}
+      pendingNotice={pending && queueNotices[pending.operationId]}
+      savedCurrentValue={savedGoal?.currentValue}
+      onDelete={id => { void mutateGoal(id); }}
+      onCheckIn={(id, delta) => { void mutateGoal(id, delta); }}
+      onRetry={entry => { void replayEntry(entry); }}
+      onDiscardDraft={entry => { void discardGoalDraft(entry); }} />;
+  };
 
   if (!signedIn) {
     return (
@@ -376,6 +540,19 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
       </div>
 
       {mutationError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{mutationError}</p>}
+
+      {!loading && queuedProgress.filter(entry => !goals.some(goal => goal.id === entry.goalId)).map(entry => (
+        <section key={entry.operationId} aria-label="Unavailable goal progress draft" className="card space-y-2 p-4">
+          <p className="text-sm font-medium">A saved progress draft belongs to a goal that is not available.</p>
+          <p role={entry.conflict ? "alert" : "status"} className="text-xs text-[var(--color-text-secondary)]">
+            {queueNotices[entry.operationId] ?? entry.conflict ?? "Waiting to check this draft with the server."}
+          </p>
+          {!entry.conflict && <button type="button" disabled={busy} onClick={() => { void replayEntry(entry); }}
+            className="underline text-sm text-[var(--color-primary)]">Retry goal progress sync</button>}
+          {entry.conflict && <button type="button" disabled={busy} onClick={() => { void discardGoalDraft(entry); }}
+            className="underline text-sm text-[var(--color-primary)]">Discard device draft</button>}
+        </section>
+      ))}
 
       {/* Stats strip */}
       <div className="grid grid-cols-3 gap-3">
@@ -407,9 +584,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
               <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" /> Short-Term Goals
               </h2>
-              {shortTerm.map(g => (
-                <GoalCard key={g.id} goal={g} busy={busy} onDelete={mutateGoal} onCheckIn={mutateGoal} />
-              ))}
+              {shortTerm.map(renderGoalCard)}
             </section>
           )}
 
@@ -419,9 +594,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
               <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] flex items-center gap-2">
                 <Flag className="w-4 h-4" /> Long-Term Goals
               </h2>
-              {longTerm.map(g => (
-                <GoalCard key={g.id} goal={g} busy={busy} onDelete={mutateGoal} onCheckIn={mutateGoal} />
-              ))}
+              {longTerm.map(renderGoalCard)}
             </section>
           )}
 
@@ -431,9 +604,7 @@ function AccountGoals({ signedIn }: { signedIn: boolean }) {
               <h2 className="text-sm font-semibold text-[var(--color-text-success)] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4" /> Completed 🎉
               </h2>
-              {completed.map(g => (
-                <GoalCard key={g.id} goal={g} busy={busy} onDelete={mutateGoal} onCheckIn={mutateGoal} />
-              ))}
+              {completed.map(renderGoalCard)}
             </section>
           )}
 

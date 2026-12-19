@@ -9,7 +9,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
   title: "Escapade · Your Weekend Companion",
-  description: "Discover local events, plan your weekend, and stay on budget — powered by AI.",
+  description: "Browse public event listings, plan your weekend, and track spending.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   keywords: ["events", "weekend", "planning", "budget", "local events", "things to do"],
   openGraph: {
     title: "Escapade · Your Weekend Companion",
-    description: "Discover local events, plan your weekend, and stay on budget — powered by AI.",
+    description: "Browse public event listings, plan your weekend, and track spending.",
     type: "website",
     siteName: "Escapade",
   },

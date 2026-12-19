@@ -1,4 +1,5 @@
 import { createClient, createRecoveryClient } from '@/lib/supabase/client'
+import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { SignUpData, SignInData, AuthUser } from '@/lib/types/auth'
 
 // Custom error class so callers can branch on error type
@@ -12,7 +13,14 @@ export class AuthError extends Error {
 export class AuthService {
   private supabase = createClient()
 
+  private requireConfiguration() {
+    if (!isSupabaseConfigured()) {
+      throw new AuthError('Authentication is unavailable until Supabase is configured.', 'auth_not_configured')
+    }
+  }
+
   async signUp({ email, password, username }: SignUpData): Promise<{ user: AuthUser; hasSession: boolean }> {
+    this.requireConfiguration()
     let data: Awaited<ReturnType<typeof this.supabase.auth.signUp>>['data']
     let error: Awaited<ReturnType<typeof this.supabase.auth.signUp>>['error']
     try {
@@ -68,6 +76,7 @@ export class AuthService {
   }
 
   async signIn({ email, password }: SignInData) {
+    this.requireConfiguration()
     let data: Awaited<ReturnType<typeof this.supabase.auth.signInWithPassword>>['data']
     let error: Awaited<ReturnType<typeof this.supabase.auth.signInWithPassword>>['error']
     try {
@@ -118,6 +127,7 @@ export class AuthService {
   }
 
   async resetPassword(email: string) {
+    this.requireConfiguration()
     const { error } = await createRecoveryClient().auth.resetPasswordForEmail(email, {
       redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/reset-password`,
     })
@@ -125,6 +135,10 @@ export class AuthService {
   }
 
   async signOut() {
+    if (!isSupabaseConfigured()) {
+      await this.supabase.auth.signOut({ scope: 'local' })
+      return
+    }
     try {
       await this.supabase.auth.signOut()
     } catch {
@@ -133,6 +147,7 @@ export class AuthService {
   }
 
   async getUser(): Promise<AuthUser | null> {
+    if (!isSupabaseConfigured()) return null
     try {
       const { data, error } = await this.supabase.auth.getUser()
       if (error) {

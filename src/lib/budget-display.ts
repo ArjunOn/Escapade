@@ -11,12 +11,28 @@ function fractionDigits(currency: string) {
   return digits;
 }
 
+export function ledgerCurrencyFractionDigits(currency: string): number | null {
+  return knownCurrencies.has(currency) ? fractionDigits(currency) : null;
+}
+
+export function isNonnegativeMinorAmount(value: unknown): value is string {
+  return isSignedMinorAmount(value) && BigInt(value) >= BigInt(0);
+}
+
+export function isSignedMinorAmount(value: unknown): value is string {
+  if (typeof value !== "string" || !/^-?(?:0|[1-9]\d{0,18})$/.test(value)) return false;
+  const minor = BigInt(value);
+  const maximum = BigInt("9223372036854775807");
+  return minor >= -maximum && minor <= maximum;
+}
+
 export function ledgerCurrencyUnit(currency: string) {
   return knownCurrencies.has(currency) ? currency : currency + " minor units";
 }
 
 export function amountInputToMinor(input: string, currency: string): string | null {
-  const digits = fractionDigits(currency);
+  const digits = ledgerCurrencyFractionDigits(currency);
+  if (digits === null) return null;
   const parts = /^(\d{1,19})(?:\.(\d{1,19}))?$/.exec(input.trim());
   if (!parts || parts[1].length > 19 - digits || (parts[2]?.length ?? 0) > digits) return null;
   const minor = BigInt(parts[1] + (parts[2] ?? "").padEnd(digits, "0"));

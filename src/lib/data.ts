@@ -1,8 +1,8 @@
 /**
  * data.ts — legacy stub
- * MOCK_EVENTS have been replaced by real events from the ExternalEvent DB table.
+ * Discovery events are read from the catalog API; provider-backed ingestion is separately gated.
  * This file exists only for backward-compatibility with any remaining imports.
- * Use /api/events to get real events.
+ * Use /api/events to read catalog listings.
  */
 import type { Category } from "./types";
 

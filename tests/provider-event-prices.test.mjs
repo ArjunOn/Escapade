@@ -13,11 +13,37 @@ test('provider records with missing or malformed prices are never marked free', 
     minimum_ticket_price: { major_value: '0junk', currency: 'USD' },
     maximum_ticket_price: { major_value: '0', currency: 'USD' },
   } });
-  assert.equal(malformed.costMax, null);
+  assert.equal(malformed.costMinor, 0n);
+  assert.equal(malformed.costMaxMinor, null);
   assert.equal(malformed.isFree, false);
   assert.equal(mapTicketmasterToExternalEvent(ticketmaster).isFree, false);
   assert.equal(mapTicketmasterToExternalEvent({ ...ticketmaster, priceRanges: [{ min: 0, max: 25, currency: 'USD' }] }).isFree, false);
   assert.equal(mapTicketmasterToExternalEvent({ ...ticketmaster, priceRanges: [{ min: 0, max: 0, currency: 'USD' }] }).isFree, true);
+});
+
+test('provider price ranges are normalized to integer currency minor units', () => {
+  const utc = '2031-01-01T10:00:00.000Z';
+  const eventbrite = { id: 'eb', name: { text: 'Fixture' }, start: { utc }, ticket_availability: {
+    minimum_ticket_price: { major_value: '14.99', currency: 'USD' },
+    maximum_ticket_price: { major_value: '25.00', currency: 'USD' },
+  } };
+  const mappedEventbrite = mapEventbriteToExternalEvent(eventbrite);
+  assert.equal(mappedEventbrite.costMinor, 1499n);
+  assert.equal(mappedEventbrite.costMaxMinor, 2500n);
+  const eventbriteSubCent = mapEventbriteToExternalEvent({ ...eventbrite, ticket_availability: {
+    minimum_ticket_price: { major_value: '15.001', currency: 'USD' },
+    maximum_ticket_price: { major_value: '20.00', currency: 'USD' },
+  } });
+  assert.equal(eventbriteSubCent.costMaxMinor, null);
+
+  const ticketmaster = { id: 'tm', name: 'Fixture', dates: { start: { dateTime: utc }, status: { code: 'onsale' } },
+    priceRanges: [{ min: 1.234, max: 2.345, currency: 'KWD' }] };
+  const mappedTicketmaster = mapTicketmasterToExternalEvent(ticketmaster);
+  assert.equal(mappedTicketmaster.costMinor, 1234n);
+  assert.equal(mappedTicketmaster.costMaxMinor, 2345n);
+  const ticketmasterSubCent = mapTicketmasterToExternalEvent({ ...ticketmaster,
+    priceRanges: [{ min: 0.1, max: 0.30000000000000004, currency: 'USD' }] });
+  assert.equal(ticketmasterSubCent.costMaxMinor, null);
 });
 
 test('provider catalog times require explicit offsets and an ordered window', () => {

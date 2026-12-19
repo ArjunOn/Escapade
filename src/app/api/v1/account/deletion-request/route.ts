@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cancelDeletionRequest, readPendingDeletion, submitDeletionRequest } from "@/lib/account-deletion-request";
 import { resolveAppUser } from "@/lib/app-identity";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { db } from "@/lib/db";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -21,7 +22,9 @@ async function handle(request: Request) {
     if (request.method === "GET") {
       return respond({ request: await readPendingDeletion(db, owner.id) });
     }
-    const input = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 4096);
+    if (payload.outcome === "too_large") return respond({ code: "request_too_large" }, 413);
+    const input = payload.outcome === "ready" ? payload.body : null;
     if (typeof input?.id !== "string" || !uuid.test(input.id)) return respond({ code: "invalid_request" }, 400);
     const id = input.id.toLowerCase();
     if (request.method === "DELETE") {

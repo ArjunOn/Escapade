@@ -116,7 +116,7 @@ try {
     id: 'approval-event-' + index, title: 'Approval event ' + index, sourceName: 'fixture',
     sourceCheckedAt: day,
     sourceId: String(index), startDateTime: new Date(Date.UTC(2026, 11, 5, hour)),
-    endDateTime: new Date(Date.UTC(2026, 11, 5, hour + 1)), cost: 10, url: 'https://example.test',
+    endDateTime: new Date(Date.UTC(2026, 11, 5, hour + 1)), costMinor: 1000n, url: 'https://example.test',
   }));
   await db.externalEvent.createMany({ data: events });
   const item = row => ({ eventId: row.id, title: row.title,
@@ -150,12 +150,21 @@ try {
   assert.deepEqual(await applyItinerary(db, 'test-a', approved, new Date(+day + 15 * 60_000)), { outcome: 'saved', created: false });
   assert.deepEqual(await applyItinerary(db, 'test-a', await request([2]), day), { outcome: 'stale' });
   const preferences = { interests: ['Jazz'], vibes: ['Relaxed'], travelMode: 'walk' };
-  assert.deepEqual(await savePlannerPreferences(db, 'test-a', preferences), preferences);
+  assert.deepEqual(await savePlannerPreferences(db, 'test-a', preferences, 0), { preferences, revision: 1 });
   assert.deepEqual((await loadItineraryConstraints(db, 'test-a', null, range.from, range.to)).preferences, preferences);
   assert.equal(await readPlannerPreferences(db, 'test-b'), null);
   const cleared = { interests: [], vibes: [] };
-  assert.deepEqual(await savePlannerPreferences(db, 'test-a', cleared), { ...cleared, travelMode: 'walk' });
+  assert.deepEqual(await savePlannerPreferences(db, 'test-a', cleared, 1), {
+    preferences: { ...cleared, travelMode: 'walk' }, revision: 2,
+  });
   assert.deepEqual(await readPlannerPreferences(db, 'test-a'), { ...cleared, travelMode: 'walk' });
+  assert.equal(await savePlannerPreferences(db, 'test-a', preferences, 1), null);
+  const racedPreferences = await Promise.all([
+    savePlannerPreferences(db, 'test-a', preferences, 2),
+    savePlannerPreferences(db, 'test-a', { interests: ['Cinema'], vibes: ['Quiet'], travelMode: 'walk' }, 2),
+  ]);
+  assert.equal(racedPreferences.filter(Boolean).length, 1);
+  assert.equal(racedPreferences.filter(row => row === null).length, 1);
   const custom = parseCustomActivity({ operationId: 'private-entry', title: ' Studio session ',
     category: 'Art', description: 'Practice watercolor', costMinor: '9007199254740993' });
   assert.ok(custom);

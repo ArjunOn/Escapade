@@ -156,17 +156,17 @@ function AccountJournal() {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-[var(--color-text-primary)]">New Journal Entry</h2>
-              <button onClick={() => setShowForm(false)} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
+              <button type="button" aria-label="Close journal entry dialog" onClick={() => setShowForm(false)} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
                 <X className="w-4 h-4 text-[var(--color-text-muted)]" />
               </button>
             </div>
 
             {/* Mood picker */}
             <div className="space-y-2">
-              <label className="text-xs font-medium text-[var(--color-text-secondary)]">How are you feeling?</label>
-              <div className="flex gap-2 flex-wrap">
+              <p className="text-xs font-medium text-[var(--color-text-secondary)]">How are you feeling?</p>
+              <div role="group" aria-label="Journal mood" className="flex gap-2 flex-wrap">
                 {MOODS.map(m => (
-                  <button key={m.value} onClick={() => setMood(m.value)}
+                  <button key={m.value} type="button" aria-pressed={mood === m.value} onClick={() => setMood(m.value)}
                     className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
                       mood === m.value
                         ? "text-white border-transparent"
@@ -181,8 +181,9 @@ function AccountJournal() {
 
             {/* Text */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[var(--color-text-secondary)]">What&apos;s on your mind?</label>
+              <label htmlFor="journal-entry-text" className="text-xs font-medium text-[var(--color-text-secondary)]">What&apos;s on your mind?</label>
               <textarea
+                id="journal-entry-text"
                 value={text} onChange={e => setText(e.target.value)}
                 placeholder="Write about your day, what you did, how you felt..."
                 rows={5}
@@ -192,9 +193,9 @@ function AccountJournal() {
 
             {/* Tags */}
             <div className="space-y-2">
-              <label className="text-xs font-medium text-[var(--color-text-secondary)]">Tags (optional)</label>
+              <label htmlFor="journal-entry-tag" className="text-xs font-medium text-[var(--color-text-secondary)]">Tags (optional)</label>
               <div className="flex gap-2">
-                <input value={tagInput} onChange={e => setTagInput(e.target.value)}
+                <input id="journal-entry-tag" aria-label="Journal tag" value={tagInput} onChange={e => setTagInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addTag(); }}}
                   placeholder="e.g. weekend, concert, outdoors"
                   className="flex-1 px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
@@ -205,7 +206,7 @@ function AccountJournal() {
                   {tags.map(tag => (
                     <span key={tag} className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs">
                       {tag}
-                      <button onClick={() => setTags(p => p.filter(t => t !== tag))} className="ml-0.5 hover:text-red-500"><X className="w-2.5 h-2.5" /></button>
+                      <button type="button" aria-label={`Remove journal tag ${tag}`} onClick={() => setTags(p => p.filter(t => t !== tag))} className="ml-0.5 hover:text-red-500"><X className="w-2.5 h-2.5" /></button>
                     </span>
                   ))}
                 </div>

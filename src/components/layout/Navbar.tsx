@@ -1,6 +1,6 @@
 "use client";
 
-import { summarizeUsdBudget } from "@/lib/usd-budget";
+import { formatUsdAmount, summarizeUsdBudget } from "@/lib/usd-budget";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ProfileModal } from "@/components/features/profile/ProfileModal";
 import { DarkModeToggle } from "@/components/ui/DarkModeToggle";
+import { readProfileCoordinates } from "@/lib/catalog-location";
 
 const NAV_ITEMS = [
   { href: "/",          icon: LayoutDashboard, label: "Dashboard" },
@@ -31,6 +32,8 @@ export function Navbar() {
   const pathname = usePathname();
   const { user } = useAuth();
   const { userProfile, weeklySavingsGoal, expenses, savedEventIds } = useAppStore();
+  const profileCoordinates = user ? readProfileCoordinates(userProfile) : null;
+  const visibleNavItems = user ? NAV_ITEMS : NAV_ITEMS.filter(item => item.href === "/discover");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const mainNavigation = useRef<HTMLElement>(null);
@@ -47,12 +50,14 @@ export function Navbar() {
     }
   }, [sidebarOpen]);
 
-  const initials = userProfile?.name
+  const initials = user && userProfile?.name
     ? userProfile.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
     : "?";
 
-  const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expenses);
-  const budgetPct = weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
+  const { totalSpent, remaining: budgetRemaining } = user
+    ? summarizeUsdBudget(weeklySavingsGoal, expenses)
+    : { totalSpent: 0, remaining: 0 };
+  const budgetPct = user && weeklySavingsGoal > 0 ? Math.min((totalSpent / weeklySavingsGoal) * 100, 100) : 0;
 
   return (
     <>
@@ -84,7 +89,7 @@ export function Navbar() {
         <div className="flex-1" />
 
         {/* Location pill */}
-        {userProfile?.location && (
+        {user && profileCoordinates && userProfile?.location && (
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)] text-xs font-medium mr-3">
             <MapPin className="w-3 h-3" />
             {userProfile.location}
@@ -153,7 +158,7 @@ export function Navbar() {
         }}
       >
         <nav ref={mainNavigation} aria-label="Main" className="py-2">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = pathname === item.href ||
               (item.href !== "/" && pathname.startsWith(item.href + "/"));
             return (
@@ -186,8 +191,8 @@ export function Navbar() {
               <span className="text-xs font-medium text-[var(--color-text-secondary)]">Weekly Budget</span>
             </div>
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="font-semibold text-[var(--color-text-primary)]">${budgetRemaining.toFixed(0)} left</span>
-              <span className="text-[var(--color-text-muted)]">of ${weeklySavingsGoal}</span>
+              <span className="font-semibold text-[var(--color-text-primary)]">{formatUsdAmount(budgetRemaining)} left</span>
+              <span className="text-[var(--color-text-muted)]">of {formatUsdAmount(weeklySavingsGoal)}</span>
             </div>
             <div className="h-1.5 bg-white rounded-full overflow-hidden">
               <div

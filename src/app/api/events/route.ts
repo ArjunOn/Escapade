@@ -1,5 +1,6 @@
 import type { ExternalEvent } from "@prisma/client";
 import { findNearbyCatalog } from "@/lib/nearby-catalog";
+import { amountInputToMinor, isNonnegativeMinorAmount, ledgerCurrencyFractionDigits, minorToAmountInput } from "@/lib/budget-display";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-utils";
 import { eventSourceStatus, safeEventUrl } from "@/lib/event-source";
@@ -23,10 +24,20 @@ export async function GET(request: NextRequest) {
   const startDate = new Date();
 
   try {
-    const serialize = (event: ExternalEvent) => ({
-      ...event, url: safeEventUrl(event.url) ?? "", imageUrl: safeEventUrl(event.imageUrl),
-      sourceStatus: eventSourceStatus(event.sourceCheckedAt, startDate),
-    });
+    const serialize = (event: ExternalEvent) => {
+      const { costMinor, costMaxMinor, ...publicEvent } = event;
+      const minimumMinor = costMinor.toString();
+      const maximumMinor = costMaxMinor?.toString() ?? null;
+      return {
+        ...publicEvent,
+        url: safeEventUrl(event.url) ?? "", imageUrl: safeEventUrl(event.imageUrl),
+        cost: minorToAmountInput(minimumMinor, event.currency),
+        costMax: maximumMinor === null ? null : minorToAmountInput(maximumMinor, event.currency),
+        costMinor: minimumMinor,
+        costMaxMinor: maximumMinor,
+        sourceStatus: eventSourceStatus(event.sourceCheckedAt, startDate),
+      };
+    };
     if (ids.length) {
       const events = await prisma.externalEvent.findMany({
         where: { id: { in: ids }, status: "active", startDateTime: { gte: startDate } },
@@ -37,16 +48,24 @@ export async function GET(request: NextRequest) {
     const lat = readNumber(searchParams, "lat", DEFAULT_LAT);
     const lng = readNumber(searchParams, "lng", DEFAULT_LNG);
     const radius = readNumber(searchParams, "radius", DEFAULT_RADIUS_MI);
-    const maxCost = searchParams.has("maxCost") ? readNumber(searchParams, "maxCost", 0) : undefined;
+    const maxCostInput = searchParams.get("maxCost");
+    const maxCostMinorInput = searchParams.get("maxCostMinor");
     const priceCurrency = searchParams.get("priceCurrency");
+    const currencyForPrice = priceCurrency ?? "USD";
+    const maxCostMinor = maxCostInput !== null && maxCostMinorInput === null
+      ? amountInputToMinor(maxCostInput, currencyForPrice)
+      : maxCostMinorInput;
     const daysAhead = readNumber(searchParams, "days", 14);
     const limit = readNumber(searchParams, "limit", 50);
     const free = searchParams.get("free");
     const category = searchParams.get("category")?.trim();
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180 ||
         !Number.isFinite(radius) || radius <= 0 || radius > 500 ||
-        (maxCost !== undefined && (!Number.isFinite(maxCost) || maxCost < 0)) ||
-        (priceCurrency !== null && (maxCost === undefined || !/^[A-Z]{3}$/.test(priceCurrency))) ||
+        (maxCostInput !== null && maxCostMinor === null) ||
+        (maxCostMinorInput !== null && maxCostInput !== null) ||
+        (maxCostMinor !== null && maxCostMinor !== undefined && !isNonnegativeMinorAmount(maxCostMinor)) ||
+        (priceCurrency !== null && (maxCostInput === null && maxCostMinorInput === null ||
+          !/^[A-Z]{3}$/.test(priceCurrency) || ledgerCurrencyFractionDigits(priceCurrency) === null)) ||
         !Number.isInteger(daysAhead) || daysAhead < 1 || daysAhead > 90 ||
         !Number.isInteger(limit) || limit < 1 || limit > 100 ||
         (free !== null && free !== "true" && free !== "false") || (category && category.length > 100)) {
@@ -55,7 +74,8 @@ export async function GET(request: NextRequest) {
     const endDate = new Date(startDate);
     endDate.setUTCDate(endDate.getUTCDate() + daysAhead);
     const events = await findNearbyCatalog({
-      lat, lng, radius, from: startDate, to: endDate, limit, free: free === "true", maxCost, priceCurrency: priceCurrency ?? undefined, category,
+      lat, lng, radius, from: startDate, to: endDate, limit, free: free === "true",
+      maxCostMinor: maxCostMinor ?? undefined, priceCurrency: currencyForPrice, category,
     });
     return NextResponse.json({ events: events.map(serialize), count: events.length }, { headers: privateHeaders });
   } catch (error) {

@@ -125,8 +125,9 @@ const consumerHashes = JSON.stringify({
   'fixture-consumer': createHash('sha256').update(consumerToken).digest('hex'),
   'foreign-consumer': createHash('sha256').update(foreignConsumerToken).digest('hex'),
 });
+const browserFeaturesEnabled = Boolean(process.env.ESCAPADE_BROWSER_PATH) || process.env.ESCAPADE_MANUAL_BROWSER === 'true';
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_ENABLED: 'false',
-  NEXT_PUBLIC_ESCAPADE_LOCAL_AI_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
+  NEXT_PUBLIC_ESCAPADE_LOCAL_AI_ENABLED: browserFeaturesEnabled ? 'true' : 'false',
   CRON_SECRET: 'synthetic-ingestion-token',
   ESCAPADE_AVAILABILITY_CONSUMERS: 'fixture-consumer,foreign-consumer',
   ESCAPADE_RESERVATIONS_ENABLED: 'true',
@@ -144,8 +145,8 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_GROUP_REPORTS_ENABLED: 'true',
   ESCAPADE_GROUP_REPORT_REVIEW_ENABLED: 'true',
   ESCAPADE_GROUP_REPORT_REVIEW_SUBJECTS: reviewOperators.map(user => user.id).join(','),
-  NEXT_PUBLIC_ESCAPADE_GROUP_MESSAGES_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
-  NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED: process.env.ESCAPADE_BROWSER_PATH ? 'true' : 'false',
+  NEXT_PUBLIC_ESCAPADE_GROUP_MESSAGES_ENABLED: browserFeaturesEnabled ? 'true' : 'false',
+  NEXT_PUBLIC_ESCAPADE_GROUP_REPORTS_ENABLED: browserFeaturesEnabled ? 'true' : 'false',
   ESCAPADE_AVAILABILITY_TRANSPORT_ENABLED: 'true',
   ESCAPADE_AVAILABILITY_CONSUMER_HASHES: consumerHashes,
   ESCAPADE_EVENT_INGESTION_SOURCES: '',
@@ -157,6 +158,19 @@ const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
 const origin = 'http://127.0.0.1:' + port;
 env.NEXT_PUBLIC_APP_URL = origin;
 const next = 'node_modules/next/dist/bin/next';
+const privateCachePaths = new Set([
+  '/api/ai/plan-weekend',
+  '/api/user/profile',
+  '/api/v1/activities',
+  '/api/v1/budgets',
+  '/api/v1/planner/itineraries',
+  '/api/v1/planner/progress',
+]);
+
+function requiresPrivateCachePolicy(path) {
+  const pathname = new URL(path, origin).pathname;
+  return privateCachePaths.has(pathname) || /^\/api\/v1\/budgets\/[^/]+\/commitments(?:\/[^/]+)?$/.test(pathname);
+}
 
 async function signIn(user) {
   const jar = new Map();
@@ -180,7 +194,15 @@ async function request(cookie, method, path, expected, body, extraHeaders = {}) 
   });
   const raw = await response.text();
   assert.equal(response.status, expected, method + ' ' + path + ': ' + raw.slice(0, 500));
+  if (requiresPrivateCachePolicy(path)) {
+    assert.match(response.headers.get('cache-control') ?? '', /(?:^|,\s*)no-store(?:,|$)/i,
+      method + ' ' + path + ' cache policy');
+  }
   return raw && JSON.parse(raw);
+}
+
+function oversizedJsonBody(limit) {
+  return { padding: 'x'.repeat(limit) };
 }
 
 let app;
@@ -230,7 +252,9 @@ async function verifyHealth(status, outcome, cookie = "") {
 }
 
 try {
-  const build = spawn(process.execPath, [next, 'build'], { env, stdio: 'inherit', windowsHide: true });
+  // The isolated Windows verifier uses the supported webpack builder because
+  // Turbopack cannot reliably create its Prisma junctions in this workspace.
+  const build = spawn(process.execPath, [next, 'build', '--webpack'], { env, stdio: 'inherit', windowsHide: true });
   const [exit] = await once(build, 'exit');
   assert.equal(exit, 0, 'Production build');
   const readinessDatabaseName = 'escapade_readiness_' + randomBytes(16).toString('hex');
@@ -306,6 +330,9 @@ try {
   await offlinePage.text();
 
   const [owner, other] = await Promise.all(users.map(signIn));
+  const guestDiscoverPage = await fetch(origin + '/discover', { signal: AbortSignal.timeout(15000) });
+  assert.equal(guestDiscoverPage.status, 200, 'guest discovery page must be publicly reachable');
+  await request('', 'GET', '/api/v1/budgets', 401);
   const ingest = origin + '/api/events/ingest';
   const operator = { Authorization: 'Bearer synthetic-ingestion-token' };
   assert.equal((await fetch(ingest, { headers: operator, signal: AbortSignal.timeout(15000) })).status, 405);
@@ -316,6 +343,7 @@ try {
   });
   assert.equal(invalidIngestion.status, 400);
   assert.equal(invalidIngestion.headers.get('cache-control'), 'no-store');
+  await request('', 'POST', '/api/events/ingest', 413, oversizedJsonBody(4096), operator);
   assert.deepEqual(await request('', 'POST', '/api/events/ingest', 503, {}, operator),
     { error: 'Event ingestion unavailable' });
   const foreignOrigin = { Origin: 'https://foreign.example.test', 'Sec-Fetch-Site': 'same-site' };
@@ -324,10 +352,12 @@ try {
     startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString() };
   assert.equal((await request(owner, 'POST', '/api/v1/budgets', 403, budget, foreignOrigin)).code, 'origin_denied');
   assert.equal((await request(owner, 'POST', '/api/v1/budgets', 403, budget, { Origin: 'null' })).code, 'origin_denied');
+  await request(owner, 'POST', '/api/v1/budgets', 413, oversizedJsonBody(4096), sameOrigin);
   const created = await request(owner, 'POST', '/api/v1/budgets', 201, budget, sameOrigin);
   const otherBudget = await request(other, 'POST', '/api/v1/budgets', 201, budget);
   const path = '/api/v1/budgets/' + created.budget.id;
 
+  await request(owner, 'POST', '/api/v1/activities', 413, oversizedJsonBody(4096));
   const { activity } = await request(owner, 'POST', '/api/v1/activities', 201, {
     operationId: 'http-activity', title: 'Private activity', category: 'Art', costMinor: '1250',
   });
@@ -340,18 +370,22 @@ try {
     startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 60_000).toISOString() };
   await request(other, 'POST', '/api/v1/planner/slots', 403, { ...slot, expectedSubject: users[0].id });
   await request(other, 'POST', '/api/v1/planner/slots', 404, slot);
+  await request(owner, 'POST', '/api/v1/planner/slots', 413, oversizedJsonBody(16 * 1024));
   const { slot: scheduled } = await request(owner, 'POST', '/api/v1/planner/slots', 201, slot);
   await request(owner, 'POST', '/api/v1/planner/slots', 200, { ...slot, expectedSubject: users[0].id });
   await request(other, 'GET', path + '/summary', 404);
   const commitment = { operationId: 'http-commitment', plannerSlotId: scheduled.id, amountMinor: '1250' };
   await request(other, 'POST', path + '/commitments', 404, commitment);
+  await request(owner, 'POST', path + '/commitments', 413, oversizedJsonBody(4096));
   const linked = await request(owner, 'POST', path + '/commitments', 201, commitment);
   assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '1250');
   const payment = { commitmentId: linked.commitment.id, amountMinor: '1199', occurredAt: new Date().toISOString(), category: '  Tickets  ' };
+  await request(owner, 'POST', path + '/expenses', 413, oversizedJsonBody(16 * 1024));
   const paid = await request(owner, 'POST', path + '/expenses', 201, payment);
   assert.equal(paid.expense.category, 'Tickets');
   const paidCategoryPath = path + '/expenses/' + paid.expense.id + '/category';
   const ownerBinding = { 'X-Escapade-Subject': users[0].id };
+  await request(owner, 'PATCH', paidCategoryPath, 413, oversizedJsonBody(4096), ownerBinding);
   await request(owner, 'PATCH', paidCategoryPath, 204, { category: 'Admission', expectedRevision: 0 }, ownerBinding);
   assert.equal((await request(owner, 'POST', path + '/expenses', 200, payment)).expense.category, 'Admission');
   await request(owner, 'POST', path + '/expenses', 409, { ...payment, category: 'Admission' });
@@ -369,12 +403,14 @@ try {
   const reflectionDraft = { reflection: 'Fixture queued reflection', previousReflection: 'Fixture-only private reflection' };
   await request(owner, 'PUT', completion, 403, reflectionDraft, reflectionReplay);
   const devicePath = '/api/v1/planner/devices';
+  await request(owner, 'POST', devicePath, 413, oversizedJsonBody(4096), ownerBinding);
   const enrolled = await fetch(origin + devicePath, { method: 'POST', headers: { Cookie: owner, ...ownerBinding },
     signal: AbortSignal.timeout(15000) });
   assert.equal(enrolled.status, 201);
   const { currentDeviceId } = await enrolled.json();
   const deviceCookie = enrolled.headers.get('set-cookie').split(';')[0];
   const deviceSession = owner + '; ' + deviceCookie;
+  await request(deviceSession, 'DELETE', devicePath, 413, oversizedJsonBody(4096), ownerBinding);
   await request(deviceSession, 'PUT', completion, 400, { reflection: reflectionDraft.reflection }, reflectionReplay);
   assert.equal((await request(deviceSession, 'PUT', completion, 409, reflectionDraft,
     { ...reflectionReplay, 'X-Escapade-Slot-Revision': String(scheduled.revision + 1) })).code, 'slot_stale');
@@ -410,7 +446,9 @@ try {
   const progressChange = { expectedCurrentValue: 0, currentValue: 1, status: 'active' };
   await request(other, 'PATCH', manualGoalPath, 404, progressChange);
   await request(owner, 'PATCH', manualGoalPath, 400, { ...progressChange, expectedCurrentValue: -1 });
-  await request(owner, 'PATCH', manualGoalPath, 200, progressChange);
+  assert.deepEqual(await request(owner, 'PATCH', manualGoalPath, 403, progressChange,
+    { 'X-Escapade-Subject': users[1].id }), { code: 'session_changed' });
+  await request(owner, 'PATCH', manualGoalPath, 200, progressChange, { 'X-Escapade-Subject': users[0].id });
   assert.deepEqual(await request(owner, 'PATCH', manualGoalPath, 409, progressChange), { code: 'goal_progress_changed' });
   const freshProgress = await request(owner, 'PATCH', manualGoalPath, 200, { ...progressChange, expectedCurrentValue: 1, currentValue: 2 });
   assert.equal(freshProgress.goal.currentValue, 2);
@@ -426,6 +464,25 @@ try {
   await request(owner, 'PUT', preferencesPath, 200, preferences, ownerSubject);
   assert.deepEqual((await request(await signIn(users[0]), 'GET', preferencesPath, 200, undefined, ownerSubject)).preferences, preferences);
   assert.equal((await request(other, 'GET', preferencesPath, 200, undefined, inviteeSubject)).preferences, null);
+  const preferenceState = await request(owner, 'GET', preferencesPath, 200, undefined, ownerSubject);
+  assert.equal(preferenceState.revision, 1);
+  await request(owner, 'PUT', preferencesPath, 400, { ...preferences, expectedRevision: -1 }, ownerSubject);
+  const competingPreferences = [
+    { interests: ['Art'], vibes: ['Quiet'], travelMode: 'walk' },
+    { interests: ['Music'], vibes: ['Social'], travelMode: 'bicycle' },
+  ];
+  const preferenceResponses = await Promise.all(competingPreferences.map(input => fetch(origin + preferencesPath, {
+    method: 'PUT', headers: { Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject },
+    body: JSON.stringify({ ...input, expectedRevision: preferenceState.revision }),
+  })));
+  assert.deepEqual(preferenceResponses.map(response => response.status).sort(), [200, 409]);
+  const stalePreferenceResponse = preferenceResponses.find(response => response.status === 409);
+  assert.deepEqual(await stalePreferenceResponse.json(), { code: 'stale_preferences' });
+  const resolvedPreferenceState = await request(owner, 'GET', preferencesPath, 200, undefined, ownerSubject);
+  assert.equal(resolvedPreferenceState.revision, 2);
+  const restoredPreferenceState = await request(owner, 'PUT', preferencesPath, 200,
+    { ...preferences, expectedRevision: resolvedPreferenceState.revision }, ownerSubject);
+  assert.equal(restoredPreferenceState.revision, 3);
 
   const hourMs = 3_600_000;
   const candidateHour = Math.ceil(Date.now() / hourMs) * hourMs + 3 * hourMs;
@@ -448,21 +505,70 @@ try {
     await request(owner, 'PUT', path, 413, { ...saved, excess: 'x'.repeat(16384) }, ownerSubject);
     const response = await fetch(origin + path, { headers: { Cookie: owner, ...ownerSubject } });
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
-    assert.deepEqual(Object.values(await response.json()), [saved]);
+    assert.deepEqual((await response.json())[path.split("/").at(-1)], saved);
   }
+
+  const currentAvailability = await request(owner, 'GET', availabilityPath, 200, undefined, ownerSubject);
+  assert.equal(currentAvailability.revision, 1);
+  await request(owner, 'PUT', availabilityPath, 400, { ...availability, expectedRevision: -1 }, ownerSubject);
+  await request(owner, 'PUT', availabilityPath, 400, { ...availability, expectedRevision: null }, ownerSubject);
+  const concurrentAvailability = ['America/New_York', 'Europe/Paris'].map(timeZone => ({ ...availability, timeZone }));
+  const responses = await Promise.all(concurrentAvailability.map(input => fetch(origin + availabilityPath, {
+    method: 'PUT', headers: { Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject },
+    body: JSON.stringify({ ...input, expectedRevision: currentAvailability.revision }),
+  })));
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+  const winner = responses.findIndex(response => response.status === 200);
+  const savedAvailability = await responses[winner].json();
+  assert.deepEqual(savedAvailability, { availability: concurrentAvailability[winner], revision: currentAvailability.revision + 1 });
+  assert.deepEqual(await responses[1 - winner].json(), { code: 'stale_availability' });
+  assert.deepEqual(await request(owner, 'GET', availabilityPath, 200, undefined, ownerSubject), savedAvailability);
+  assert.deepEqual(await request(other, 'GET', availabilityPath, 200, undefined, inviteeSubject),
+    { availability: null, revision: 0 });
+  await request(owner, 'PUT', availabilityPath, 200, { ...availability, expectedRevision: savedAvailability.revision }, ownerSubject);
 
   const fixtureDb = new PrismaClient();
   const memoryPath = '/api/v1/ai/memory';
   const interest = { interest: 'Printmaking' };
   await request('', 'GET', memoryPath, 401);
-  assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: false, items: [] });
-  await request(owner, 'POST', memoryPath, 403, interest);
-  await request(owner, 'PUT', memoryPath, 200, { allowed: true });
-  const { item: firstMemory } = await request(owner, 'POST', memoryPath, 201, interest);
+  const privateUnauthenticatedMemory = await fetch(origin + memoryPath);
+  assert.equal(privateUnauthenticatedMemory.status, 401);
+  assert.equal(privateUnauthenticatedMemory.headers.get('Cache-Control'), 'private, no-store');
+  const initialMemory = await fetch(origin + memoryPath, { headers: { Cookie: owner } });
+  assert.equal(initialMemory.status, 200);
+  assert.equal(initialMemory.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await initialMemory.json(), { allowed: false, items: [] });
+  await request(owner, 'POST', memoryPath, 403, interest, ownerSubject);
+  await request(owner, 'PUT', memoryPath, 403, { allowed: true }, inviteeSubject);
+  assert.deepEqual(await request(owner, 'GET', memoryPath, 200, undefined, ownerSubject), { allowed: false, items: [] });
+  const memoryConsentResponse = await fetch(origin + memoryPath, { method: 'PUT', headers: {
+    Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject,
+  },
+    body: JSON.stringify({ allowed: true }) });
+  assert.equal(memoryConsentResponse.status, 200);
+  assert.equal(memoryConsentResponse.headers.get('Cache-Control'), 'private, no-store');
+  const oversizedMemory = await fetch(origin + memoryPath, { method: 'POST', headers: {
+    Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject,
+  }, body: JSON.stringify({ interest: 'Printmaking', extra: 'x'.repeat(8192) }) });
+  assert.equal(oversizedMemory.status, 413);
+  assert.equal(oversizedMemory.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await request(owner, 'GET', memoryPath, 200), { allowed: true, items: [] });
+  const createMemory = await fetch(origin + memoryPath, { method: 'POST', headers: {
+    Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject,
+  }, body: JSON.stringify(interest) });
+  assert.equal(createMemory.status, 201);
+  assert.equal(createMemory.headers.get('Cache-Control'), 'private, no-store');
+  const { item: firstMemory } = await createMemory.json();
   assert.equal((await request(owner, 'POST', memoryPath, 200, interest)).item.id, firstMemory.id);
   assert.deepEqual(await request(other, 'GET', memoryPath, 200), { allowed: false, items: [] });
-  await request(other, 'DELETE', memoryPath + '/' + firstMemory.id, 404);
-  await request(owner, 'DELETE', memoryPath + '/' + firstMemory.id, 204);
+  const foreignDelete = await fetch(origin + memoryPath + '/' + firstMemory.id, { method: 'DELETE',
+    headers: { Cookie: other, ...inviteeSubject } });
+  assert.equal(foreignDelete.status, 404);
+  assert.equal(foreignDelete.headers.get('Cache-Control'), 'private, no-store');
+  const deleteMemory = await fetch(origin + memoryPath + '/' + firstMemory.id, { method: 'DELETE',
+    headers: { Cookie: owner, ...ownerSubject } });
+  assert.equal(deleteMemory.status, 204);
+  assert.equal(deleteMemory.headers.get('Cache-Control'), 'private, no-store');
   const { item: expiringMemory } = await request(owner, 'POST', memoryPath, 201, interest);
   const { item: activeMemory } = await request(owner, 'POST', memoryPath, 201, { interest: 'Ceramics' });
   const catalogEvent = (name, startTime, minutes = 30) => ({
@@ -470,7 +576,7 @@ try {
     sourceCheckedAt: new Date(),
     title: 'Synthetic art itinerary ' + name, category: 'Arts', tags: [],
     startDateTime: new Date(startTime), endDateTime: new Date(startTime + minutes * 60_000),
-    cost: 7.25, currency: 'USD', lat: 42.3314, lng: -83.0458,
+    costMinor: 725n, currency: 'USD', lat: 42.3314, lng: -83.0458,
     url: 'https://example.test/' + name,
   });
   try {
@@ -495,18 +601,21 @@ try {
     await fixtureDb.externalEvent.createMany({
       data: [
         catalogEvent('available', hour),
-        { ...catalogEvent('money exact', hour), lat: 60, lng: 60, cost: 10.75 },
-        { ...catalogEvent('money high range', hour), lat: 60, lng: 60, cost: 5, costMax: 11.5 },
-        { ...catalogEvent('money foreign', hour), lat: 60, lng: 60, cost: 1, currency: 'EUR' },
-        { ...catalogEvent('no admission', hour), lat: 60, lng: 60, cost: 0, isFree: true },
+        { ...catalogEvent('money exact', hour), lat: 60, lng: 60, costMinor: 1075n },
+        { ...catalogEvent('money high range', hour), lat: 60, lng: 60, costMinor: 500n, costMaxMinor: 1150n },
+        { ...catalogEvent('money foreign', hour), lat: 60, lng: 60, costMinor: 100n, currency: 'EUR' },
+        { ...catalogEvent('no admission', hour), lat: 60, lng: 60, costMinor: 0n, isFree: true },
         { ...catalogEvent('unavailable', hour + hourMs), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000),
           url: 'http://example.test/unavailable', imageUrl: 'http://example.test/unavailable.png' },
         catalogEvent('printmaking', hour + 60_000),
         { ...catalogEvent('rare archive stale', hour + 120_000), sourceCheckedAt: new Date(Date.now() - 2 * 86_400_000) },
         { ...catalogEvent('rare archive unknown', hour + 180_000), sourceCheckedAt: null },
-        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', currency: 'JPY', cost: 1250 },
-        { ...catalogEvent('far USD range', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', cost: 10, costMax: 25 },
-        { ...catalogEvent('far free listing', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', cost: 0, isFree: true },
+        { ...catalogEvent('saved far away', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', currency: 'JPY', costMinor: 1250n },
+        { ...catalogEvent('far USD range', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', costMinor: 1000n, costMaxMinor: 2500n },
+        { ...catalogEvent('far USD exact below', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', costMinor: 1499n },
+        { ...catalogEvent('far USD exact limit', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', costMinor: 1500n },
+        { ...catalogEvent('far USD one cent over', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', costMinor: 1501n },
+        { ...catalogEvent('far free listing', hour + 45 * 86_400_000), lat: 34, lng: -118, category: 'Budget filter fixture', costMinor: 0n, isFree: true },
         { ...catalogEvent('saved inactive', hour), status: 'inactive' },
         { ...catalogEvent('zero coordinates', hour), lat: 0, lng: 0 },
         { ...catalogEvent('outside circle one', hour - 120_000), lat: 0.4, lng: 0.4 },
@@ -523,14 +632,14 @@ try {
         })),
         { ...catalogEvent('within budget window', hour), lat: 20, lng: 20 },
         { ...catalogEvent('within availability window', hour), lat: 30, lng: 30 },
-        { ...catalogEvent('within price limit', hour + 60_000), lat: 35, lng: 35, cost: 10 },
+        { ...catalogEvent('within price limit', hour + 60_000), lat: 35, lng: 35, costMinor: 1000n },
         { ...catalogEvent('travel first', hour, 10), lat: 50, lng: 10 },
         { ...catalogEvent('travel too far', hour + 10 * 60_000, 5), lat: 50, lng: 10.3 },
         { ...catalogEvent('travel second', hour + 25 * 60_000, 10), lat: 50, lng: 10.01 },
         ...Array.from({ length: 150 }, (_, index) => ({
           ...catalogEvent('ineligible price ' + index, hour),
           lat: 35, lng: 35,
-          ...(index < 148 ? { costMax: 11 } : index === 148 ? { currency: 'EUR' } : { cost: 7.251 }),
+          ...(index < 148 ? { costMaxMinor: 1100n } : index === 148 ? { currency: 'EUR' } : { costMinor: 7251n }),
         })),
         { ...catalogEvent('after occupied time', hour + 30 * 60_000), lat: 40, lng: 40 },
         ...Array.from({ length: 150 }, (_, index) => ({
@@ -552,10 +661,13 @@ try {
     await fixtureDb.$disconnect();
   }
 
-  const planning = { message: 'Plan an art itinerary', budgetId: created.budget.id, budgetRemaining: 0 };
+  const planning = { message: 'Plan an art itinerary', budgetId: created.budget.id, budgetRemainingMinor: '0' };
   const { events: listings } = await request('', 'GET', '/api/events', 200);
   const byId = new Map(listings.map(row => [row.id, row]));
   assert.equal(byId.get('http-itinerary-available').sourceStatus.freshness, 'recent');
+  assert.equal(byId.get('http-itinerary-available').costMinor, '725');
+  assert.equal(byId.get('http-itinerary-available').costMaxMinor, null);
+  assert.equal(byId.get('http-itinerary-available').cost, '7.25');
   assert.equal(byId.get('http-itinerary-unavailable').sourceStatus.freshness, 'stale');
   assert.equal(byId.get('http-itinerary-unavailable').url, '');
   assert.equal(byId.get('http-itinerary-unavailable').imageUrl, null);
@@ -583,15 +695,19 @@ try {
   await request('', 'GET', '/api/events?id=', 400);
   await request('', 'GET', '/api/events?' + Array(101).fill('id=missing').join('&'), 400);
   for (const query of ['lat=91', 'lng=1west', 'radius=0', 'radius=501', 'days=91', 'limit=101',
-    'limit=1.5', 'maxCost=Infinity', 'maxCost=-1', 'free=yes', 'category=' + 'a'.repeat(101)]) {
+    'limit=1.5', 'maxCost=Infinity', 'maxCost=-1', 'maxCost=15.001', 'maxCostMinor=', 'maxCostMinor=01',
+    'maxCostMinor=-1', 'maxCostMinor=9223372036854775808', 'free=yes', 'category=' + 'a'.repeat(101)]) {
     await request('', 'GET', '/api/events?' + query, 400);
   }
   const priceSearch = '/api/events?lat=34&lng=-118&days=90&category=Budget+filter+fixture&priceCurrency=USD';
   await request('', 'GET', priceSearch, 400);
   assert.deepEqual((await request('', 'GET', priceSearch + '&maxCost=15', 200)).events.map(event => event.id),
-    ['http-itinerary-far-free-listing']);
+    ['http-itinerary-far-USD-exact-below', 'http-itinerary-far-USD-exact-limit', 'http-itinerary-far-free-listing']);
   assert.deepEqual((await request('', 'GET', priceSearch + '&maxCost=1500', 200)).events.map(event => event.id),
-    ['http-itinerary-far-USD-range', 'http-itinerary-far-free-listing']);
+    ['http-itinerary-far-USD-exact-below', 'http-itinerary-far-USD-exact-limit', 'http-itinerary-far-USD-one-cent-over',
+      'http-itinerary-far-USD-range', 'http-itinerary-far-free-listing']);
+  assert.deepEqual((await request('', 'GET', priceSearch + '&maxCostMinor=1500', 200)).events.map(event => event.id),
+    ['http-itinerary-far-USD-exact-below', 'http-itinerary-far-USD-exact-limit', 'http-itinerary-far-free-listing']);
   const equator = await request('', 'GET', '/api/events?lat=0&lng=0&limit=1', 200);
   assert.deepEqual(equator.events.map(event => event.id), ['http-itinerary-zero-coordinates']);
   const dateLine = await request('', 'GET', '/api/events?lat=10&lng=179.9&free=true&maxCost=8&category=arts', 200);
@@ -608,10 +724,14 @@ try {
   const draftPath = '/api/ai/plan-weekend';
   const signedDraft = { message: 'Plan a weekend itinerary' };
   const pricing = await request(owner, 'POST', draftPath, 200, {
-    message: 'How much can I afford?', lat: 60, lng: 60, budgetRemaining: 10.75, useLocalModel: true,
+    message: 'How much can I afford?', lat: 60, lng: 60,
+    weeklyBudgetMinor: '2000', totalSpentMinor: '925', budgetRemainingMinor: '1075', useLocalModel: true,
   }, { 'X-Escapade-Subject': users[0].id });
   assert.equal(pricing.provider, 'mock');
   assert.match(pricing.plan, /\$10\.75 left/);
+  await request(owner, 'POST', draftPath, 400, {
+    message: 'Recommend an event', budgetRemainingMinor: 10.75,
+  }, { 'X-Escapade-Subject': users[0].id });
   assert.match(pricing.plan, /Within budget:\*\*[\s\S]*money exact/);
   assert.match(pricing.plan, /Over budget \(skipping\):\*\*[\s\S]*money high range/);
   assert.match(pricing.plan, /Price not comparable to your USD budget:\*\*[\s\S]*money foreign/);
@@ -631,9 +751,13 @@ try {
     { code: 'session_changed' });
   await request('', 'POST', draftPath, 200, signedDraft, { 'X-Escapade-Subject': '' });
   await request(owner, 'POST', draftPath, 400, { message: 'Plan an itinerary', lat: 91 });
+  await request(owner, 'POST', draftPath, 400, { message: 'Find catalog listings', lat: 42 });
+  await request(owner, 'POST', draftPath, 400, { message: 'Find catalog listings', lng: -83 });
+  const defaultRegionPlan = await request(owner, 'POST', draftPath, 200, { message: 'Suggest some ideas' });
+  assert.doesNotMatch(defaultRegionPlan.plan, /real events|near you|sync events/i);
   for (const [lat, lng, eventId] of [[0, 0, 'zero-coordinates'], [10, 179.9, 'date-line']]) {
     const geographicDraft = await request(owner, 'POST', draftPath, 200, {
-      message: 'Plan an art itinerary', lat, lng, budgetRemaining: 100,
+      message: 'Plan an art itinerary', lat, lng, budgetRemainingMinor: '10000',
     });
     assert.deepEqual(geographicDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-' + eventId]);
   }
@@ -743,7 +867,7 @@ try {
   const availableDraft = await request(owner, 'POST', draftPath, 200, { ...planning, lat: 30, lng: 30 });
   assert.deepEqual(availableDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-availability-window']);
   const pricedDraft = await request(owner, 'POST', draftPath, 200, {
-    message: 'Plan an art itinerary', lat: 35, lng: 35, budgetRemaining: 10,
+    message: 'Plan an art itinerary', lat: 35, lng: 35, budgetRemainingMinor: '1000',
   });
   assert.deepEqual(pricedDraft.itinerary.items.map(item => item.eventId), ['http-itinerary-within-price-limit']);
   assert.equal(pricedDraft.itinerary.totalMinor, '1000');
@@ -773,6 +897,8 @@ try {
   assert.deepEqual(revoked.itinerary.items, draft.itinerary.items);
   const approvalPath = '/api/v1/planner/itineraries';
   const approval = { budgetId: draft.approvalBudgetId, operationId: draft.approvalId, items: draft.itinerary.items };
+  await request(owner, 'POST', approvalPath, 413, { ...approval, padding: 'x'.repeat(16 * 1024) });
+  assert.equal((await request(owner, 'GET', path + '/summary', 200)).budget.outstandingMinor, '0');
   assert.equal((await request(owner, 'POST', approvalPath, 409, {
     ...approval, operationId: crypto.randomUUID(),
   })).code, 'itinerary_draft_unavailable');
@@ -832,6 +958,17 @@ try {
   const busyCalendarPath = calendarPath + '&mode=busy';
   await request(other, 'GET', busyCalendarPath, 404);
   await request(owner, 'GET', calendarPath + '&mode=unknown', 400);
+  await request(owner, 'GET', calendarPath + '&reminderMinutes=5', 400);
+  await request(owner, 'GET', calendarPath + '&reminderMinutes=15&reminderMinutes=30', 400);
+  await request(owner, 'GET', busyCalendarPath + '&reminderMinutes=15', 400);
+  const reminderResponse = await fetch(origin + calendarPath + '&reminderMinutes=15', {
+    headers: { Cookie: owner }, signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(reminderResponse.status, 200);
+  assert.match(reminderResponse.headers.get('content-disposition'), /escapade-planner-reminders\.ics/);
+  const reminderCalendar = await reminderResponse.text();
+  assert.match(reminderCalendar, /BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nDESCRIPTION:Escapade activity reminder\r\nEND:VALARM/);
+  assert.match(reminderCalendar, /SUMMARY:Synthetic art itinerary available\r\nCLASS:PRIVATE\r\nBEGIN:VALARM/);
   const busyCalendarResponse = await fetch(origin + busyCalendarPath, {
     headers: { Cookie: owner }, signal: AbortSignal.timeout(15000),
   });
@@ -915,6 +1052,8 @@ try {
   assert.ok(!('adultEligibilityVerified' in profile));
   await request(owner, 'POST', reservationPath, 404, holdRequest, ownerSubject);
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { marketplaceReservationAllowed: true, adultEligibilityVerified: true } });
+  await request(owner, 'PATCH', '/api/user/profile', 413, oversizedJsonBody(4096));
+  await request(owner, 'POST', reservationPath, 413, oversizedJsonBody(4096), ownerSubject);
   const { hold } = await request(owner, 'POST', reservationPath, 201, holdRequest, ownerSubject);
   assert.equal(hold.quoteTotalMinor, '9007199254740993');
   const readReservations = async (cookie, subject, suffix = '') =>
@@ -1194,6 +1333,7 @@ try {
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: false } });
   await request(owner, 'POST', groupPath, 409, groupDraft, ownerSubject);
   await fixtureDb.user.update({ where: { id: exportOwner.id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true } });
+  await request(owner, 'POST', groupPath, 413, oversizedJsonBody(8192), ownerSubject);
   const privateGroup = await request(owner, 'POST', groupPath, 200, groupDraft, ownerSubject);
   assert.deepEqual(await request(owner, 'POST', groupPath, 200, groupDraft, ownerSubject), privateGroup);
   assert.equal(privateGroup.group.name, groupDraft.name);
@@ -1206,6 +1346,7 @@ try {
     where: { authUserId: users[1].id }, data: { privatePlanningGroupAllowed: true, adultEligibilityVerified: true }, select: { id: true },
   });
   const invite = { groupId: privateGroup.group.id, memberSubject: users[1].id, role: 'VIEWER' };
+  await request(owner, 'PUT', groupPath, 413, oversizedJsonBody(8192), ownerSubject);
   const reportsPath = groupPath + '/reports';
   const report = { groupId: invite.groupId, category: 'PRIVACY' };
   await request('', 'POST', reportsPath, 401, report);
@@ -1329,6 +1470,7 @@ try {
   await request('', 'GET', itineraryQuery, 401);
   await request(other, 'POST', groupItinerary, 404, share, inviteeSubject);
   await request(owner, 'POST', groupItinerary, 400, { ...share, confirmed: false }, ownerSubject);
+  await request(owner, 'POST', groupItinerary, 413, oversizedJsonBody(4096), ownerSubject);
   const shared = await request(owner, 'POST', groupItinerary, 200, share, ownerSubject);
   assert.deepEqual(await request(owner, 'POST', groupItinerary, 200, share, ownerSubject), shared);
   assert.deepEqual(Object.keys(shared.item).sort(), ['endsAt', 'id', 'startsAt', 'timeZone', 'title']);
@@ -1342,6 +1484,7 @@ try {
     participantSubjects: users.map(user => user.id), confirmed: true };
   await request(owner, 'POST', groupExpenses, 400, { ...split, confirmed: false }, ownerSubject);
   await request(other, 'POST', groupExpenses, 404, split, inviteeSubject);
+  await request(owner, 'POST', groupExpenses, 413, oversizedJsonBody(32 * 1024), ownerSubject);
   const allocated = await request(owner, 'POST', groupExpenses, 201, split, ownerSubject);
   assert.deepEqual(await request(owner, 'POST', groupExpenses, 200,
     { ...split, participantSubjects: [...split.participantSubjects].reverse() }, ownerSubject), allocated);
@@ -1509,6 +1652,7 @@ try {
     await request('', 'POST', transportPath, 401, read, { ...auth, Authorization: foreign.Authorization });
     await request('', 'POST', transportPath, 404, read, foreign);
     await request('', 'POST', transportPath, 404, { ...read, from: new Date(Date.parse(read.from) - 1000).toISOString() }, auth);
+    await request('', 'POST', transportPath, 413, oversizedJsonBody(4096), auth);
     assert.deepEqual(await request('', 'POST', transportPath, 200, read, auth),
       { version: 1, busy: [{ startsAt: scheduled.startsAt, endsAt: scheduled.endsAt }] });
     assert.equal((await request(owner, 'GET', grantsPath + '?id=' + issued, 200, undefined, ownerSubject)).access.accessedAt.length, 1);
@@ -1549,31 +1693,35 @@ try {
       id: exportMarker + String(index).padStart(4, '0'), userId: exportOwner.id, category: exportMarker,
       amount: index, direction: 'spend',
     }));
+    let groupId;
     try {
       await fixtureDb.budgetLog.createMany({ data });
+      const group = await fixtureDb.planningGroup.create({ data: { ownerId: exportOwner.id, name: exportMarker } });
+      groupId = group.id;
+      await fixtureDb.planningGroupMessage.createMany({ data: Array.from({ length: 1001 }, (_, index) => ({
+        groupId, authorId: exportOwner.id, operationId: crypto.randomUUID(),
+        body: exportMarker + String(index).padStart(4, '0'),
+      })) });
       await check();
     } finally {
+      if (groupId) await fixtureDb.planningGroup.delete({ where: { id: groupId } });
       await fixtureDb.budgetLog.deleteMany({ where: { userId: exportOwner.id, category: exportMarker } });
       await fixtureDb.$disconnect();
     }
   };
   await withLargeArchive(async () => {
-    await request(owner, 'GET', accountExport, 422, undefined, ownerSubject);
-    for (const part of ['0', '1&part=2', '9999999']) {
-      await request(owner, 'GET', accountExport + '?part=' + part, 400, undefined, ownerSubject);
-    }
-    const firstPart = await fetch(origin + accountExport + '?part=1', { headers: { Cookie: owner, ...ownerSubject } });
-    assert.equal(firstPart.status, 200);
-    assert.equal(firstPart.headers.get('x-escapade-next-part'), '2');
-    assert.match(firstPart.headers.get('content-disposition'), /escapade-account-part-1\.json/);
-    const firstArchive = await firstPart.json();
-    const secondArchive = await request(owner, 'GET', accountExport + '?part=2', 200, undefined, ownerSubject);
-    assert.deepEqual(firstArchive.pagination, { part: 1, nextPart: 2 });
-    assert.deepEqual(secondArchive.pagination, { part: 2, nextPart: null });
-    assert.deepEqual([...firstArchive.legacy.budgetHistory, ...secondArchive.legacy.budgetHistory]
-      .map(row => row.amount), Array.from({ length: 1001 }, (_, index) => index));
-    assert.deepEqual((await request(other, 'GET', accountExport + '?part=1', 200, undefined,
-      { 'X-Escapade-Subject': users[1].id })).legacy.budgetHistory, []);
+    const response = await fetch(origin + accountExport, { headers: { Cookie: owner, ...ownerSubject } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.match(response.headers.get('content-disposition'), /escapade-account\.json/);
+    const archive = await response.json();
+    assert.deepEqual(archive.legacy.budgetHistory.map(row => row.amount), Array.from({ length: 1001 }, (_, index) => index));
+    assert.deepEqual(archive.groups.messages.map(row => row.body),
+      Array.from({ length: 1001 }, (_, index) => exportMarker + String(index).padStart(4, '0')));
+    assert.equal(archive.pagination, undefined);
+    const otherArchive = await request(other, 'GET', accountExport, 200, undefined, { 'X-Escapade-Subject': users[1].id });
+    assert.deepEqual(otherArchive.legacy.budgetHistory, []);
+    assert.deepEqual(otherArchive.groups.messages, []);
   });
   const deletionPath = '/api/v1/account/deletion-request';
   const deletion = { id: crypto.randomUUID(), confirmed: true };
@@ -1581,6 +1729,7 @@ try {
   await request('', 'GET', deletionPath, 401);
   await request(other, 'POST', deletionPath, 403, deletion, ownerSubject);
   await request(owner, 'POST', deletionPath, 400, { ...deletion, confirmed: false }, ownerSubject);
+  await request(owner, 'POST', deletionPath, 413, oversizedJsonBody(4096), ownerSubject);
   const submissions = await Promise.all([201, 200].map(async () => {
     const response = await fetch(origin + deletionPath, {
       method: 'POST', headers: { Cookie: owner, 'Content-Type': 'application/json', ...ownerSubject },
@@ -1864,6 +2013,7 @@ try {
   const edit = { ...original, expectedRevision: 0, operationId: crypto.randomUUID(), title: 'Fixture revised activity' };
   await request(other, 'PATCH', editPath, 404, edit);
   await request(owner, 'PATCH', editPath, 403, edit, { 'X-Escapade-Planner-Replay': '1' });
+  await request(owner, 'PATCH', editPath, 413, oversizedJsonBody(16 * 1024));
   const edited = (await request(owner, 'PATCH', editPath, 200, edit)).slot;
   assert.equal(edited.revision, 1);
   assert.equal(edited.title, edit.title);
@@ -1926,6 +2076,12 @@ try {
     await stopApp();
     localModel.closeAllConnections();
     await new Promise(resolve => localModel.close(resolve));
+  }
+  if (process.env.ESCAPADE_MANUAL_BROWSER === 'true') {
+    if (!process.stdin.isTTY) throw new Error('Manual browser mode requires an interactive terminal.');
+    await startApp();
+    console.log('Manual browser fixture ready at ' + origin + '. Sign in with http-fixture-1@example.test / fixture-password. Press Enter here to stop.');
+    await new Promise(resolve => process.stdin.once('data', resolve));
   }
 } finally {
   await stopApp();

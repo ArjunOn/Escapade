@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveAppUser } from "@/lib/app-identity";
 import { db } from "@/lib/db";
+import { readBoundedJson } from "@/lib/bounded-json";
 import { cancelInventoryReservation, confirmInventoryReservation, createInventoryHold, listOwnedReservations, releaseInventoryHold } from "@/lib/inventory-hold";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -33,7 +34,9 @@ async function handle(request: Request) {
       ]);
       return NextResponse.json({ ...page, canHold: Boolean(eligible) }, { headers });
     }
-    const body = await request.json().catch(() => null);
+    const payload = await readBoundedJson(request.body, 4096);
+    if (payload.outcome === "too_large") return NextResponse.json({ code: "request_too_large" }, { status: 413, headers });
+    const body = payload.outcome === "ready" ? payload.body : null;
     if (typeof body?.inventoryId !== "string" || !idPattern.test(body.inventoryId)) return invalid();
 
     if (request.method === "POST") {

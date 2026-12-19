@@ -2,11 +2,12 @@
 
 import { maxPlannerMessageLength } from "@/lib/ai-planner-input";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
-import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
+import { expensesInRange, formatUsdAmount, summarizeUsdBudget } from "@/lib/usd-budget";
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 import { PlannerMemorySettings } from "@/components/features/planner/PlannerMemorySettings";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
+import { readProfileCoordinates } from "@/lib/catalog-location";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
@@ -187,7 +188,7 @@ function AIChat({ subject }: { subject: string | null }) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([{
     role: "assistant",
-    content: `Hi ${userProfile?.name?.split(" ")[0] || "there"}! 👋 I'm your Escapade AI planner. I know what events are happening near you, your budget, and your interests. Ask me anything — like "Plan my Saturday" or "What can I do with $40 this weekend?"`,
+    content: `Hi ${userProfile?.name?.split(" ")[0] || "there"}! 👋 I'm your Escapade AI planner. I can use catalog listings from a selected region and, when you're signed in, your saved planning context. A typed city is not used to locate events. Ask me for general ideas or "Plan my Saturday" using available listings.`,
     timestamp: new Date(),
   }]);
   const [input, setInput] = useState("");
@@ -220,7 +221,8 @@ function AIChat({ subject }: { subject: string | null }) {
   }, [signedIn]);
 
   const currentWeek = useCurrentPlannerWeek();
-  const { totalSpent, remaining: budgetRemaining } = summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek));
+  const { remaining: budgetRemaining, totalSpentMinor, budgetLimitMinor, remainingMinor } =
+    summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek));
 
   const send = async (text: string) => {
     if (!text.trim() || text.length > maxPlannerMessageLength || loading) return;
@@ -231,8 +233,7 @@ function AIChat({ subject }: { subject: string | null }) {
     setLoading(true);
 
     try {
-      const userLat = userProfile?.lat ?? 42.3314;
-      const userLng = userProfile?.lng ?? -83.0458;
+      const profileCoordinates = readProfileCoordinates(userProfile);
       const res = await fetch("/api/ai/plan-weekend", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Escapade-Subject": subject ?? "" },
@@ -241,12 +242,11 @@ function AIChat({ subject }: { subject: string | null }) {
           useLocalModel,
           preferences: userProfile?.preferences || [],
           vibes: userProfile?.vibes || [],
-          weeklyBudget: weeklySavingsGoal,
-          totalSpent,
-          budgetRemaining,
+          weeklyBudgetMinor: budgetLimitMinor,
+          totalSpentMinor,
+          budgetRemainingMinor: remainingMinor,
           budgetId: budgetId || null,
-          lat: userLat,
-          lng: userLng,
+          ...(profileCoordinates ?? {}),
           occupied: activities.flatMap(activity => {
             const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
             const candidates = localSlotInstants(activity.date, activity.startTime, timeZone);
@@ -287,12 +287,12 @@ function AIChat({ subject }: { subject: string | null }) {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h1 className="page-header">AI Planner</h1>
-          <p className="page-subtitle">Powered by real events near you</p>
+          <p className="page-subtitle">Uses catalog listings; location is used only when valid coordinates are saved.</p>
         </div>
         {/* Context pills */}
         <div className="hidden md:flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-alt)] text-xs text-[var(--color-text-secondary)]">
-            <DollarSign className="w-3 h-3 text-[var(--color-text-success)]" /> ${budgetRemaining} left
+            <DollarSign className="w-3 h-3 text-[var(--color-text-success)]" /> {formatUsdAmount(budgetRemaining)} left
           </div>
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-alt)] text-xs text-[var(--color-text-secondary)]">
             <Calendar className="w-3 h-3 text-[var(--color-primary)]" /> {activities.length} activities

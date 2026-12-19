@@ -1,22 +1,28 @@
 import { createBrowserClient } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { readSupabaseConfiguration, rejectUnconfiguredSupabaseFetch } from '@/lib/supabase/config'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key'
+const config = readSupabaseConfiguration()
+const disabledOptions = config.configured ? undefined : {
+  global: { fetch: rejectUnconfiguredSupabaseFetch },
+  auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+}
 
 export function createClient() {
-  return createBrowserClient(url, key)
+  return createBrowserClient(config.url, config.anonKey, disabledOptions)
 }
 
 export function createRecoveryClient() {
   const session = new Map<string, string>()
   const verifierKey = 'escapade-recovery-code-verifier'
-  return createSupabaseClient(url, key, {
+  return createSupabaseClient(config.url, config.anonKey, {
+    ...(!config.configured && { global: { fetch: rejectUnconfiguredSupabaseFetch } }),
     auth: {
       flowType: 'pkce',
       storageKey: 'escapade-recovery',
       detectSessionInUrl: false,
       autoRefreshToken: false,
+      persistSession: config.configured,
       storage: {
         getItem: name => name === verifierKey ? localStorage.getItem(name) : session.get(name) ?? null,
         setItem: (name, value) => {

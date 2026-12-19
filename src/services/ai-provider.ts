@@ -1,104 +1,6 @@
 import type { AIProvider, AIGenerateRequest, AIGenerateResponse, WeekendContext } from '@/lib/types/ai'
 import { readBoundedJson } from '../lib/bounded-json.ts'
 
-async function generateWithOpenAI(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: 'gpt-4-turbo-preview',
-      messages: request.messages,
-      temperature: request.temperature || 0.7,
-      max_tokens: request.maxTokens || 1000,
-    }),
-  })
-  if (!response.ok) throw new Error(`OpenAI API error: ${response.statusText}`)
-  const data = await response.json()
-  return {
-    content: data.choices[0].message.content,
-    usage: {
-      promptTokens: data.usage.prompt_tokens,
-      completionTokens: data.usage.completion_tokens,
-      totalTokens: data.usage.total_tokens,
-    },
-    provider: 'openai',
-  }
-}
-
-async function generateWithGroq(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: 'llama-3.1-70b-versatile',
-      messages: request.messages,
-      temperature: request.temperature || 0.7,
-      max_tokens: request.maxTokens || 1000,
-    }),
-  })
-  if (!response.ok) throw new Error(`Groq API error: ${response.statusText}`)
-  const data = await response.json()
-  return { content: data.choices[0].message.content, usage: data.usage, provider: 'groq' }
-}
-
-async function generateWithClaude(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY!,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: 'claude-3-5-sonnet-20241022',
-      max_tokens: request.maxTokens || 1000,
-      temperature: request.temperature || 0.7,
-      messages: request.messages.filter(m => m.role !== 'system'),
-      system: request.messages.find(m => m.role === 'system')?.content,
-    }),
-  })
-  if (!response.ok) throw new Error(`Claude API error: ${response.statusText}`)
-  const data = await response.json()
-  return {
-    content: data.content[0].text,
-    usage: {
-      promptTokens: data.usage.input_tokens,
-      completionTokens: data.usage.output_tokens,
-      totalTokens: data.usage.input_tokens + data.usage.output_tokens,
-    },
-    provider: 'claude',
-  }
-}
-
-async function generateWithGemini(request: AIGenerateRequest): Promise<AIGenerateResponse> {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${process.env.GEMINI_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: request.messages.map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }],
-        })),
-        generationConfig: {
-          temperature: request.temperature || 0.7,
-          maxOutputTokens: request.maxTokens || 1000,
-        },
-      }),
-    }
-  )
-  if (!response.ok) throw new Error(`Gemini API error: ${response.statusText}`)
-  const data = await response.json()
-  return { content: data.candidates[0].content.parts[0].text, provider: 'gemini' }
-}
-
 async function generateWithOllama(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   if (process.env.ESCAPADE_LOCAL_AI_ENABLED !== 'true') throw new Error('Local planner provider is disabled')
   const baseUrl = new URL(process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434')
@@ -130,6 +32,19 @@ async function generateWithOllama(request: AIGenerateRequest): Promise<AIGenerat
 }
 
 // ── Contextual mock provider ──────────────────────────────────────────────────
+export function parseMockUsdCents(amount: string): bigint | null {
+  const match = /^\$(-?)(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(amount.trim());
+  if (!match) return null;
+  const cents = BigInt(match[2]) * BigInt(100) + BigInt((match[3] ?? "").padEnd(2, "0") || "0");
+  return match[1] === "-" ? BigInt(0) - cents : cents;
+}
+
+function formatMockUsdCents(amount: bigint): string {
+  const sign = amount < BigInt(0) ? "-" : "";
+  const absolute = amount < BigInt(0) ? BigInt(0) - amount : amount;
+  return `${sign}$${absolute / BigInt(100)}.${String(absolute % BigInt(100)).padStart(2, "0")}`;
+}
+
 async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateResponse> {
   await new Promise(resolve => setTimeout(resolve, 900))
 
@@ -138,13 +53,16 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
 
   const intentMatch  = systemMsg.match(/Detected query intent: (\w+)/)
   const intent       = intentMatch?.[1] || 'general_chat'
-  const budgetMatch  = systemMsg.match(/Remaining: \$(\d+(?:\.\d+)?)/)
-  const budgetLeft   = budgetMatch ? Number(budgetMatch[1]) : 50
-  const weeklyMatch  = systemMsg.match(/Weekly budget: \$(\d+(?:\.\d+)?)/)
-  const weeklyBudget = weeklyMatch ? Number(weeklyMatch[1]) : 100
+  const budgetMatch  = systemMsg.match(/Remaining: (\$-?\d+(?:\.\d{1,2})?)/)
+  const budgetLeftCents = budgetMatch ? parseMockUsdCents(budgetMatch[1]) : BigInt(5000)
+  const safeBudgetLeftCents = budgetLeftCents ?? BigInt(0)
+  const budgetLeft   = formatMockUsdCents(safeBudgetLeftCents)
+  const weeklyMatch  = systemMsg.match(/Weekly budget: (\$-?\d+(?:\.\d{1,2})?)/)
+  const weeklyBudgetCents = weeklyMatch ? parseMockUsdCents(weeklyMatch[1]) : BigInt(10000)
+  const weeklyBudget = formatMockUsdCents(weeklyBudgetCents ?? BigInt(0))
 
   type ParsedEvent = { title: string; cost: string; location: string; date: string; isFree: boolean }
-  const eventsSection = systemMsg.split('Events retrieved')[1] || ''
+  const eventsSection = systemMsg.split('Catalog listings')[1] || ''
   const eventLines    = eventsSection.split('\n').filter((l: string) => l.startsWith('- **'))
   const events: ParsedEvent[] = eventLines.slice(0, 6).map((line: string) => {
     const parts = line.replace(/^- \*\*/, '').split(/\*\*\s*\|\s*|\s*\|\s*/)
@@ -163,13 +81,17 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
       const half      = Math.ceil(events.length / 2)
       const satEvents = events.slice(0, half)
       const sunEvents = events.slice(half)
-      const totalCost = events.reduce((s, e) => {
-        const n = parseFloat(e.cost.replace(/[^0-9.]/g, '')) || 0
-        return s + (e.isFree ? 0 : n)
-      }, 0)
+      const eventCosts = events.map(e => {
+        if (e.isFree) return BigInt(0);
+        const amount = parseMockUsdCents(e.cost);
+        return amount !== null && amount >= BigInt(0) ? amount : null;
+      })
+      const totalCost = eventCosts.every((amount): amount is bigint => amount !== null)
+        ? eventCosts.reduce((sum, amount) => sum + amount, BigInt(0))
+        : null
       const satTimes = ['10:00 AM', '2:00 PM', '7:00 PM']
       const sunTimes = ['11:00 AM', '3:00 PM', '6:00 PM']
-      content = `Here is a plan using real events near you:\n\n## Saturday\n`
+      content = `Here is a plan using catalog listings:\n\n## Saturday\n`
       satEvents.forEach((e, i) => {
         content += `- **${e.title}** — ${e.cost} | ${e.location} *(${satTimes[i] || 'Evening'})*\n`
       })
@@ -177,26 +99,31 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
       sunEvents.forEach((e, i) => {
         content += `- **${e.title}** — ${e.cost} | ${e.location} *(${sunTimes[i] || 'Afternoon'})*\n`
       })
-      content += `\n**Estimated total: $${totalCost.toFixed(0)}** out of your $${budgetLeft} remaining. Enjoy your weekend!`
+      content += totalCost === null
+        ? `\n**USD total unavailable:** one or more listing prices are unknown or use another currency. Your remaining budget is ${budgetLeft}.`
+        : `\n**Estimated catalog total: ${formatMockUsdCents(totalCost)}** out of your ${budgetLeft} remaining.`
     } else {
-      content = `No synced events found yet. Here is a general plan to get started:\n\n## Saturday\n- **Morning**: Walk or jog at a local park (Free)\n- **Afternoon**: Explore a new neighborhood (Free)\n- **Evening**: Try a new restaurant (~$20)\n\n## Sunday\n- **Morning**: Farmers market or brunch (~$15)\n- **Afternoon**: Hobby or creative project (Free)\n\nGo to **Discover -> Sync Events** to get real local picks!`
+      content = `The catalog has no matching listings in this region. Here are general ideas, not catalog listings:\n\n## Saturday\n- **Morning**: Take a walk or work on a personal project\n- **Afternoon**: Visit a public library or community space\n- **Evening**: Cook a meal at home\n\n## Sunday\n- **Morning**: Explore a hobby\n- **Afternoon**: Plan a low-cost activity with friends`
     }
   } else if (intent === 'free_events') {
     const free = events.filter(e => e.isFree)
     if (free.length > 0) {
-      content = `Here are free events happening near you:\n\n`
+      content = `Here are free catalog listings for this region:\n\n`
       free.forEach(e => { content += `- **${e.title}** | ${e.location} | ${e.date}\n` })
-      content += `\nAll completely free — go enjoy!`
+      content += `\nThese catalog listings are marked free.`
     } else {
-      content = `No free events found in the current sync. Always-free ideas:\n\n- **Parks and trails** near you\n- **Library events** (talks, workshops, movie nights)\n- **Community festivals** — search "[your city] free events this weekend"\n\nSync events in **Discover -> Sync Events** and I will find real free picks!`
+      content = `No free catalog listings matched this request. General ideas, not catalog listings:\n\n- Check public parks or trails in your area\n- Check your local library's event calendar\n- Look for free community programs from a source you trust`
     }
   } else if (intent === 'budget_check') {
-    content = `**You have $${budgetLeft} left this week** (of your $${weeklyBudget} budget).\n\n`
+    content = `**You have ${budgetLeft} left this week** (of your ${weeklyBudget} budget).\n\n`
     if (hasEvents) {
-      const usd = (cost: string) => /^\$\d+(?:\.\d+)?$/.test(cost) ? Number(cost.slice(1)) : NaN
-      const affordable = events.filter(e => e.isFree || usd(e.cost) <= budgetLeft)
-      const overBudget = events.filter(e => usd(e.cost) > budgetLeft)
-      const notComparable = events.filter(e => !e.isFree && !Number.isFinite(usd(e.cost)))
+      const usd = (cost: string) => {
+        const amount = parseMockUsdCents(cost);
+        return amount !== null && amount >= BigInt(0) ? amount : null;
+      }
+      const affordable = events.filter(e => e.isFree || (usd(e.cost) !== null && usd(e.cost)! <= safeBudgetLeftCents))
+      const overBudget = events.filter(e => usd(e.cost) !== null && usd(e.cost)! > safeBudgetLeftCents)
+      const notComparable = events.filter(e => !e.isFree && usd(e.cost) === null)
       if (affordable.length > 0) {
         content += `**Within budget:**\n`
         affordable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
@@ -210,7 +137,7 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
         notComparable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
       }
     } else {
-      content += `With $${budgetLeft} you can comfortably do:\n- Free outdoor activities\n- A casual meal out (~$15-25)\n- A movie or event (~$10-20)\n\nSync events in **Discover -> Sync Events** to see real local options in your budget.`
+      content += `No catalog prices are available to compare with your remaining budget. You can browse the curated event catalog for listings with known prices.`
     }
   } else if (intent === 'recommendations') {
     if (hasEvents) {
@@ -218,23 +145,23 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
       events.slice(0, 5).forEach((e, i) => {
         content += `**${i + 1}. ${e.title}** — ${e.cost}\n${e.location} | ${e.date}\n\n`
       })
-      content += `All within your $${budgetLeft} remaining. Want a full day plan?`
+      content += `Review listing details and prices before deciding. Want a full day plan?`
     } else {
-      content = `Sync events in **Discover -> Sync Events** first, then ask me again and I will tailor recommendations to your interests and budget!`
+      content = `No matching listings are available in this catalog region. You can browse the catalog or ask for general activity ideas.`
     }
   } else if (intent === 'category_search') {
     const q       = userMsg.toLowerCase()
     const catHint = ['music', 'food', 'art', 'outdoor', 'sport', 'wellness', 'tech', 'family', 'social'].find(c => q.includes(c)) || 'local'
     if (hasEvents) {
-      content = `Here are **${catHint}** events near you:\n\n`
+      content = `Here are **${catHint}** catalog listings for this region:\n\n`
       events.slice(0, 5).forEach(e => { content += `- **${e.title}** — ${e.cost} | ${e.location} | ${e.date}\n` })
     } else {
-      content = `No ${catHint} events in your current sync. Head to **Discover -> Sync Events** to load fresh local events!`
+      content = `No ${catHint} catalog listings matched this request in the selected region.`
     }
   } else {
     content = hasEvents
-      ? `Happy to help! A couple of highlights near you right now:\n\n- **${events[0]?.title}** — ${events[0]?.cost} | ${events[0]?.date}\n${events[1] ? `- **${events[1].title}** — ${events[1].cost}\n` : ''}\nAsk me to plan your weekend, find free events, or check your budget!`
-      : `Happy to help plan your weekend! Ask me to build a plan, find free events, check your budget, or find something specific.\n\nTip: sync local events first via **Discover -> Sync Events** so I can give real, specific suggestions.`
+      ? `Happy to help! A couple of catalog listings:\n\n- **${events[0]?.title}** — ${events[0]?.cost} | ${events[0]?.date}\n${events[1] ? `- **${events[1].title}** — ${events[1].cost}\n` : ''}\nAsk me to plan your weekend, find free listings, or check your budget!`
+      : `Happy to help plan your weekend! Ask me to build a plan, find free listings, check your budget, or find something specific. I can use catalog listings when they are available; general ideas are not event listings.`
   }
 
   return { content, provider: 'mock' }
@@ -247,10 +174,11 @@ export async function generateAIResponse(
   console.log(`[AI Provider] Using: ${provider}`)
   try {
     switch (provider) {
-      case 'openai':  return await generateWithOpenAI(request)
-      case 'groq':    return await generateWithGroq(request)
-      case 'claude':  return await generateWithClaude(request)
-      case 'gemini':  return await generateWithGemini(request)
+      case 'openai':
+      case 'groq':
+      case 'claude':
+      case 'gemini':
+        throw new Error('Cloud AI providers are disabled for this build')
       case 'ollama':  return await generateWithOllama(request)
       case 'mock':
       default:        return await generateWithMock(request)

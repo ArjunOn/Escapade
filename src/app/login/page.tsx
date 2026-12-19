@@ -116,7 +116,7 @@ export default function LoginPage() {
 
         <div className="space-y-4">
           {[
-            { icon: MapPin,    text: "Real events from Eventbrite & Ticketmaster" },
+            { icon: MapPin,    text: "Browse the public event catalog as a guest" },
             { icon: Calendar,  text: "Budget-aware planning with weekly goals" },
             { icon: Sparkles,  text: "AI weekend planner tailored to your vibe" },
           ].map(item => (
@@ -133,7 +133,7 @@ export default function LoginPage() {
       {/* Bottom stats */}
       <div className="flex gap-8 relative z-10">
         {[
-          { value: "10+",  label: "Cities" },
+          { value: "Free", label: "Core features" },
           { value: "Free", label: "Always" },
           { value: "AI",   label: "Powered" },
         ].map(s => (
@@ -389,6 +389,12 @@ export default function LoginPage() {
               New to Escapade?{" "}
               <Link href="/signup" className="text-[var(--color-primary)] font-semibold hover:underline">
                 Create a free account
+              </Link>
+            </p>
+            <p className="text-center text-sm text-[var(--color-text-secondary)]">
+              Just looking around?{" "}
+              <Link href="/discover" className="text-[var(--color-primary)] font-semibold hover:underline">
+                Explore as a guest
               </Link>
             </p>
           </div>

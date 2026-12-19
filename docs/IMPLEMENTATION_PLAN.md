@@ -4,10 +4,10 @@ Execute dependency-ready slices under the owner's M0-M10 authorization. See DEVE
 
 | ID | Scope | Acceptance evidence |
 |---|---|---|
-| M0.01 | Inspect repo/branches/worktree | Actual commit and owner-approved branch; no lost work |
+| M0.01 | Inspect repo/branches/worktree | Actual commit and owner-authorized isolated branch; no lost work |
 | M0.02 | Inspect tool/dependency versions | Compatible Node/npm, lockfile, scripts, security risk list |
 | M0.03 | Review and install selected skills | Pinned sources, licenses, discovery confirmed |
-| M0.04 | Merge approved docs and rules | No overwrite, approval records and scope visible |
+| M0.04 | Reconcile approved docs and rules | Preserve product approval history; current owner authorization and scope visible |
 | M0.05 | Configure roles/workflows | Least privilege, no auto-run, role fallback documented |
 | M0.06 | Baseline checks | Actual exit codes and preexisting failures recorded |
 | M0.07 | Local isolated DB | Confirm target, synthetic data, restore procedure |
