@@ -170,6 +170,16 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Page.navigate', { url: origin + '/login' });
     await until(() => evaluate('location.pathname === "/login" && document.readyState === "complete"'));
 
+    // A click on a disabled button is silently ignored, so wait for the page to finish its last action.
+    async function clickWhenEnabled(button) {
+      await until(() => evaluate(`(() => {
+        const button = ${button};
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      })()`), 'enabled button ' + button);
+    }
+
     async function clickButton(text) {
       await until(() => evaluate(`(() => {
         const button = [...document.querySelectorAll('button')].find(node =>
@@ -1330,7 +1340,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`);
     const increaseGoal = `document.querySelector('button[aria-label="Increase progress for Save $100 for a weekend plan"]')`;
     const templateGoalCard = `(${increaseGoal}).closest("section")`;
-    await evaluate(`${increaseGoal}.click()`);
+    await clickWhenEnabled(increaseGoal);
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars") &&
       ${templateGoalCard}.textContent.includes("saved on this device")`), 'offline check-in is labeled as a local draft');
     assert.equal(await evaluate(`(async () => {
@@ -1355,11 +1365,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     })()`), 0, 'offline draft is not presented as a server update');
     await evaluate(`Object.defineProperty(navigator, "onLine", { configurable: true, value: true }); window.dispatchEvent(new Event("online"));`);
     const retryGoalSync = `[...${templateGoalCard}.querySelectorAll("button")].find(button => button.textContent === "Retry goal progress sync")`;
-    await until(() => evaluate(`window.goalSyncRejected === true && ${retryGoalSync}?.disabled === false`),
+    await until(() => evaluate(`window.goalSyncRejected === true && Boolean(${retryGoalSync})`),
       'draft survives a failed reconnect sync');
-    await evaluate(`${retryGoalSync}.click()`);
-    await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars") &&
-      !${templateGoalCard}.textContent.includes("saved on this device")`), 'retry replays and clears the local goal draft');
+    await until(() => evaluate(`(() => {
+      ${retryGoalSync}?.click();
+      return ${templateGoalCard}.textContent.includes("1 / 100 dollars") &&
+        !${templateGoalCard}.textContent.includes("saved on this device");
+    })()`), 'retry replays and clears the local goal draft');
     assert.equal(await evaluate(`(async () => {
       const { goals } = await (await fetch("/api/goals")).json();
       return goals.find(entry => entry.title === "Save $100 for a weekend plan").currentValue;
@@ -1374,14 +1386,14 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
         body: JSON.stringify({ currentValue: 4, expectedCurrentValue: 1, status: "active" }),
       }).then(result => result.status);
     })()`), 200);
-    await evaluate(`${increaseGoal}.click()`);
+    await clickWhenEnabled(increaseGoal);
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("2 / 100 dollars") &&
       ${templateGoalCard}.textContent.includes("Current saved progress: 4 / 100 dollars")`),
       'competing goal update is retained for explicit review');
     await clickButton('Discard device draft and use saved progress');
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("4 / 100 dollars") &&
       !${templateGoalCard}.textContent.includes("saved on this device")`), 'explicit discard loads the saved progress');
-    await evaluate(`${increaseGoal}.click()`);
+    await clickWhenEnabled(increaseGoal);
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("5 / 100 dollars")`),
       'check-in after conflict review advances the refreshed goal');
 
@@ -1396,11 +1408,11 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       };
     })()`);
     const deleteTemplateGoal = 'document.querySelector(\'button[aria-label="Delete Save $100 for a weekend plan"]\')';
-    await evaluate(`${deleteTemplateGoal}.click()`);
+    await clickWhenEnabled(deleteTemplateGoal);
     await until(() => evaluate('document.querySelector("[role=alert]")?.textContent.includes("Could not delete the goal")'),
       'failed deletion reports the error');
     assert.equal(await evaluate(`Boolean(${deleteTemplateGoal})`), true);
-    await evaluate(`${deleteTemplateGoal}.click()`);
+    await clickWhenEnabled(deleteTemplateGoal);
     await until(() => evaluate(`!${deleteTemplateGoal}`), 'retry removes the goal after the server confirms');
 
     assert.equal(await evaluate(`Boolean(${goal})`), false);
@@ -1973,6 +1985,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     });
     await openPlannerAs(0);
     console.log('Verified Chromium private group creation, invitation acceptance and confirmed departure.');
+    const accountIds = fixture.users.map(user => user.id);
     const discarded = fixture.users.map(user => ({ ...queued, subject: user.id, operationId: crypto.randomUUID() }));
     const queuedAvailabilityExport = {
       kind: 'availability', version: 1, subject: accountIds[0], operationId: 'availability-export-operation',
@@ -2015,6 +2028,20 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.ok((await queue()).some(row => row.operationId === queuedGoalProgressExport.operationId),
       'discarding activity requests preserves the separately queued goal progress draft');
     assert.ok((await queue()).some(row => row.operationId === discarded[1].operationId));
+    // Left in place, these drafts would conflict with saved settings and lock later settings checks.
+    await evaluate(`new Promise((resolve, reject) => {
+      const open = indexedDB.open("escapade-planner", 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction("pending", "readwrite");
+        for (const row of ${JSON.stringify([queuedAvailabilityExport, queuedPreferencesExport])}) {
+          tx.objectStore("pending").delete([row.subject, row.operationId]);
+        }
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    })`);
     const damagedPlannerEntry = { kind: 'create', version: 2, subject: fixture.users[0].id,
       operationId: 'future-planner-operation', title: 'Unsupported queue entry',
       startsAt: '2026-12-01T09:00:00.000Z', endsAt: '2026-12-01T10:00:00.000Z', timeZone: 'UTC' };
@@ -2035,14 +2062,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('window.damagedPlannerReplayCount'), 0,
       'unsupported planner queue entry is not sent to the API');
     await clickButton('Discard damaged update');
-    assert.equal(await evaluate('document.activeElement === document.querySelector("#synced-schedule h2")'), true,
+    await until(() => evaluate('document.activeElement === document.querySelector("#synced-schedule h2")'),
       'keyboard focus returns to the planner heading after a damaged update is removed');
     await until(async () => !(await queue()).some(row => row.operationId === damagedPlannerEntry.operationId),
       'unsupported planner queue entry can be discarded');
     assert.deepEqual(await fixture.verify(title, day), []);
     console.log('Verified Chromium account-scoped pending queue removal.');
     const browserState = 'JSON.parse(localStorage.getItem("escapade-v2-auth-storage")).state';
-    const accountIds = fixture.users.map(user => user.id);
     const emails = fixture.users.map(user => user.email);
     const distantEvent = 'http-itinerary-saved-far-away';
     await evaluate(`(() => {
@@ -2098,7 +2124,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`!document.querySelector("dialog") && document.activeElement === ${addListing}`),
       'Escape closes listing dialog and restores listing focus');
     async function saveCatalogListing() {
-      await evaluate(`${addListing}.click()`);
+      await clickWhenEnabled(addListing);
       await clickButton('Save listed event to synced planner');
       await until(() => evaluate('![...document.querySelectorAll("h3")].some(node => node.textContent === "Add to My Week")'),
         'synced catalog modal closed');
@@ -2126,7 +2152,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(catalogSlot.budget, null);
     assert.equal(catalogSlot.operationId, queuedListing.operationId);
     const beforeLocalSave = (await evaluate(browserState)).accounts[accountIds[0]];
-    await evaluate(`${addListing}.click()`);
+    await clickWhenEnabled(addListing);
     await until(() => evaluate('Boolean(document.querySelector("dialog[open]"))'), 'browser-only listing dialog opened');
     await evaluate(`(() => {
       const modal = document.querySelector("dialog[open]");
@@ -2151,7 +2177,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const removeSaved = 'document.querySelector(\'button[aria-label="Remove Synthetic art itinerary saved far away from saved events"]\')';
     await until(() => evaluate(`Boolean(${removeSaved})`), 'accessible remove action');
     if (initialTheme !== 'dark') await toggleTheme('dark');
-    await evaluate(`${removeSaved}.click()`);
+    await clickWhenEnabled(removeSaved);
     const savedNotice = '[...document.querySelectorAll("[role=status]")].find(node => node.textContent.includes("removed from saved"))';
     await until(() => evaluate(`Boolean(${savedNotice})`), 'saved-event removal announced');
     assert.ok(await accessibleNode('button', 'Dismiss notification'));
@@ -2407,6 +2433,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     await until(() => evaluate(`(${travelMode})?.value === "bicycle"`), 'cycling preference persists after navigation');
     await saveTravelMode('standard');
+    // Chromium only runs injected scripts while the Page domain is enabled.
+    await send('Page.enable');
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
       const original = window.fetch;
       window.availabilityFetchAudit = [];
@@ -2580,7 +2608,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`Boolean(${editBrowserBudget})`), 'browser budget edit available');
     const readBrowserAccount = async () => (await evaluate(browserState)).accounts[accountIds[0]];
     const priorBrowserBudget = (await readBrowserAccount()).weeklySavingsGoal;
-    await evaluate(`${editBrowserBudget}.click()`);
+    await clickWhenEnabled(editBrowserBudget);
     const budgetInput = `document.querySelector('input[aria-label="Browser weekly budget in USD"]')`;
     async function enterAmount(field, text) {
       await evaluate(`${field}.focus(); ${field}.select()`);
@@ -2588,12 +2616,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     }
     await enterAmount(budgetInput, '1e2');
     const saveBrowserBudget = `document.querySelector('button[aria-label="Save browser weekly budget"]')`;
-    await evaluate(`${saveBrowserBudget}.click()`);
+    await clickWhenEnabled(saveBrowserBudget);
     await until(() => evaluate('document.body.textContent.includes("Enter a nonnegative USD amount in dollars and cents.")'),
       'exponent budget rejected');
     assert.equal((await readBrowserAccount()).weeklySavingsGoal, priorBrowserBudget);
     await enterAmount(budgetInput, '123.45');
-    await evaluate(`${saveBrowserBudget}.click()`);
+    await clickWhenEnabled(saveBrowserBudget);
     await until(async () => (await readBrowserAccount()).weeklySavingsGoal === 123.45, 'exact browser budget saved');
     await clickButton('Add Expense');
     const expenseDialog = `document.querySelector('[aria-labelledby="browser-expense-heading"]')`;
