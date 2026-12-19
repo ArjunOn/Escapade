@@ -28,3 +28,5 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// Vercel Cron sends GET with "Authorization: Bearer $CRON_SECRET" and no body, so defaults apply.
+export { POST as GET };

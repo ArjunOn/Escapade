@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -835,6 +835,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     const archive = JSON.parse(accountFile);
     assert.equal(archive.profile.email, fixture.users[0].email);
     assert.equal(archive.slots.find(row => row.id === completionSlot.id).reflection, draft);
+    // The next download reuses this name; remove it so the wait cannot read the earlier file.
+    await rm(join(profile, 'escapade-account.json'));
     await fixture.withLargeArchive(async () => {
       await clickButton('Download all synced personal data');
       const completeFile = await until(() => readFile(join(profile, 'escapade-account.json'), 'utf8').catch(error => {
@@ -1320,6 +1322,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       window.fetch = (url, options) => {
         if (String(url).startsWith("/api/goals/") && options?.method === "PATCH") {
           window.fetch = send;
+          window.goalSyncRejected = true;
           return Promise.resolve(new Response(null, { status: 503 }));
         }
         return send(url, options);
@@ -1351,8 +1354,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       return goals.find(entry => entry.title === "Save $100 for a weekend plan").currentValue;
     })()`), 0, 'offline draft is not presented as a server update');
     await evaluate(`Object.defineProperty(navigator, "onLine", { configurable: true, value: true }); window.dispatchEvent(new Event("online"));`);
+    const retryGoalSync = `[...${templateGoalCard}.querySelectorAll("button")].find(button => button.textContent === "Retry goal progress sync")`;
+    await until(() => evaluate(`window.goalSyncRejected === true && ${retryGoalSync}?.disabled === false`),
+      'draft survives a failed reconnect sync');
+    await evaluate(`${retryGoalSync}.click()`);
     await until(() => evaluate(`${templateGoalCard}.textContent.includes("1 / 100 dollars") &&
-      !${templateGoalCard}.textContent.includes("saved on this device")`), 'reconnect replays and clears the local goal draft');
+      !${templateGoalCard}.textContent.includes("saved on this device")`), 'retry replays and clears the local goal draft');
     assert.equal(await evaluate(`(async () => {
       const { goals } = await (await fetch("/api/goals")).json();
       return goals.find(entry => entry.title === "Save $100 for a weekend plan").currentValue;

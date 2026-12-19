@@ -143,6 +143,7 @@ export default function DiscoverPage() {
 
   const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [freeOnly, setFreeOnly] = useState(false);
@@ -181,7 +182,8 @@ export default function DiscoverPage() {
     try {
       const res = await fetch(`/api/events?${p}`);
       if (res.ok) { const d = await res.json(); setEvents(d.events || []); }
-    } catch {}
+      setLoadFailed(!res.ok);
+    } catch { setLoadFailed(true); }
     finally { setLoading(false); }
   }, [freeOnly, maxCost, category, lat, lng]);
 
@@ -337,9 +339,9 @@ export default function DiscoverPage() {
       ) : (
         <div className="card p-12 text-center">
           <Compass className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
-          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">No events yet</h3>
+          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">{loadFailed ? "Events are unavailable" : "No events yet"}</h3>
           <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-            No catalog events match these filters.
+            {loadFailed ? "We couldn’t load events. Try again in a few minutes." : "No catalog events match these filters."}
           </p>
           <button onClick={fetchEvents} disabled={loading}
             className="btn-primary rounded-full px-5 py-2 text-sm flex items-center gap-2 mx-auto">

@@ -335,7 +335,8 @@ try {
   await request('', 'GET', '/api/v1/budgets', 401);
   const ingest = origin + '/api/events/ingest';
   const operator = { Authorization: 'Bearer synthetic-ingestion-token' };
-  assert.equal((await fetch(ingest, { headers: operator, signal: AbortSignal.timeout(15000) })).status, 405);
+  assert.equal((await fetch(ingest, { signal: AbortSignal.timeout(15000) })).status, 401);
+  assert.equal((await fetch(ingest, { headers: operator, signal: AbortSignal.timeout(15000) })).status, 503);
   await request(owner, 'POST', '/api/events/ingest', 401, {});
   const invalidIngestion = await fetch(ingest, {
     method: 'POST', headers: { ...operator, 'Content-Type': 'application/json' },

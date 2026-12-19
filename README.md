@@ -27,12 +27,12 @@ Live at: **[escapade-delta.vercel.app](https://escapade-delta.vercel.app)**
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 15 (App Router, TypeScript) |
+| Framework | Next.js 16 (App Router, TypeScript) |
 | Auth | Supabase Auth (email/password, session cookies via `@supabase/ssr`) |
 | Database | Supabase PostgreSQL + Prisma ORM |
 | State | Zustand (persisted, client-side) |
 | Styling | Tailwind CSS + CSS variables design system |
-| AI | Claude API (Anthropic) via `@anthropic-ai/sdk` |
+| AI | Built-in planner; cloud providers are disabled |
 | Events | Eventbrite API + Ticketmaster Discovery API |
 | Weather | Open-Meteo API (free, no API key) |
 | Geocoding | Nominatim / OpenStreetMap (free, no API key) |
@@ -126,7 +126,7 @@ Escapade uses **Supabase Auth** with email/password.
 
 ### Session Management
 - Sessions are maintained via HttpOnly cookies (`@supabase/ssr`)
-- `middleware.ts` silently refreshes tokens on every request
+- `src/proxy.ts` silently refreshes tokens on every request
 - `AuthContext` listens to `onAuthStateChange` and syncs with Zustand store
 
 ---
@@ -142,12 +142,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 DATABASE_URL=postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true
 DIRECT_URL=postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:5432/postgres
 
-# Event APIs
-EVENTBRITE_API_KEY=your-key
+# Event ingestion (off until a source is listed here and its key is set)
+ESCAPADE_EVENT_INGESTION_SOURCES=ticketmaster
 TICKETMASTER_API_KEY=your-key
-
-# AI
-ANTHROPIC_API_KEY=your-claude-api-key
+CRON_SECRET=a-long-random-string
 
 # App
 NEXT_PUBLIC_APP_URL=http://localhost:3000
@@ -163,8 +161,9 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 # Install dependencies
 npm install
 
-# Push Prisma schema to Supabase
-npm run db:push
+# Apply the migrations to your database. Do not use db:push on a hosted database:
+# it skips the migration that blocks public access to your tables.
+node --env-file=.env.local node_modules/prisma/build/index.js migrate deploy
 
 # Start dev server
 npm run dev
@@ -193,10 +192,15 @@ git push origin main
 ```
 
 ### Vercel Environment Variables
-Set all variables from `.env.local` in **Vercel → Project → Settings → Environment Variables**.
+Set all variables from `.env.local` in **Vercel → Project → Settings → Environment Variables**, then redeploy:
+
+- `NEXT_PUBLIC_APP_URL` must be the site's exact public address. Any other value, such as `http://localhost:3000`, makes every save request fail with `origin_denied`.
+- `DATABASE_URL` must use the pooler (port 6543) and end in `?pgbouncer=true`.
+
+Vercel does not run migrations. Run the `migrate deploy` command above when a release adds one. `GET /api/health` returns 200 once the site can reach its database.
 
 ### Cron Jobs
-`vercel.json` defines a daily event ingestion cron (Vercel Hobby plan allows 1 cron/day):
+`vercel.json` defines a daily event ingestion cron. Vercel authenticates it with `CRON_SECRET`:
 ```json
 {
   "crons": [{ "path": "/api/events/ingest", "schedule": "0 8 * * *" }]

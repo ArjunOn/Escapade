@@ -74,7 +74,12 @@ $check$;
 INSERT INTO "Goal" ("id", "userId", "title", "type", "targetValue", "unit", "updatedAt")
 VALUES ('goal-a', 'test-a', 'Synthetic goal', 'short_term', 1, 'events', CURRENT_TIMESTAMP);
 '@
-    Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--command', $fixture)
+    # Windows PowerShell 5.1 strips quotes from native arguments, so pass SQL as files.
+    $fixtureFile = Join-Path $runRoot 'fixture.sql'
+    Set-Content -LiteralPath $fixtureFile -Value $fixture -Encoding ascii
+    Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--file', $fixtureFile)
+    Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1',
+      '--file', 'tests/database-row-level-security.integration.sql')
     Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1', '--file', 'tests/database-budget.integration.sql')
     Invoke-Checked $psql @('-X', '--dbname', $databaseUrl, '--set', 'ON_ERROR_STOP=1',
       '--file', 'tests/database-group-report-policy.integration.sql')
@@ -93,7 +98,11 @@ WHERE "Goal"."id" = 'goal-a'
       WHERE "id" = 'expense-a' AND "amountMinor" = 9007199254740997
   );
 "@
-    $restored = Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--tuples-only', '--no-align', '--command', $query)
+    $queryFile = Join-Path $runRoot 'restore-query.sql'
+    Set-Content -LiteralPath $queryFile -Value $query -Encoding ascii
+    $restored = Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--tuples-only', '--no-align', '--file', $queryFile)
+    Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--set', 'ON_ERROR_STOP=1',
+      '--file', 'tests/database-row-level-security.integration.sql')
     if ($restored -cne 'Synthetic goal') { throw 'Restored fixture did not match' }
     Invoke-Checked $psql @('-X', '--dbname', $restoreUrl, '--set', 'ON_ERROR_STOP=1',
       '--file', 'tests/database-group-report-policy.integration.sql')
