@@ -1,0 +1,13 @@
+# Proposed project configuration: merge only after owner approval.
+# Start with no MCP servers, no hooks, no model pin and no paid service tier.
+# Do not combine default_permissions with legacy sandbox_mode settings.
+forced_login_method = "chatgpt"
+sandbox_mode = "read-only"
+approval_policy = "never"
+web_search = "disabled"
+
+[agents]
+max_concurrent_threads_per_session = 1
+
+# During G0 do not spawn agents at all. This is a concurrency cap, not a usage cap.
+# After G1, change permissions only for an explicitly approved task; see templates.

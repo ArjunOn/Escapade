@@ -1,0 +1,10 @@
+# INACTIVE: merge reviewed values only for one approved implementation task.
+# Do not copy over existing config blindly. Return to read-only for planning.
+forced_login_method = "chatgpt"
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+web_search = "disabled"
+[sandbox_workspace_write]
+network_access = false
+[agents]
+max_concurrent_threads_per_session = 1

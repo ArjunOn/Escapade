@@ -1,0 +1,17 @@
+# INACTIVE; no MCP needed for initial local audit. Review current provider docs.
+# Merge one approved server block into .codex/config.toml; configure auth separately.
+[mcp_servers.github_readonly]
+url = "https://api.githubcopilot.com/mcp/readonly"
+enabled = false
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.supabase_dev_readonly]
+url = "https://mcp.supabase.com/mcp?project_ref=REPLACE_WITH_DEV_PROJECT_REF&read_only=true"
+enabled = false
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.openai_docs]
+url = "https://developers.openai.com/mcp"
+enabled = false
+default_tools_approval_mode = "prompt"
+# Read-only endpoints are not a substitute for scoped credentials and tool allowlists.
