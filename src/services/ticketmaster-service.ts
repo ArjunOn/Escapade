@@ -53,8 +53,10 @@ export async function fetchTicketmasterEvents(params: {
   longitude?: number;
   radiusMiles?: number;
   daysAhead?: number;
+  countryCode?: string | null;
+  sort?: string;
 }): Promise<TicketmasterEvent[]> {
-  const { apiKey, city, latitude, longitude, radiusMiles = 25, daysAhead = 14 } = params;
+  const { apiKey, city, latitude, longitude, radiusMiles = 25, daysAhead = 14, countryCode = "US", sort = "date,asc" } = params;
 
   const startDate = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const endDate = new Date();
@@ -66,9 +68,9 @@ export async function fetchTicketmasterEvents(params: {
     startDateTime: startDate,
     endDateTime: endDateStr,
     size: String(PAGE_SIZE),
-    sort: "date,asc",
-    countryCode: "US",
+    sort,
   };
+  if (countryCode) queryParams.countryCode = countryCode;
 
   if (latitude !== undefined && longitude !== undefined) {
     queryParams.latlong = `${latitude},${longitude}`;

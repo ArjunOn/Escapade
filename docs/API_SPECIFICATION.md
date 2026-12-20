@@ -152,6 +152,10 @@ GET, POST and DELETE /api/v1/account/deletion-request require a verified session
 
 The workflow records and cancels requests. Fulfillment requires the account and identity deletion procedure, associated records and backup policy, and operational review before activation.
 
+## City search
+
+GET /api/locations?q= is public and returns up to five cities matching 2 to 100 characters (a city name, "city, state" or a ZIP code), each with `id`, `label`, `lat`, `lng` and `timeZone`. POST /api/locations accepts `{ "id": number }`, up to 1 KiB, and imports Ticketmaster's next 30 days within 50 miles of that city, returning `{ "found": number }`. The server looks the id up itself, so a caller cannot choose arbitrary coordinates. A successful import is reused for a day. Imports stop once 10,000 listings were added in a day or 150,000 are stored. Responses are 400 for invalid input, 404 for an unknown id, 413 for an oversized body, 502 when a provider fails or a cap is reached, and 503 when Ticketmaster ingestion is not enabled.
+
 ## Operator event ingestion
 
 POST /api/events/ingest requires the operator bearer token and accepts an optional JSON object. Supported overrides are lat and lng within geographic bounds, city up to 120 characters, radiusMiles from 1 to 100, and daysAhead from 1 to 90. Radius and horizon are whole numbers and default to 50 miles and 60 days. Omitting the body uses the configured defaults in code. Malformed or out-of-range input returns HTTP 400 before provider calls. GET behaves like a POST without a body, for the daily Vercel cron. Provider activation remains a separate release decision.

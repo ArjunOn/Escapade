@@ -90,7 +90,7 @@ Guest opens /discover or a signed-in user opens discovery/dashboard
   └── Refresh reloads the stored catalog; it does not contact an event provider
 ```
 
-Guest discovery uses a fixed curated region and exposes no saved-event, planner, profile-location, or budget data. Event ingestion is a separate operator-gated path; provider credentials, consent, privacy, freshness, and cost boundaries must be reviewed before provider activation. The local catalog and loopback fixtures do not imply live listings.
+Guest discovery starts in a fixed curated region, can be pointed at another city through `/api/locations`, and exposes no saved-event, planner, profile-location, or budget data. Event ingestion is a separate operator-gated path; provider credentials, consent, privacy, freshness, and cost boundaries must be reviewed before provider activation. The local catalog and loopback fixtures do not imply live listings.
 
 ---
 
@@ -150,7 +150,7 @@ On login: `setAuthUser(subject, email)` selects or creates data under the verifi
 | Decision | Tradeoff |
 |----------|----------|
 | Subject-keyed browser cache and versioned offline queues | Local continuity with explicit account scoping; the server remains the authorization boundary |
-| Stored catalog with separately gated ingestion | Guests can browse stored public records; no live provider request is implied |
+| Stored catalog with separately gated ingestion | Guests can browse stored public records; choosing a city imports it at most once a day, within a listing cap |
 | Local disposable PostgreSQL for development verification | Avoids production data and hosted-service cost; hosted environments require separate provisioning and approval |
 | Single `globals.css` design system | Easy to maintain, but couples pages to CSS classes |
 | Authenticated API routes resolve the verified session and owner for protected operations | Route coverage remains a release-review item; public endpoints must be explicitly identified |

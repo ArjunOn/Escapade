@@ -2054,3 +2054,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - `GET /api/events` gained `q`, `offset`, `from` and `to`. Discover uses them for search, dates and paging, and shows one card per show.
 - The first production import took 17 seconds and raised the live catalog from 48 to 530 events (50 miles, 60 days). All pages were photographed in both themes at 1440 and 390 pixels wide, with an automated contrast and overflow check.
 - Not covered: screen-reader testing, the operations pages by eye, and feeds that stop publishing (a failing feed is reported in the import result and the others continue).
+
+## City search checkpoint (2026-12-20)
+
+- Discover has a Location box beside the event search, for guests too. `/api/locations` finds cities through Open-Meteo's key-less geocoder and imports Ticketmaster's next 30 days around the chosen one. Event times then show in that city's time zone.
+- New listings are written in bulk. Against a local database, a first import of Chicago (999 listings) took 5 seconds and a repeat 19 ms.
+- Limits: other cities have Ticketmaster events only, up to 1,000 of the best known per city, and places Ticketmaster does not cover show none. Past listings are never removed, so a total cap protects the free database.

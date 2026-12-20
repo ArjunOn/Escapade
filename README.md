@@ -35,7 +35,7 @@ Live at: **[escapade-delta.vercel.app](https://escapade-delta.vercel.app)**
 | AI | Built-in planner; cloud providers are disabled |
 | Events | Eventbrite API + Ticketmaster Discovery API |
 | Weather | Open-Meteo API (free, no API key) |
-| Geocoding | Nominatim / OpenStreetMap (free, no API key) |
+| City search | Open-Meteo geocoding with GeoNames data (free for non-commercial use, no API key) |
 | Deployment | Vercel (Hobby plan) |
 | Icons | Lucide React |
 
@@ -152,7 +152,7 @@ CRON_SECRET=a-long-random-string
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-> **Note:** Weather (Open-Meteo) and geocoding (Nominatim) require no API keys.
+> **Note:** Weather and city search (both Open-Meteo) require no API keys.
 
 ---
 

@@ -701,6 +701,13 @@ try {
     'from=soon', 'to=2020-01-01', 'to=2999-01-01', 'category=' + 'a'.repeat(101)]) {
     await request('', 'GET', '/api/events?' + query, 400);
   }
+  for (const query of ['', '?q=a', '?q=' + 'a'.repeat(101)]) await request('', 'GET', '/api/locations' + query, 400);
+  for (const body of [{}, { id: '4887398' }, { id: -1 }, { lat: 1, lng: 1 }]) {
+    await request('', 'POST', '/api/locations', 400, body, sameOrigin);
+  }
+  await request('', 'POST', '/api/locations', 413, oversizedJsonBody(1024), sameOrigin);
+  await request('', 'POST', '/api/locations', 503, { id: 4887398 }, sameOrigin);
+  await request('', 'POST', '/api/locations', 403, { id: 4887398 }, { Origin: 'https://elsewhere.example' });
   const priceSearch = '/api/events?lat=34&lng=-118&days=90&category=Budget+filter+fixture&priceCurrency=USD';
   await request('', 'GET', priceSearch, 400);
   assert.deepEqual((await request('', 'GET', priceSearch + '&maxCost=15', 200)).events.map(event => event.id),

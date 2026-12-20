@@ -23,6 +23,9 @@ export interface IngestionParams {
   longitude: number;
   radiusMiles: number;
   daysAhead: number;
+  /** Ticketmaster only: null searches every country in range. */
+  countryCode?: string | null;
+  sort?: string;
 }
 
 export interface IngestionResult {
@@ -63,8 +66,24 @@ async function ingest<T extends { id: unknown }>(
         console.error(`[Ingestion] ${source} catalog update failed`);
       }
     };
-    for (let index = 0; index < events.length; index += WRITES_AT_ONCE) {
-      await Promise.all(events.slice(index, index + WRITES_AT_ONCE).map(store));
+    // New listings go in together, because a first import of a city would take most of a minute one by one.
+    const known = new Set((await prisma.externalEvent.findMany({
+      where: { sourceName: source, sourceId: { in: events.map(event => String(event.id)) } }, select: { sourceId: true },
+    })).map(row => row.sourceId));
+    const isNew = (event: T) => !known.has(String(event.id));
+    const rows = events.filter(isNew).map(map).filter(row => row !== null);
+    let remaining = events;
+    try {
+      const sourceCheckedAt = new Date();
+      await prisma.externalEvent.createMany({ data: rows.map(row => ({ ...row, sourceCheckedAt })), skipDuplicates: true });
+      const stored = new Set(rows.map(row => row.sourceId));
+      result.upserted += stored.size;
+      remaining = events.filter(event => !stored.has(String(event.id)));
+    } catch {
+      console.error(`[Ingestion] ${source} bulk insert failed; storing listings one by one`);
+    }
+    for (let index = 0; index < remaining.length; index += WRITES_AT_ONCE) {
+      await Promise.all(remaining.slice(index, index + WRITES_AT_ONCE).map(store));
     }
   } catch {
     result.errors++;

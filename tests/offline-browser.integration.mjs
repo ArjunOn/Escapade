@@ -167,6 +167,35 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('document.querySelector(\'a[href="/signup"]\')?.textContent.includes("Create a free account")'), true);
     assert.equal(await evaluate('document.querySelector(\'.app-topbar\')?.textContent.includes("Detroit")'), false);
     assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.eventSearches = [];
+      window.placeImports = [];
+      window.fetch = async (input, options) => {
+        const url = new URL(input, location.origin);
+        if (url.pathname === '/api/events') {
+          window.eventSearches.push(url.searchParams.get('lat'));
+          return Response.json({ events: window.placeImports.length ? [{ ...${JSON.stringify(fixture.savedListing)}, startDateTime: '2027-01-02T03:30:00.000Z' }] : [] });
+        }
+        if (url.pathname !== '/api/locations') return original(input, options);
+        if (options?.method === 'POST') { window.placeImports.push(JSON.parse(options.body).id); return Response.json({ found: 1 }); }
+        return Response.json({ places: [
+          { id: 1, label: 'Springfield, Missouri', lat: 37.2, lng: -93.3, timeZone: 'America/Chicago' },
+          { id: 2, label: 'Los Angeles, California', lat: 34.05, lng: -118.24, timeZone: 'America/Los_Angeles' },
+        ] });
+      };
+      document.querySelector('[role="combobox"][aria-label="Location"]').focus();
+    })()`);
+    await send('Input.insertText', { text: 'los' });
+    await until(() => evaluate('document.querySelectorAll(\'#location-options [role="option"]\').length === 2'), 'matching cities');
+    await press('ArrowDown', 'ArrowDown', 40);
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate('document.querySelector("main").textContent.includes("7:30 PM PST")'), 'events at the chosen city in its own time');
+    assert.deepEqual(await evaluate('window.placeImports'), [2]);
+    assert.equal(await evaluate('window.eventSearches.at(-1)'), '34.05');
+    assert.equal(await evaluate('document.querySelector(\'[aria-label="Location"]\').value'), 'Los Angeles, California');
+    await evaluate('document.querySelector(\'button[aria-label="Clear location"]\').click()');
+    await until(() => evaluate('window.eventSearches.at(-1) === "42.3314"'), 'clearing the city returns to the default region');
     await send('Page.navigate', { url: origin + '/events/' + encodeURIComponent(fixture.savedListing.id) });
     await until(() => evaluate(`document.querySelector('main h1')?.textContent === ${JSON.stringify(fixture.savedListing.title)}`),
       'guest opens an event page');

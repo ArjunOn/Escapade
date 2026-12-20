@@ -59,9 +59,9 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 
 **Approach:**
 - Active catalog records are stored in Postgres via Prisma and served by the public, bounded `/api/events` read route.
-- Discovery does not call Eventbrite, Ticketmaster, Google Places, or another live provider. Source and freshness labels describe the stored catalog records; provider activation remains separately gated.
+- Opening or filtering Discover reads stored records only. Choosing a city in the Location box imports Ticketmaster's next 30 days within 50 miles of it, at most once a day per city, and shows times in that city's time zone. The city is kept for the browser tab, not in the profile. Source and freshness labels describe the stored catalog records; provider activation remains separately gated.
 - The refresh control reloads the stored catalog. It does not trigger provider ingestion.
-- Guests use the fixed curated default region, do not need location permission, and do not see saved events, private activities, profile location, or budget information.
+- Guests start in the fixed curated default region, can choose a city, do not need location permission, and do not see saved events, private activities, profile location, or budget information.
 - Signed-in users can save catalog IDs in their account-scoped browser store and add listings to their owned planner.
 - Listed prices retain their currency; an absent price is not represented as free.
 

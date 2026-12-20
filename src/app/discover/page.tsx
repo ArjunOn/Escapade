@@ -5,6 +5,8 @@ import { compareCatalogPrices } from "@/lib/catalog-price";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import { formatLedgerAmount, minorToAmountInput, usdInputToMinor } from "@/lib/budget-display";
+import { LocationSearch } from "@/components/features/discovery/LocationSearch";
+import { readStoredPlace, type Place } from "@/lib/place-search";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
 import { useAuth } from "@/contexts/AuthContext";
 import type { CatalogEvent } from "@/lib/types/catalog";
@@ -37,6 +39,7 @@ const WHEN_OPTIONS = [
 ] as const;
 type When = typeof WHEN_OPTIONS[number]["value"];
 const PAGE_SIZE = 60;
+const PLACE_KEY = "escapade-discover-place"; // kept for this browser tab only
 
 // The weekend runs from Friday 5 PM to the end of Sunday, in the viewer's own time zone.
 function whenRange(when: When, now = new Date()) {
@@ -49,9 +52,9 @@ function whenRange(when: When, now = new Date()) {
   return { from: now, to: midnight(when === "week" ? 7 : 30) };
 }
 
-function EventGridCard({ event, onSave, saved, onAddToPlanner, allowPersonalActions, moreDates }: {
+function EventGridCard({ event, onSave, saved, onAddToPlanner, allowPersonalActions, moreDates, timeZone }: {
   event: CatalogEvent; onSave: () => void; saved: boolean; onAddToPlanner: () => void;
-  allowPersonalActions: boolean; moreDates: number;
+  allowPersonalActions: boolean; moreDates: number; timeZone?: string;
 }) {
   return (
     <div className="card card-interactive group relative flex flex-col overflow-hidden">
@@ -65,11 +68,11 @@ function EventGridCard({ event, onSave, saved, onAddToPlanner, allowPersonalActi
       )}
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-sm font-semibold text-[var(--color-primary)]"><CatalogDateTime startsAt={event.startDateTime} />
+        <p className="text-sm font-semibold text-[var(--color-primary)]"><CatalogDateTime startsAt={event.startDateTime} timeZone={timeZone} />
           {moreDates > 0 && ` + ${moreDates} more date${moreDates === 1 ? "" : "s"}`}</p>
         <h3 className="line-clamp-2 text-lg font-bold">
           {/* The stretched link makes the whole card open the details; the buttons sit above it. */}
-          <Link href={"/events/" + encodeURIComponent(event.id)} className="after:absolute after:inset-0 group-hover:underline">
+          <Link href={"/events/" + encodeURIComponent(event.id) + (timeZone ? "?" + new URLSearchParams({ tz: timeZone }) : "")} className="after:absolute after:inset-0 group-hover:underline">
             {event.title}
           </Link>
         </h3>
@@ -125,6 +128,11 @@ export default function DiscoverPage() {
   const [sortBy, setSortBy] = useState("date");
   const [showFilters, setShowFilters] = useState(false);
   const [plannerEvent, setPlannerEvent] = useState<CatalogEvent | null>(null);
+  const [place, setPlace] = useState<Place | null>(() =>
+    typeof window === "undefined" ? null : readStoredPlace(sessionStorage.getItem(PLACE_KEY)));
+  const [placeImport, setPlaceImport] = useState<"idle" | "loading" | "failed">("idle");
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  const latestPlace = useRef(place?.id);
 
   const currentWeek = useCurrentPlannerWeek();
   const budget = user ? summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek)) : null;
@@ -133,8 +141,8 @@ export default function DiscoverPage() {
   // Guest discovery uses the curated default region and never reads a persisted profile location.
   const profile = user ? userProfile : null;
   const coordinates = readProfileCoordinates(profile);
-  const lat = coordinates?.lat ?? DEFAULT_CATALOG_CENTER.lat;
-  const lng = coordinates?.lng ?? DEFAULT_CATALOG_CENTER.lng;
+  const lat = place?.lat ?? coordinates?.lat ?? DEFAULT_CATALOG_CENTER.lat;
+  const lng = place?.lng ?? coordinates?.lng ?? DEFAULT_CATALOG_CENTER.lng;
   const cityLabel = coordinates ? profile?.location || "Selected area" : "Curated catalog · default region";
 
   useEffect(() => {
@@ -180,7 +188,23 @@ export default function DiscoverPage() {
   useEffect(() => {
     void fetchEvents();
     return () => request.current?.abort();
-  }, [fetchEvents]);
+  }, [fetchEvents, catalogVersion]);
+
+  async function choosePlace(next: Place | null) {
+    latestPlace.current = next?.id;
+    setPlace(next);
+    setEvents([]);
+    setPlaceImport(next ? "loading" : "idle");
+    if (!next) { sessionStorage.removeItem(PLACE_KEY); return; }
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify(next));
+    const imported = await fetch("/api/locations", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: next.id }),
+    }).then(response => response.ok, () => false);
+    if (latestPlace.current !== next.id) return;
+    setPlaceImport(imported ? "idle" : "failed");
+    if (imported) setCatalogVersion(version => version + 1);
+  }
+  const searching = loading || placeImport === "loading";
 
   const filtered = [...events].sort((a, b) => {
       if (sortBy === "price_asc") return compareCatalogPrices(a, b, "asc");
@@ -213,8 +237,8 @@ export default function DiscoverPage() {
         <div>
           <h1 className="page-header">Discover Events</h1>
           <p className="page-subtitle">
-            {coordinates && <MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />}
-            {cityLabel} · {WHEN_OPTIONS.find(option => option.value === when)?.label}
+            {(place || coordinates) && <MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />}
+            {place?.label ?? cityLabel} · {WHEN_OPTIONS.find(option => option.value === when)?.label}
           </p>
         </div>
         <button onClick={() => void fetchEvents()} disabled={loading} className="btn-secondary">
@@ -237,6 +261,7 @@ export default function DiscoverPage() {
               </button>
             )}
           </div>
+          <LocationSearch place={place} onChange={next => void choosePlace(next)} />
           <button type="button" aria-expanded={showFilters} aria-controls={showFilters ? "discovery-filters" : undefined}
             onClick={() => setShowFilters(!showFilters)} className="btn-secondary">
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filters
@@ -284,11 +309,13 @@ export default function DiscoverPage() {
       </div>
 
       <p role="status" className="text-sm text-[var(--color-text-secondary)]">
-        {loading && !events.length ? "Loading…" : `${filtered.length}${hasMore ? "+" : ""} event${filtered.length !== 1 ? "s" : ""} found`}
+        {searching && !events.length ? (place ? `Finding events near ${place.label}…` : "Loading…") : `${filtered.length}${hasMore ? "+" : ""} event${filtered.length !== 1 ? "s" : ""} found`}
+        {placeImport === "loading" && events.length > 0 && " · checking for more"}
+        {placeImport === "failed" && " · We couldn’t check for new events here, so this shows the ones we already have."}
       </p>
 
       {/* Grid */}
-      {loading && !events.length ? (
+      {searching && !events.length ? (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {[1,2,3,4,5,6].map(i => (
             <div key={i} className="card h-80 animate-pulse bg-[var(--color-bg-alt)]" />
@@ -297,7 +324,7 @@ export default function DiscoverPage() {
       ) : filtered.length > 0 ? (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {[...shows.values()].map(({ event: ev, moreDates }) => (
-            <EventGridCard key={ev.id} event={ev} moreDates={moreDates}
+            <EventGridCard key={ev.id} event={ev} moreDates={moreDates} timeZone={place?.timeZone}
               saved={Boolean(user && savedEventIds.includes(ev.id))}
               allowPersonalActions={Boolean(user)}
               onSave={() => {
@@ -313,7 +340,7 @@ export default function DiscoverPage() {
           <Compass className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
           <h3 className="section-title mb-1">{loadFailed ? "Events are unavailable" : "No events yet"}</h3>
           <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-            {loadFailed ? "We couldn’t load events. Try again in a few minutes." : "No catalog events match these filters."}
+            {loadFailed ? "We couldn’t load events. Try again in a few minutes." : place ? `No events within 50 miles of ${place.label} match these filters.` : "No catalog events match these filters."}
           </p>
           <button onClick={() => void fetchEvents()} disabled={loading}
             className="btn-primary mx-auto">

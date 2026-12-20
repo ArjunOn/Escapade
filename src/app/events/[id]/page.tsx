@@ -1,6 +1,7 @@
 import { CatalogDateTime, CatalogPrice } from "@/components/features/events/CatalogDisplay";
 import { db } from "@/lib/db";
 import { eventSourceLabel, eventSourceMessage, eventSourceStatus, safeEventUrl } from "@/lib/event-source";
+import { isTimeZone } from "@/lib/place-search";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -10,6 +11,7 @@ import { toneStyle } from "@/lib/category-color";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tz?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -29,8 +31,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function EventPage({ params }: Props) {
+export default async function EventPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { tz } = await searchParams;
   const event = await db.externalEvent.findUnique({ where: { id } });
   if (!event) notFound();
   const imageUrl = safeEventUrl(event.imageUrl);
@@ -69,7 +72,8 @@ export default async function EventPage({ params }: Props) {
         <aside aria-label="Event details" className="card h-fit space-y-4 p-5">
           <div className="flex gap-3">
             <Calendar className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
-            <CatalogDateTime startsAt={event.startDateTime.toISOString()} endsAt={event.endDateTime?.toISOString()} detailed />
+            <CatalogDateTime startsAt={event.startDateTime.toISOString()} endsAt={event.endDateTime?.toISOString()} detailed
+              timeZone={isTimeZone(tz) ? tz : undefined} />
           </div>
           {(event.locationName || event.address) && (
             <div className="flex gap-3">
