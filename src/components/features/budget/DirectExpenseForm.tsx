@@ -63,16 +63,16 @@ export function DirectExpenseForm({ periodId, subject, currency, onSaved }: {
     <h3 className="font-semibold">Record a direct expense</h3>
     <fieldset disabled={locked} className="grid gap-2 sm:grid-cols-3">
       <label>Amount ({ledgerCurrencyUnit(currency)})
-        <input name="amount" required inputMode="decimal" className="block w-full rounded border px-2 py-1" />
+        <input name="amount" required inputMode="decimal" className="input-field block" />
       </label>
       <label>Expense date (UTC)
-        <input name="date" required type="date" className="block w-full rounded border px-2 py-1" />
+        <input name="date" required type="date" className="input-field block" />
       </label>
       <label>Description (optional)
-        <input name="description" maxLength={160} className="block w-full rounded border px-2 py-1" />
+        <input name="description" maxLength={160} className="input-field block" />
       </label>
       <label>Category (optional)
-        <input name="category" maxLength={60} className="block w-full rounded border px-2 py-1" />
+        <input name="category" maxLength={60} className="input-field block" />
       </label>
     </fieldset>
     {error && <p role="alert">{error}</p>}

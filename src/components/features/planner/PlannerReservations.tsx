@@ -144,11 +144,11 @@ export function PlannerReservations({ subject }: { subject: string }) {
     {page?.canHold && <form onSubmit={requestHold} className="space-y-2">
       <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">
         <label>Internal inventory code
-          <input name="inventoryCode" required maxLength={100} className="block rounded border px-2 py-1"
+          <input name="inventoryCode" required maxLength={100} className="input-field block w-auto"
             value={inventoryCode} onChange={event => setInventoryCode(event.target.value)} />
         </label>
         <label>Places
-          <input type="number" min={1} max={100} step={1} required className="block w-24 rounded border px-2 py-1"
+          <input type="number" min={1} max={100} step={1} required className="input-field block w-24"
             value={quantity} onChange={event => setQuantity(event.target.value)} />
         </label>
         <button type="submit" className="btn-primary">Request hold</button>

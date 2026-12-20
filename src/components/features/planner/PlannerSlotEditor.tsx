@@ -43,14 +43,14 @@ export function PlannerSlotEditor({ slot, busy, onSave, onClose }: {
   return <form aria-label="Edit synced activity" onSubmit={submit} className="space-y-2 rounded-lg border p-3 text-sm">
     <h3 className="font-semibold">Edit synced activity</h3>
     <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">
-      <label>Activity title<input className="block w-full rounded border px-2" required maxLength={160} value={title}
+      <label>Activity title<input className="input-field block" required maxLength={160} value={title}
         readOnly={Boolean(slot.customActivityId)} onChange={event => setTitle(event.target.value)} /></label>
-      <label>Date<input className="block w-full rounded border px-2" required type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
-      <label>Start time<input className="block w-full rounded border px-2" required type="time" value={time} onChange={event => setTime(event.target.value)} /></label>
-      <label>Duration (minutes)<input className="block w-full rounded border px-2" required inputMode="decimal" value={duration} onChange={event => setDuration(event.target.value)} /></label>
-      <label>Time zone<input className="block w-full rounded border px-2" required maxLength={80} value={timeZone} onChange={event => setTimeZone(event.target.value)} /></label>
+      <label>Date<input className="input-field block" required type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
+      <label>Start time<input className="input-field block" required type="time" value={time} onChange={event => setTime(event.target.value)} /></label>
+      <label>Duration (minutes)<input className="input-field block" required inputMode="decimal" value={duration} onChange={event => setDuration(event.target.value)} /></label>
+      <label>Time zone<input className="input-field block" required maxLength={80} value={timeZone} onChange={event => setTimeZone(event.target.value)} /></label>
       {matches.length > 1 && <label>Repeated local time
-        <select className="block w-full rounded border px-2" required value={occurrence} onChange={event => setOccurrence(event.target.value)}>
+        <select className="input-field block" required value={occurrence} onChange={event => setOccurrence(event.target.value)}>
           <option value="">Choose an occurrence</option>
           {matches.map(value => <option key={value} value={value}>{value}</option>)}
         </select>

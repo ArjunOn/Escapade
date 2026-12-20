@@ -133,14 +133,14 @@ export function BudgetCommitments({ periodId, currency, onChange }: {
           <label className="block text-sm">Amount paid ({ledgerCurrencyUnit(currency)})
             <input name="amount" required inputMode="decimal" disabled={busy}
               defaultValue={minorToAmountInput(action.row.amountMinor, currency)}
-              className="block w-full rounded border border-[var(--color-border)] px-2 py-1" />
+              className="input-field block" />
           </label>
           <label className="block text-sm">Expense date (UTC)
-            <input name="date" type="date" required disabled={busy} className="block w-full rounded border border-[var(--color-border)] px-2 py-1" />
+            <input name="date" type="date" required disabled={busy} className="input-field block" />
           </label>
           <label className="block text-sm">Settlement category (optional)
             <input name="category" maxLength={60} disabled={busy}
-              className="block w-full rounded border border-[var(--color-border)] px-2 py-1" />
+              className="input-field block" />
           </label>
         </div>}
         <div className="flex flex-wrap gap-2">

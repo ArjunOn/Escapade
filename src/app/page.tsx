@@ -16,53 +16,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Calendar, MapPin, Clock, DollarSign, Zap, ChevronRight,
-  Plus, Compass, TrendingUp, Star, ArrowRight, CheckCircle2,
-  Sparkles, RefreshCw
+  Calendar, ChevronRight, Plus, Compass, Star, ArrowRight, CheckCircle2, Sparkles, RefreshCw
 } from "lucide-react";
 import { LoginModal } from "@/components/features/auth/LoginModal";
+import { EventArt } from "@/components/features/events/EventArt";
+import { categoryColor } from "@/lib/category-color";
 import { cn } from "@/lib/utils";
-import Image from "next/image";
 import { format, isToday, isTomorrow, isThisWeek, parseISO } from "date-fns";
 import { DEFAULT_CATALOG_CENTER, readProfileCoordinates } from "@/lib/catalog-location";
-
-// ─── Category color map (GCal-style) ──────────────────────────────────────────
-const CATEGORY_COLORS: Record<string, string> = {
-  "Music":          "#e91e63",
-  "Sports & Fitness":"#f57c00",
-  "Arts":           "#00838f",
-  "Food & Drink":   "#e64a19",
-  "Community":      "#7b1fa2",
-  "Outdoor":        "#2e7d32",
-  "Tech":           "#1565c0",
-  "Family":         "#f9a825",
-  "Wellness":       "#388e3c",
-  "Social":         "#7b1fa2",
-  "Events":         "#1a73e8",
-  "default":        "#5f6368",
-};
-
-function getCategoryColor(category?: string | null) {
-  if (!category) return CATEGORY_COLORS.default;
-  for (const [key, val] of Object.entries(CATEGORY_COLORS)) {
-    if (category.toLowerCase().includes(key.toLowerCase())) return val;
-  }
-  return CATEGORY_COLORS.default;
-}
-
-function getCategoryChipClass(category?: string | null): string {
-  const c = (category || "").toLowerCase();
-  if (c.includes("music"))   return "chip-music";
-  if (c.includes("outdoor") || c.includes("nature")) return "chip-outdoor";
-  if (c.includes("sport"))   return "chip-sports";
-  if (c.includes("social") || c.includes("community")) return "chip-social";
-  if (c.includes("food"))    return "chip-food";
-  if (c.includes("art"))     return "chip-arts";
-  if (c.includes("wellness") || c.includes("health")) return "chip-wellness";
-  if (c.includes("tech"))    return "chip-tech";
-  if (c.includes("family"))  return "chip-family";
-  return "chip-other";
-}
 
 function formatEventDate(dt: string | Date): string {
   const d = typeof dt === "string" ? parseISO(dt) : dt;
@@ -76,111 +37,42 @@ function formatEventDate(dt: string | Date): string {
 function getGreeting(name?: string): string {
   const h = new Date().getHours();
   const first = name ? name.split(" ")[0] : "there";
-  if (h < 12) return `Good morning, ${first} ☀️`;
-  if (h < 17) return `Good afternoon, ${first} 👋`;
-  return `Good evening, ${first} 🌙`;
+  if (h < 12) return `Good morning, ${first}`;
+  if (h < 17) return `Good afternoon, ${first}`;
+  return `Good evening, ${first}`;
 }
 
 // ─── Event Card Component ─────────────────────────────────────────────────────
 function EventCard({ event, onSave, saved }: { event: CatalogEvent; onSave?: () => void; saved?: boolean }) {
-  const color = getCategoryColor(event.category || event.sourceName);
   return (
-    <div
-      className="event-card card card-interactive p-3.5 flex gap-3.5"
-      style={{ "--event-color": color } as React.CSSProperties}
-    >
-      {event.imageUrl ? (
-        <Image
-          src={event.imageUrl}
-          alt={event.title}
-          width={56}
-          height={56}
-          unoptimized
-          className="w-14 h-14 rounded-xl object-cover flex-shrink-0"
-        />
-      ) : (
-        <div
-          className="w-14 h-14 rounded-xl flex-shrink-0 flex items-center justify-center"
-          style={{ background: color + "15" }}
-        >
-          <Compass className="w-6 h-6" style={{ color }} />
-        </div>
-      )}
-      <div className="flex-1 min-w-0">
-        <h4 className="text-sm font-semibold text-[var(--color-text-primary)] truncate leading-snug">
-          <Link href={"/events/" + encodeURIComponent(event.id)} className="hover:underline">
+    <div className="card card-interactive relative flex gap-4 p-3">
+      <EventArt event={event} className="h-24 w-24 flex-shrink-0 rounded-xl sm:w-32" />
+      <div className="min-w-0 flex-1 space-y-1 py-0.5">
+        <p className="text-sm font-semibold text-[var(--color-primary)]">{formatEventDate(event.startDateTime)}</p>
+        <h3 className="line-clamp-2 text-base font-bold">
+          <Link href={"/events/" + encodeURIComponent(event.id)} className="after:absolute after:inset-0 hover:underline">
             {event.title}
           </Link>
-        </h4>
-        <div className="flex items-center gap-1 mt-1 text-[11px] text-[var(--color-text-secondary)]">
-          <Clock className="w-3 h-3 flex-shrink-0" />
-          <span>{formatEventDate(event.startDateTime)}</span>
-        </div>
-        {event.locationName && (
-          <div className="flex items-center gap-1 mt-0.5 text-[11px] text-[var(--color-text-secondary)]">
-            <MapPin className="w-3 h-3 flex-shrink-0" />
-            <span className="truncate">{event.locationName}</span>
-          </div>
-        )}
-        <div className="flex items-center justify-between mt-2">
-          <span className={cn("event-chip text-[10px]", getCategoryChipClass(event.category))}>
-            {event.category || event.sourceName}
-          </span>
-          <span className={cn(
-            "text-xs font-bold",
-            event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-secondary)]"
-          )}>
-            <CatalogPrice price={event} />
-          </span>
-        </div>
+        </h3>
+        <p className="truncate text-sm text-[var(--color-text-secondary)]">
+          {event.locationName && `${event.locationName} · `}<CatalogPrice price={event} />
+        </p>
       </div>
       {onSave && (
-        <button
-          type="button"
-          aria-label={"Save " + event.title}
-          aria-pressed={saved}
-          onClick={e => { e.stopPropagation(); onSave(); }}
-          className={cn(
-            "self-start p-1.5 rounded-full transition-all",
-            saved
-              ? "text-yellow-500 bg-yellow-50 scale-110"
-              : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] hover:text-yellow-400"
-          )}
-        >
-          <Star className="w-4 h-4" fill={saved ? "currentColor" : "none"} />
+        <button type="button" aria-label={"Save " + event.title} aria-pressed={saved} onClick={onSave}
+          className={cn("btn-icon relative z-10", saved && "bg-[var(--color-sun)] text-[var(--color-on-sun)]")}>
+          <Star className="h-5 w-5" fill={saved ? "currentColor" : "none"} />
         </button>
       )}
     </div>
   );
 }
 
-// ─── Stat Card ────────────────────────────────────────────────────────────────
-function StatCard({ icon: Icon, label, value, sub, color = "#1a73e8" }: {
-  icon: React.ElementType; label: string; value: string; sub?: string; color?: string;
-}) {
-  return (
-    <div className="card p-4 hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
-      <div className="flex items-start justify-between mb-3">
-        <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center"
-          style={{ background: color + "15" }}
-        >
-          <Icon className="w-4.5 h-4.5" style={{ color }} />
-        </div>
-      </div>
-      <p className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">{value}</p>
-      <p className="text-xs font-semibold text-[var(--color-text-secondary)] mt-0.5">{label}</p>
-      {sub && <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">{sub}</p>}
-    </div>
-  );
-}
-
 // ─── Activity Row ─────────────────────────────────────────────────────────────
 function ActivityRow({ activity }: { activity: Activity }) {
-  const color = getCategoryColor(activity.category);
   return (
     <div className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] transition-colors">
-      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
+      <div className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ background: categoryColor(activity.category) }} />
       <div className="flex-1 min-w-0">
         <p className={cn("text-sm font-medium", activity.completed ? "line-through text-[var(--color-text-muted)]" : "text-[var(--color-text-primary)]")}>
           {activity.title}
@@ -234,7 +126,7 @@ export default function Dashboard() {
     const controller = new AbortController();
     async function fetchNearby(key: string) {
       try {
-        const params = new URLSearchParams({ lat: String(userLat), lng: String(userLng), days: "14", limit: "6" });
+        const params = new URLSearchParams({ lat: String(userLat), lng: String(userLng), radius: "50", days: "14", limit: "6" });
         const res = await fetch("/api/events?" + params, { signal: controller.signal });
         const events = res.ok ? (await res.json())?.events : null;
         if (controller.signal.aborted) return;
@@ -285,9 +177,8 @@ export default function Dashboard() {
   if (!userProfile) return null;
 
   return (
-    <div className="space-y-6 animate-fade-up">
-      {/* Greeting Header */}
-      <div className="flex items-start justify-between">
+    <div className="space-y-8 animate-fade-up">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="page-header">{getGreeting(userProfile.name)}</h1>
           <p className="page-subtitle">
@@ -296,85 +187,65 @@ export default function Dashboard() {
               : "Your plan and the curated event catalog"}
           </p>
         </div>
-        <Link href="/discover"
-          className="hidden md:flex items-center gap-2 btn-primary text-sm rounded-full px-4 py-2">
-          <Plus className="w-4 h-4" /> Find Events
-        </Link>
+        <Link href="/discover" className="btn-primary"><Compass className="h-4 w-4" aria-hidden="true" /> Find Events</Link>
       </div>
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={DollarSign} label="Budget remaining" value={formatUsdAmount(budgetRemaining)}
-          sub={`of ${formatUsdAmount(weeklySavingsGoal)} this week`} color="#1a73e8" />
-        <StatCard icon={Calendar} label="Browser activities" value={String(upcomingActivities.length)}
-          sub="upcoming this week" color="#e91e63" />
-        <StatCard icon={TrendingUp} label="Spent so far" value={formatUsdAmount(totalSpent)}
-          sub={`${budgetPct.toFixed(0)}% of budget`} color="#f57c00" />
-        <StatCard icon={Zap} label={eventCountLabel} value={eventsLoading ? "..." : nearbyUnavailable ? "—" : String(nearbyEvents.length)}
-          sub="in the next 14 days" color="#34a853" />
-      </div>
-
-      {/* Budget Progress Bar */}
-      <div className="card p-4">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-[var(--color-text-primary)]">Weekly Budget</span>
-          <span className="text-sm text-[var(--color-text-secondary)]">{formatUsdAmount(totalSpent)} / {formatUsdAmount(weeklySavingsGoal)}</span>
-        </div>
-        <div className="h-2 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-700"
-            style={{
+      {/* This week: money left leads, the other figures follow */}
+      <section aria-label="This week" className="card grid gap-6 p-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:items-center">
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-base">Weekly Budget</h2>
+            <Link href="/budget" className="link text-sm">Manage</Link>
+          </div>
+          <p className="mt-1">
+            <span className="font-display text-4xl font-extrabold">{formatUsdAmount(budgetRemaining)}</span>{" "}
+            <span className="text-[var(--color-text-secondary)]">left of {formatUsdAmount(weeklySavingsGoal)}</span>
+          </p>
+          <div className="meter mt-3">
+            <div style={{
               width: `${budgetPct}%`,
-              background: budgetPct > 90 ? "var(--color-error)" : budgetPct > 70 ? "var(--color-warning)" : "var(--color-primary)"
-            }}
-          />
+              background: budgetPct > 90 ? "var(--color-error)" : budgetPct > 70 ? "var(--color-warning)" : "var(--color-primary)",
+            }} />
+          </div>
+          {budgetPct > 90 && <p className="mt-2 text-sm font-semibold text-[var(--color-text-error)]">Almost at your limit</p>}
         </div>
-        <div className="flex justify-between mt-1">
-          <span className="text-xs text-[var(--color-text-muted)]">
-            {budgetPct > 90 ? "⚠️ Almost at limit" : `${formatUsdAmount(budgetRemaining)} remaining`}
-          </span>
-          <Link href="/budget" className="text-xs text-[var(--color-primary)] font-medium">Manage →</Link>
-        </div>
-      </div>
+        <dl className="grid grid-cols-3 gap-4 md:border-l md:border-[var(--color-border)] md:pl-6">
+          {[
+            { label: "Spent so far", value: formatUsdAmount(totalSpent) },
+            { label: "Browser activities", value: String(upcomingActivities.length) },
+            { label: eventCountLabel, value: eventsLoading ? "…" : nearbyUnavailable ? "—" : String(nearbyEvents.length) },
+          ].map(stat => (
+            <div key={stat.label} className="flex flex-col-reverse justify-end">
+              <dt className="text-sm text-[var(--color-text-secondary)]">{stat.label}</dt>
+              <dd className="font-display text-2xl font-bold">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {/* Picked For You — personalised scored recommendations */}
       {scoredEvents.length > 0 && (
-        <div className="space-y-3">
+        <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
-              <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Picked For You</h2>
-            </div>
-            <Link href="/discover" className="text-xs text-[var(--color-primary)] font-medium flex items-center gap-1">
-              See all <ChevronRight className="w-3 h-3" />
-            </Link>
+            <h2>Picked For You</h2>
+            <Link href="/discover" className="link flex items-center gap-1 text-sm">See all <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {scoredEvents.map((ev) => {
-              const color = getCategoryColor(ev.category);
-              return (
-                <Link key={ev.id} href={"/events/" + encodeURIComponent(ev.id)} aria-label={ev.title}
-                  className="block card card-interactive p-3 space-y-2"
-                  style={{ "--event-color": color } as React.CSSProperties}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={cn("event-chip text-[10px]", getCategoryChipClass(ev.category))}>
-                      {ev.category || "Event"}
-                    </span>
-                    <span className={cn("text-xs font-semibold flex-shrink-0", ev.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-secondary)]")}>
-                      <CatalogPrice price={ev} />
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-[var(--color-text-primary)] line-clamp-2 leading-snug">{ev.title}</p>
-                  <p className="text-xs text-[var(--color-text-muted)] truncate">{ev.reason}</p>
-                  <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
-                    <Clock className="w-3 h-3 flex-shrink-0" />
-                    <span>{format(ev.startDateTime instanceof Date ? ev.startDateTime : new Date(ev.startDateTime), "EEE, MMM d")}</span>
-                  </div>
-                </Link>
-              );
-            })}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {scoredEvents.map(ev => (
+              <Link key={ev.id} href={"/events/" + encodeURIComponent(ev.id)} aria-label={ev.title}
+                className="card card-interactive flex flex-col overflow-hidden">
+                <EventArt event={ev} className="h-32 w-full" />
+                <span className="flex flex-1 flex-col gap-1 p-4">
+                  <span className="text-sm font-semibold text-[var(--color-primary)]">
+                    {format(new Date(ev.startDateTime), "EEE, MMM d")} · <CatalogPrice price={ev} />
+                  </span>
+                  <span className="line-clamp-2 font-display font-bold leading-snug">{ev.title}</span>
+                  <span className="line-clamp-2 text-sm text-[var(--color-text-secondary)]">{ev.reason}</span>
+                </span>
+              </Link>
+            ))}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Two-column layout */}
@@ -382,14 +253,14 @@ export default function Dashboard() {
         {/* Left: Events */}
         <div className="lg:col-span-3 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
+            <h2>
               {profileCoordinates ? "Events Near You" : "Curated Catalog Events"}
             </h2>
             <div className="flex items-center gap-2">
-              <button type="button" aria-label={refreshEventLabel} onClick={() => setNearbyRefresh(value => value + 1)} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
-                <RefreshCw className={cn("w-4 h-4 text-[var(--color-text-muted)]", eventsLoading && "animate-spin")} />
+              <button type="button" aria-label={refreshEventLabel} onClick={() => setNearbyRefresh(value => value + 1)} className="btn-icon">
+                <RefreshCw className={cn("h-4 w-4", eventsLoading && "animate-spin")} />
               </button>
-              <Link href="/discover" className="text-xs text-[var(--color-primary)] font-medium flex items-center gap-1">
+              <Link href="/discover" className="link flex items-center gap-1 text-sm">
                 See all <ChevronRight className="w-3 h-3" />
               </Link>
             </div>
@@ -426,7 +297,7 @@ export default function Dashboard() {
               <p className="text-sm text-[var(--color-text-secondary)] mb-4">
                 Try a wider area or different dates in Discover.
               </p>
-              <a href="/discover" className="btn-primary rounded-full px-5 py-2 text-sm inline-flex items-center gap-2">
+              <a href="/discover" className="btn-primary">
                 <Compass className="w-4 h-4" /> Go to Discover
               </a>
             </div>
@@ -436,8 +307,8 @@ export default function Dashboard() {
         {/* Right: My Week */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[var(--color-text-primary)]">My Week</h2>
-            <Link href="/planner" className="text-xs text-[var(--color-primary)] font-medium flex items-center gap-1">
+            <h2>My Week</h2>
+            <Link href="/planner" className="link flex items-center gap-1 text-sm">
               Open planner <ChevronRight className="w-3 h-3" />
             </Link>
           </div>
@@ -454,7 +325,7 @@ export default function Dashboard() {
               <div className="p-6 text-center">
                 <Calendar className="w-8 h-8 text-[var(--color-text-muted)] mx-auto mb-2" />
                 <p className="text-sm text-[var(--color-text-secondary)] mb-3">No browser activities planned this week</p>
-                <Link href="/planner" className="btn-ghost text-xs rounded-full px-3 py-1.5 inline-flex items-center gap-1">
+                <Link href="/planner" className="btn-ghost">
                   <Plus className="w-3 h-3" /> Add activity
                 </Link>
               </div>
@@ -469,16 +340,13 @@ export default function Dashboard() {
           <DashboardSyncedGoals key={"goals-" + user.id} subject={user.id} />
 
           {/* Quick AI suggestion */}
-          <div className="card p-4 border-[var(--color-primary)] border-opacity-30 bg-[var(--color-primary-light)]">
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
-              <span className="text-xs font-semibold text-[var(--color-primary)]">AI Planner</span>
-            </div>
-            <p className="text-sm text-[var(--color-text-secondary)] mb-3">
+          <div className="sunset rounded-[var(--radius-lg)] p-5 pb-24">
+            <h2 className="flex items-center gap-2 text-lg"><Sparkles className="h-5 w-5" aria-hidden="true" /> AI Planner</h2>
+            <p className="mb-4 mt-1 max-w-sm text-sm text-white/90">
               Let AI build a weekend draft from your budget, interests, and available catalog listings.
             </p>
-            <Link href="/ai" className="flex items-center gap-2 text-sm font-medium text-[var(--color-primary)]">
-              Plan my weekend <ArrowRight className="w-4 h-4" />
+            <Link href="/ai" className="btn-primary bg-[var(--color-sun)] text-[var(--color-on-sun)] hover:bg-white">
+              Plan my weekend <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -488,205 +356,57 @@ export default function Dashboard() {
 }
 
 // ─── Landing Page (unauthenticated) ──────────────────────────────────────────
+const landingPoints = [
+  { title: "Find what’s on", text: "Concerts, markets, talks and tours from public listings, each with its source and when it was last checked." },
+  { title: "Keep it in budget", text: "Set a weekly amount and see which events fit before you commit to anything." },
+  { title: "Draft a weekend", text: "Give the AI planner your free time and budget. It suggests a plan from real listings for you to approve." },
+  { title: "Follow through", text: "Set goals, check in at events and keep a journal of the weekends you want to remember." },
+];
+
 function LandingPage({ onLogin, isLoginOpen, onLoginClose }: {
   onLogin: () => void; isLoginOpen: boolean; onLoginClose: () => void;
 }) {
-  const features = [
-    { icon: Compass,   color: "#1a73e8", title: "Explore Event Listings",   desc: "Browse public catalog listings with source and freshness details." },
-    { icon: DollarSign,color: "#34a853", title: "Budget-Aware Planning",    desc: "Set a weekly budget and instantly see which events fit — no mental math required." },
-    { icon: Sparkles,  color: "#e91e63", title: "AI Weekend Planner",       desc: "Turn your free time and budget into a draft using available catalog listings." },
-    { icon: Star,      color: "#f57c00", title: "Goals & Progress Tracking", desc: "Set short and long-term experience goals, check in at events, and track your progress." },
-  ];
-
-  const mockEvents = [
-    { title: "Community art walk", cat: "Arts",    cost: "Free", color: "#e91e63", time: "Sat · 11:00 AM" },
-    { title: "Cooking workshop",   cat: "Food",    cost: "$12",  color: "#e64a19", time: "Sat · 2:00 PM" },
-    { title: "Park nature loop",   cat: "Outdoor", cost: "Free", color: "#f57c00", time: "Sun · 9:00 AM"  },
-  ];
-
   return (
-    <div className="max-w-5xl mx-auto space-y-20 py-10 px-2">
-
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <div className="text-center space-y-6 animate-fade-up">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-bold tracking-wide">
-          <Zap className="w-3.5 h-3.5" />
-          Free · Guest catalog browsing · No location permission
-        </div>
-
-        <div className="space-y-3">
-          <h1 className="text-5xl md:text-6xl font-bold text-[var(--color-text-primary)] leading-[1.1] tracking-tight">
-            Stop scrolling.
-          </h1>
-          <h1 className="text-5xl md:text-6xl font-bold leading-[1.1] tracking-tight gradient-text">
-            Start exploring.
-          </h1>
-        </div>
-
-        <p className="text-lg text-[var(--color-text-secondary)] max-w-lg mx-auto leading-relaxed">
-          Explore public event listings, plan a weekend, and keep track of spending — all in one place.
+    <div className="space-y-14">
+      <section className="sunset rounded-[28px] px-6 pb-56 pt-14 text-center sm:px-12 sm:pb-72 sm:pt-20">
+        <h1 className="mx-auto max-w-3xl text-5xl font-extrabold sm:text-7xl">Stop scrolling. Start exploring.</h1>
+        <p className="mx-auto mt-5 max-w-xl text-lg text-white/90">
+          See what’s happening near Detroit, plan a weekend around it, and keep track of what you spend.
         </p>
-
-        <div className="flex gap-3 justify-center pt-2 flex-wrap">
-          <Link
-            href="/signup"
-            className="btn-primary rounded-full px-8 py-3.5 text-sm font-bold shadow-lg"
-          >
-            Get started — it&apos;s free
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/discover" className="btn-primary min-h-12 bg-[var(--color-sun)] px-6 text-[var(--color-on-sun)] hover:bg-white">
+            <Compass className="h-5 w-5" aria-hidden="true" /> See what’s on
           </Link>
-          <button
-            onClick={onLogin}
-            className="rounded-full px-8 py-3.5 text-sm font-semibold border-2 border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)] hover:border-[var(--color-text-muted)] transition-all"
-          >
-            Sign in
-          </button>
+          <Link href="/signup" className="btn-secondary min-h-12 border-white/70 bg-[#3d1437] px-6 text-white hover:bg-[#64204f]">
+            Create a free account
+          </Link>
         </div>
+      </section>
 
-        <p className="text-xs text-[var(--color-text-muted)]">
-          Browse the catalog as a guest. Sign in to save events and manage your plan.
-        </p>
-      </div>
-
-      {/* ── App preview mockup ─────────────────────────────────────────────── */}
-      <div className="relative mx-auto max-w-2xl animate-fade-up animate-stagger-2">
-        {/* Glow behind */}
-        <div
-          className="absolute -inset-6 -z-10 rounded-[32px] blur-3xl opacity-25"
-          style={{ background: "linear-gradient(135deg, #1a73e8 0%, #7c3aed 50%, #e91e63 100%)" }}
-        />
-
-        <div className="card overflow-hidden shadow-xl">
-          {/* Topbar */}
-          <div className="flex items-center gap-2 px-4 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-            <div className="w-6 h-6 rounded-lg bg-[var(--color-primary)] flex items-center justify-center">
-              <Compass className="w-3.5 h-3.5 text-white" />
-            </div>
-            <span className="text-xs font-bold text-[var(--color-text-primary)]">Escapade</span>
-            <div className="flex-1" />
-            <div className="text-[10px] px-2.5 py-1 rounded-full bg-[var(--color-bg-alt)] text-[var(--color-text-muted)] font-medium">
-              Sample plan
-            </div>
-          </div>
-
-          {/* Dashboard content */}
-          <div className="p-5 bg-[var(--color-bg)] space-y-4">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-[var(--color-text-primary)]">Good evening, Alex 🌙</p>
-              <span className="text-[10px] text-[var(--color-text-muted)]">Friday, Jul 14</span>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { label: "Budget left",  value: "$47",      color: "#1a73e8" },
-                { label: "Planned",      value: "3 events", color: "#e91e63" },
-                { label: "Spent",        value: "$53",      color: "#f57c00" },
-                { label: "Planned",      value: "3",        color: "#34a853" },
-              ].map(s => (
-                <div key={s.label} className="card p-2.5 text-center">
-                  <p className="text-base font-bold" style={{ color: s.color }}>{s.value}</p>
-                  <p className="text-[9px] text-[var(--color-text-muted)] mt-0.5 leading-tight">{s.label}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Budget bar */}
-            <div className="card p-3 space-y-1.5">
-              <div className="flex justify-between text-[10px]">
-                <span className="font-medium text-[var(--color-text-secondary)]">Weekly Budget</span>
-                <span className="text-[var(--color-text-muted)]">$53 / $100</span>
-              </div>
-              <div className="h-1.5 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
-                <div className="h-full w-[53%] rounded-full bg-[var(--color-primary)]" />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Illustration · not live listings</p>
-              {mockEvents.map(ev => (
-                <div
-                  key={ev.title}
-                  className="event-card card p-2.5 flex items-center gap-3"
-                  style={{ "--event-color": ev.color } as React.CSSProperties}
-                >
-                  <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                    style={{ background: ev.color + "18" }}
-                  >
-                    <Star className="w-4 h-4" style={{ color: ev.color }} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-[var(--color-text-primary)] truncate">{ev.title}</p>
-                    <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{ev.time}</p>
-                  </div>
-                  <span
-                    className="text-[11px] font-bold flex-shrink-0"
-                    style={{ color: ev.cost === "Free" ? "#34a853" : ev.color }}
-                  >
-                    {ev.cost}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Features grid ─────────────────────────────────────────────────── */}
-      <div className="space-y-6">
-        <div className="text-center">
-          <h2 className="text-3xl font-bold text-[var(--color-text-primary)] tracking-tight">
-            Everything you need for a great weekend
-          </h2>
-          <p className="text-[var(--color-text-secondary)] mt-2 text-base">
-            Built for people who want to get out more, spend smarter, and plan less.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {features.map((f, i) => (
-            <div
-              key={f.title}
-              className={`card p-6 space-y-4 card-interactive animate-fade-up`}
-              style={{ animationDelay: `${i * 0.07}s` }}
-            >
-              <div
-                className="w-12 h-12 rounded-2xl flex items-center justify-center"
-                style={{ background: f.color + "15" }}
-              >
-                <f.icon className="w-6 h-6" style={{ color: f.color }} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-[var(--color-text-primary)]">{f.title}</h3>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1.5 leading-relaxed">{f.desc}</p>
-              </div>
+      <section>
+        <h2 className="text-3xl font-extrabold">Everything you need for a great weekend</h2>
+        <dl className="mt-6 grid gap-x-12 gap-y-8 sm:grid-cols-2">
+          {landingPoints.map(point => (
+            <div key={point.title} className="border-t-2 border-[var(--color-primary)] pt-4">
+              <dt className="font-display text-xl font-bold">{point.title}</dt>
+              <dd className="mt-1.5 max-w-[48ch] text-[var(--color-text-secondary)]">{point.text}</dd>
             </div>
           ))}
+        </dl>
+      </section>
+
+      <section className="card flex flex-wrap items-center justify-between gap-5 p-7">
+        <div>
+          <h2 className="text-2xl">Ready to own your weekends?</h2>
+          <p className="mt-1 text-[var(--color-text-secondary)]">
+            Core features are free. Browse without an account or a location permission.
+          </p>
         </div>
-      </div>
-
-      {/* ── Social proof strip ─────────────────────────────────────────────── */}
-      <div className="card p-8 text-center bg-gradient-to-br from-[var(--color-primary-light)] to-[var(--color-surface)]">
-        <p className="text-sm font-medium text-[var(--color-text-secondary)]">
-          Core features are free · Browse without a location permission · Sign in for personal plans
-        </p>
-      </div>
-
-      {/* ── Bottom CTA ─────────────────────────────────────────────────────── */}
-      <div className="text-center space-y-5 py-4">
-        <h2 className="text-3xl font-bold text-[var(--color-text-primary)] tracking-tight">
-          Ready to own your weekends?
-        </h2>
-        <p className="text-[var(--color-text-secondary)]">
-          Join weekend planners already using Escapade — set up takes 2 minutes.
-        </p>
-        <Link
-          href="/signup"
-          className="inline-flex items-center gap-2 btn-primary rounded-full px-10 py-4 text-sm font-bold shadow-lg"
-        >
-          Start planning for free <ArrowRight className="w-4 h-4" />
-        </Link>
-        <p className="text-xs text-[var(--color-text-muted)]">No credit card required · Cancel anytime</p>
-      </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/signup" className="btn-primary">Get started</Link>
+          <button type="button" onClick={onLogin} className="btn-secondary">Sign in</button>
+        </div>
+      </section>
 
       <LoginModal isOpen={isLoginOpen} onClose={onLoginClose} />
     </div>

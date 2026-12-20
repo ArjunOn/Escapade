@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 
 export async function invalidateProviderEventCheck(
   db: Pick<PrismaClient, "externalEvent">,
-  sourceName: "eventbrite" | "ticketmaster",
+  sourceName: string,
   sourceId: unknown,
 ) {
   if (typeof sourceId !== "string" || !sourceId.trim()) return;

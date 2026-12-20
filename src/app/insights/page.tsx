@@ -15,29 +15,26 @@ import {
 } from "recharts";
 import { format, parseISO, startOfWeek, isSameMonth } from "date-fns";
 import { getLocalGamificationSummary } from "@/services/gamification-service";
+import { categoryColor } from "@/lib/category-color";
 import { cn } from "@/lib/utils";
 
-function StatTile({ icon: Icon, label, value, sub, color = "#1a73e8" }: {
-  icon: React.ElementType; label: string; value: string; sub?: string; color?: string;
+function StatTile({ icon: Icon, label, value, sub, tone }: {
+  icon: React.ElementType; label: string; value: string; sub?: string; tone: string;
 }) {
   return (
     <div className="card p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: color + "18" }}>
-          <Icon className="w-4 h-4" style={{ color }} />
-        </div>
-        <span className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wide">{label}</span>
-      </div>
-      <p className="text-2xl font-semibold text-[var(--color-text-primary)]">{value}</p>
+      <p className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-secondary)]">
+        <Icon className="h-4 w-4" style={{ color: `var(--color-${tone})` }} aria-hidden="true" /> {label}
+      </p>
+      <p className="mt-2 font-display text-3xl font-extrabold">{value}</p>
       {sub && <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{sub}</p>}
     </div>
   );
 }
 
-const CAT_COLORS = [
-  "#1a73e8","#e91e63","#34a853","#f57c00","#7b1fa2",
-  "#00838f","#fbbc04","#ea4335","#546e7a",
-];
+const tooltipStyle = {
+  background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: 12, color: "var(--color-text-primary)",
+};
 
 export default function InsightsPage() {
   const { user, loading } = useAuth();
@@ -101,20 +98,20 @@ function AccountInsights() {
       {/* Stat tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile icon={CheckCircle2} label="Completion" value={`${completionRate}%`}
-          sub={`${activities.filter(a=>a.completed).length}/${activities.length} done`} color="#34a853" />
+          sub={`${activities.filter(a=>a.completed).length}/${activities.length} done`} tone="wellness" />
         <StatTile icon={DollarSign} label="Total spent" value={formatUsdAmount(totalSpent)}
-          sub={`goal: ${formatUsdAmount(weeklySavingsGoal)}/wk`} color="#ea4335" />
+          sub={`goal: ${formatUsdAmount(weeklySavingsGoal)}/wk`} tone="food" />
         <StatTile icon={Flame} label="Streak" value={`${gamification.streak} wks`}
-          sub="planning streak" color="#f57c00" />
+          sub="planning streak" tone="sports" />
         <StatTile icon={Trophy} label="Score" value={`${gamification.weekendScore}/100`}
-          sub="weekend score" color="#fbbc04" />
+          sub="weekend score" tone="family" />
       </div>
 
       {/* Score + Badges row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Score visual */}
         <div className="card p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Weekend Score</h3>
+          <h3 className="section-title">Weekend Score</h3>
           <div className="relative h-3 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
             <div className="h-full rounded-full transition-all duration-1000"
               style={{
@@ -127,26 +124,23 @@ function AccountInsights() {
               }} />
           </div>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            {gamification.weekendScore >= 70 ? "🎉 Great week!" :
-             gamification.weekendScore >= 40 ? "👍 Keep going!" : "💪 Get started!"}
+            {gamification.weekendScore >= 70 ? "Great week!" :
+             gamification.weekendScore >= 40 ? "Keep going!" : "Plan something to get started."}
           </p>
         </div>
 
         {/* Badges */}
         <div className="card p-5 space-y-3 lg:col-span-2">
-          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Badges</h3>
+          <h3 className="section-title">Badges</h3>
           <div className="grid grid-cols-3 gap-3">
             {gamification.badges.map(badge => (
               <div key={badge.id}
                 className={cn("p-3 rounded-xl text-center border transition-all",
                   badge.unlocked
-                    ? "border-[var(--color-warning)] bg-yellow-50"
-                    : "border-[var(--color-border)] bg-[var(--color-bg-alt)] opacity-50"
+                    ? "border-[var(--color-warning)] bg-[var(--color-bg-alt)]"
+                    : "border-[var(--color-border)] bg-[var(--color-bg-alt)] opacity-70"
                 )}>
-                <div className="text-xl mb-1">
-                  {badge.id === "explorer" ? "🧭" :
-                   badge.id === "budget-master" ? "💰" : "📅"}
-                </div>
+                <Trophy aria-hidden="true" className={cn("mx-auto mb-1 h-6 w-6", badge.unlocked ? "text-[var(--color-text-warning)]" : "text-[var(--color-text-muted)]")} />
                 <p className={cn("text-xs font-semibold",
                   badge.unlocked ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-muted)]")}>
                   {badge.label}
@@ -161,16 +155,16 @@ function AccountInsights() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatTile icon={Calendar} label="This month"
           value={String(thisMonthActivities.length)}
-          sub="activities planned" color="#1a73e8" />
+          sub="activities planned" tone="primary" />
         <StatTile icon={Target} label="Completed"
           value={String(thisMonthActivities.filter(a => a.completed).length)}
-          sub="this month" color="#34a853" />
+          sub="this month" tone="wellness" />
         <StatTile icon={Star} label="Saved events"
           value={String(savedEventIds.length)}
-          sub="starred to try" color="#fbbc04" />
+          sub="starred to try" tone="family" />
         <StatTile icon={Zap} label="Weekends logged"
           value={String(history.length)}
-          sub="mission history" color="#7b1fa2" />
+          sub="mission history" tone="social" />
       </div>
 
       {/* Charts */}
@@ -178,15 +172,15 @@ function AccountInsights() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {categoryData.length > 0 && (
             <div className="card p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Spending by Category</h2>
+              <h2 className="section-title">Spending by Category</h2>
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={categoryData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(v: number) => [`$${v}`, "Spent"]} />
+                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: "var(--color-text-secondary)" }} />
+                  <YAxis tick={{ fontSize: 12, fill: "var(--color-text-secondary)" }} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--color-bg-hover)" }} formatter={(v: number) => [`$${v}`, "Spent"]} />
                   <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                    {categoryData.map((_, i) => (
-                      <Cell key={i} fill={CAT_COLORS[i % CAT_COLORS.length]} />
+                    {categoryData.map((entry, i) => (
+                      <Cell key={i} fill={categoryColor(entry.name)} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -196,15 +190,15 @@ function AccountInsights() {
 
           {weeklySpend.length > 0 && (
             <div className="card p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Weekly Spending</h2>
+              <h2 className="section-title">Weekly Spending</h2>
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={weeklySpend} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f3f4" />
-                  <XAxis dataKey="week" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(v: number) => [`$${v}`, "Spent"]} />
-                  <Line type="monotone" dataKey="amount" stroke="#1a73e8" strokeWidth={2}
-                    dot={{ fill: "#1a73e8", r: 4 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                  <XAxis dataKey="week" tick={{ fontSize: 12, fill: "var(--color-text-secondary)" }} />
+                  <YAxis tick={{ fontSize: 12, fill: "var(--color-text-secondary)" }} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--color-bg-hover)" }} formatter={(v: number) => [`$${v}`, "Spent"]} />
+                  <Line type="monotone" dataKey="amount" stroke="var(--color-primary)" strokeWidth={2}
+                    dot={{ fill: "var(--color-primary)", r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -212,17 +206,17 @@ function AccountInsights() {
 
           {activityBreakdown.length > 0 && (
             <div className="card p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Activities by Category</h2>
-              <ResponsiveContainer width="100%" height={200}>
+              <h2 className="section-title">Activities by Category</h2>
+              <ResponsiveContainer width="100%" height={240}>
                 <PieChart>
                   <Pie data={activityBreakdown} dataKey="value" cx="50%" cy="50%"
                     outerRadius={80} label={({ name, value }) => `${name} (${value})`}
                     labelLine={false}>
-                    {activityBreakdown.map((_, i) => (
-                      <Cell key={i} fill={CAT_COLORS[i % CAT_COLORS.length]} />
+                    {activityBreakdown.map((entry, i) => (
+                      <Cell key={i} fill={categoryColor(entry.name)} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--color-bg-hover)" }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -230,7 +224,7 @@ function AccountInsights() {
 
           {history.length > 0 && (
             <div className="card p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Mission History</h2>
+              <h2 className="section-title">Mission History</h2>
               <div className="space-y-2 max-h-48 overflow-y-auto">
                 {history.map(h => (
                   <div key={h.id} className="flex items-center justify-between py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)]">
@@ -264,7 +258,7 @@ function AccountInsights() {
       ) : (
         <div className="card p-10 text-center">
           <BarChart2 className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
-          <h3 className="text-sm font-medium text-[var(--color-text-primary)] mb-1">Nothing to show yet</h3>
+          <h3 className="section-title mb-1">Nothing to show yet</h3>
           <p className="text-sm text-[var(--color-text-secondary)]">
             Add activities, log expenses, and complete your week to see insights here.
           </p>

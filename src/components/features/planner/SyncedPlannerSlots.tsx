@@ -19,7 +19,7 @@ type Slot = { id: string; title: string; startsAt: string; endsAt: string; timeZ
   revision: number; customActivityId?: string | null;
   budget: { amountMinor: string; currency: string; settled: boolean } | null };
 type SlotPage = { slots: Slot[]; nextCursor: string | null };
-const field = "w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-sm";
+const field = "input-field";
 const endpoint = "/api/v1/planner/slots";
 
 export function SyncedPlannerSlots({ subject, from, to }: { subject: string; from: string; to: string }) {
@@ -386,7 +386,7 @@ export function SyncedPlannerSlots({ subject, from, to }: { subject: string; fro
         {slots.length > 0 && <>
           <label className="flex items-center gap-2 text-sm">Calendar reminders
             <select value={calendarReminder} onChange={event => setCalendarReminder(event.target.value)}
-              disabled={exporting} className="rounded border px-2 py-1">
+              disabled={exporting} className="input-field w-auto">
               <option value="">None</option>
               <option value="15">15 minutes before</option>
               <option value="30">30 minutes before</option>

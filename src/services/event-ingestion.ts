@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 /**
  * Event Ingestion Service
  * Orchestrates fetching from all sources and upserting into DB.
@@ -5,6 +7,8 @@
 
 import { fetchEventbriteEvents, mapEventbriteToExternalEvent } from "./eventbrite-service";
 import { fetchTicketmasterEvents, mapTicketmasterToExternalEvent } from "./ticketmaster-service";
+import { fetchLocalFeedEvents, mapLocalFeedEvent } from "./local-feed-service";
+import { localEventFeeds } from "../lib/local-event-feeds";
 import { invalidateProviderEventCheck } from "../lib/provider-event-verification";
 
 // We use a dynamic import for Prisma to avoid edge runtime issues
@@ -14,11 +18,11 @@ async function getPrisma() {
 }
 
 export interface IngestionParams {
-  city?: string;
-  latitude?: number;
-  longitude?: number;
-  radiusMiles?: number;
-  daysAhead?: number;
+  city: string;
+  latitude: number;
+  longitude: number;
+  radiusMiles: number;
+  daysAhead: number;
 }
 
 export interface IngestionResult {
@@ -28,101 +32,59 @@ export interface IngestionResult {
   errors: number;
 }
 
-async function ingestEventbriteEvents(params: IngestionParams, apiKey: string): Promise<IngestionResult> {
-  const result: IngestionResult = { source: "eventbrite", fetched: 0, upserted: 0, errors: 0 };
+type CatalogRow = Omit<Prisma.ExternalEventCreateInput, "sourceCheckedAt">;
+const WRITES_AT_ONCE = 5;
 
-  if (params.latitude === undefined || params.longitude === undefined) {
-    console.warn("[Ingestion] Eventbrite requires lat/lng");
-    return result;
-  }
-
+async function ingest<T extends { id: unknown }>(
+  source: string, load: () => Promise<T[]>, map: (event: T) => CatalogRow | null,
+): Promise<IngestionResult> {
+  const result: IngestionResult = { source, fetched: 0, upserted: 0, errors: 0 };
   try {
-    const events = await fetchEventbriteEvents({
-      apiKey,
-      latitude: params.latitude,
-      longitude: params.longitude,
-      radiusMiles: params.radiusMiles,
-      daysAhead: params.daysAhead,
-    });
-
+    const events = await load();
     result.fetched = events.length;
     const prisma = await getPrisma();
-
-    for (const event of events) {
+    const store = async (event: T) => {
       try {
-        const catalogEvent = mapEventbriteToExternalEvent(event);
-        if (!catalogEvent) {
-          await invalidateProviderEventCheck(prisma, "eventbrite", event.id);
+        const row = map(event);
+        if (!row) {
+          await invalidateProviderEventCheck(prisma, source, String(event.id));
           result.errors++;
-          continue;
+          return;
         }
-        const mapped = { ...catalogEvent, sourceCheckedAt: new Date() };
+        const checked = { ...row, sourceCheckedAt: new Date() };
         await prisma.externalEvent.upsert({
-          where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
-          create: mapped,
-          update: mapped,
+          where: { sourceId_sourceName: { sourceId: row.sourceId, sourceName: row.sourceName } },
+          create: checked,
+          update: checked,
         });
         result.upserted++;
       } catch {
         result.errors++;
-        console.error("[Ingestion] Eventbrite catalog update failed");
+        console.error(`[Ingestion] ${source} catalog update failed`);
       }
+    };
+    for (let index = 0; index < events.length; index += WRITES_AT_ONCE) {
+      await Promise.all(events.slice(index, index + WRITES_AT_ONCE).map(store));
     }
   } catch {
     result.errors++;
-    console.error("[Ingestion] Eventbrite fetch failed");
+    console.error(`[Ingestion] ${source} fetch failed`);
   }
-
   return result;
 }
 
-async function ingestTicketmasterEvents(params: IngestionParams, apiKey: string): Promise<IngestionResult> {
-  const result: IngestionResult = { source: "ticketmaster", fetched: 0, upserted: 0, errors: 0 };
-
-  try {
-    const events = await fetchTicketmasterEvents({
-      apiKey,
-      city: params.city,
-      latitude: params.latitude,
-      longitude: params.longitude,
-      radiusMiles: params.radiusMiles,
-      daysAhead: params.daysAhead,
-    });
-
-    result.fetched = events.length;
-    const prisma = await getPrisma();
-
-    for (const event of events) {
-      try {
-        const catalogEvent = mapTicketmasterToExternalEvent(event);
-        if (!catalogEvent) {
-          await invalidateProviderEventCheck(prisma, "ticketmaster", event.id);
-          result.errors++;
-          continue;
-        }
-        const mapped = { ...catalogEvent, sourceCheckedAt: new Date() };
-        await prisma.externalEvent.upsert({
-          where: { sourceId_sourceName: { sourceId: mapped.sourceId, sourceName: mapped.sourceName } },
-          create: mapped,
-          update: mapped,
-        });
-        result.upserted++;
-      } catch {
-        result.errors++;
-        console.error("[Ingestion] Ticketmaster catalog update failed");
-      }
-    }
-  } catch {
-    result.errors++;
-    console.error("[Ingestion] Ticketmaster fetch failed");
-  }
-
-  return result;
-}
-
-export function ingestConfiguredSources(params: IngestionParams, keys: { eventbrite?: string; ticketmaster?: string }) {
-  const requests: Promise<IngestionResult>[] = [];
-  if (keys.eventbrite) requests.push(ingestEventbriteEvents(params, keys.eventbrite));
-  if (keys.ticketmaster) requests.push(ingestTicketmasterEvents(params, keys.ticketmaster));
-  return Promise.all(requests);
+export async function ingestConfiguredSources(
+  params: IngestionParams, sources: { eventbrite?: string; ticketmaster?: string; local?: boolean },
+) {
+  const { eventbrite, ticketmaster, local } = sources;
+  const { latitude, longitude, radiusMiles, daysAhead } = params;
+  const results: IngestionResult[] = [];
+  if (eventbrite) results.push(await ingest("eventbrite",
+    () => fetchEventbriteEvents({ apiKey: eventbrite, latitude, longitude, radiusMiles, daysAhead }), mapEventbriteToExternalEvent));
+  if (ticketmaster) results.push(await ingest("ticketmaster",
+    () => fetchTicketmasterEvents({ apiKey: ticketmaster, ...params }), mapTicketmasterToExternalEvent));
+  // Sources take turns at the database, but the feeds are small and slow to answer, so they load together.
+  if (local) results.push(...await Promise.all(localEventFeeds.map(feed => ingest(feed.host,
+    () => fetchLocalFeedEvents(feed, daysAhead), event => mapLocalFeedEvent(event, feed)))));
+  return results;
 }

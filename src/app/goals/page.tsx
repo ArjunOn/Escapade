@@ -19,11 +19,11 @@ import type { GoalProgressReplayResult, QueuedGoalProgress } from "@/lib/planner
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const CATEGORIES = [
-  { value: "events",      label: "Events",      icon: Calendar,   color: "#1a73e8" },
-  { value: "budget",      label: "Budget",      icon: DollarSign, color: "#34a853" },
-  { value: "exploration", label: "Exploration", icon: Compass,    color: "#f57c00" },
-  { value: "wellness",    label: "Wellness",    icon: Heart,      color: "#e91e63" },
-  { value: "social",      label: "Social",      icon: Users,      color: "#7b1fa2" },
+  { value: "events",      label: "Events",      icon: Calendar,   color: "var(--color-primary)" },
+  { value: "budget",      label: "Budget",      icon: DollarSign, color: "var(--color-family)" },
+  { value: "exploration", label: "Exploration", icon: Compass,    color: "var(--color-sports)" },
+  { value: "wellness",    label: "Wellness",    icon: Heart,      color: "var(--color-wellness)" },
+  { value: "social",      label: "Social",      icon: Users,      color: "var(--color-social)" },
 ];
 
 const UNITS = ["events", "check-ins", "dollars", "categories", "neighborhoods", "days"];
@@ -54,7 +54,7 @@ function GoalCard({ goal, busy, pending, pendingNotice, savedCurrentValue, onDel
   onRetry: (entry: QueuedGoalProgress) => void;
   onDiscardDraft: (entry: QueuedGoalProgress) => void;
 }) {
-  const cat = CAT_INFO[goal.category ?? ""] ?? { color: "#9aa0a6", icon: Target };
+  const cat = CAT_INFO[goal.category ?? ""] ?? { color: "var(--color-other)", icon: Target };
   const CatIcon = cat.icon ?? Target;
   const pct = progressPct(goal);
   const done = goal.status === "completed" || pct >= 100;
@@ -63,9 +63,9 @@ function GoalCard({ goal, busy, pending, pendingNotice, savedCurrentValue, onDel
     <section aria-label={goal.title} className={cn("card p-4 space-y-3 transition-all", done && "opacity-80")}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ background: cat.color + "18" }}>
-            <CatIcon className="w-4 h-4" style={{ color: cat.color }} />
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 tone"
+            style={{ "--tone": cat.color } as React.CSSProperties}>
+            <CatIcon className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <p className={cn("text-sm font-semibold text-[var(--color-text-primary)] truncate", done && "line-through text-[var(--color-text-muted)]")}>
@@ -80,14 +80,13 @@ function GoalCard({ goal, busy, pending, pendingNotice, savedCurrentValue, onDel
           {done
             ? <CheckCircle2 className="w-4 h-4 text-[var(--color-text-success)]" />
             : (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                style={{ background: cat.color + "18", color: cat.color }}>
+              <span className="chip tone" style={{ "--tone": cat.color } as React.CSSProperties}>
                 {goal.type === "short_term" ? "This month" : "Long-term"}
               </span>
             )
           }
           <button disabled={busy || Boolean(pending)} aria-label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}
-            className="p-1 rounded-full hover:bg-red-50 hover:text-red-500 text-[var(--color-text-muted)] transition-colors">
+            className="p-1 rounded-full hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-text-error)] text-[var(--color-text-muted)] transition-colors">
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -139,7 +138,7 @@ function GoalCard({ goal, busy, pending, pendingNotice, savedCurrentValue, onDel
               −1
             </button>
             <button disabled={busy || Boolean(pending)} aria-label={`Increase progress for ${goal.title}`} onClick={() => onCheckIn(goal.id, 1)}
-              className="px-2 py-1 text-xs rounded-lg font-medium text-white transition-colors"
+              className="px-2 py-1 text-xs rounded-lg font-medium text-[var(--color-primary-button-text)] transition-colors"
               style={{ background: cat.color }}>
               +1 {goal.unit.split("-")[0]}
             </button>
@@ -185,10 +184,10 @@ function AddGoalModal({ template, onClose, onAdd }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+    <div className="dialog-backdrop">
       <div className="bg-[var(--color-surface)] rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">New Goal</h2>
+          <h2 className="section-title">New Goal</h2>
           <button type="button" aria-label="Close new goal dialog" onClick={onClose} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
             <X className="w-4 h-4 text-[var(--color-text-muted)]" />
           </button>
@@ -196,10 +195,10 @@ function AddGoalModal({ template, onClose, onAdd }: {
 
         {/* Title */}
         <div>
-          <label htmlFor="new-goal-title" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Goal title</label>
+          <label htmlFor="new-goal-title" className="field-label">Goal title</label>
           <input id="new-goal-title" value={title} onChange={e => setTitle(e.target.value)}
             placeholder="e.g. Attend 4 events this month"
-            className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+            className="input-field" />
         </div>
 
         {/* Type */}
@@ -210,7 +209,7 @@ function AddGoalModal({ template, onClose, onAdd }: {
               <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}
                 className={cn("flex-1 py-2 rounded-xl text-sm font-medium border transition-colors",
                   type === t
-                    ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
+                    ? "bg-[var(--color-primary)] text-[var(--color-primary-button-text)] border-[var(--color-primary)]"
                     : "border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]"
                 )}>
                 {t === "short_term" ? "Short-term (weeks)" : "Long-term (months+)"}
@@ -229,10 +228,9 @@ function AddGoalModal({ template, onClose, onAdd }: {
                 <button key={cat.value} type="button" aria-pressed={category === cat.value} onClick={() => setCategory(cat.value as Goal['category'])}
                   className={cn("flex flex-col items-center gap-1 p-2 rounded-xl border text-xs transition-colors",
                     category === cat.value
-                      ? "border-transparent text-white"
+                      ? "border-transparent bg-[var(--color-primary)] text-[var(--color-primary-button-text)]"
                       : "border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]"
-                  )}
-                  style={category === cat.value ? { background: cat.color } : {}}>
+                  )}>
                   <CatIcon className="w-4 h-4" />
                   <span>{cat.label}</span>
                 </button>
@@ -244,15 +242,15 @@ function AddGoalModal({ template, onClose, onAdd }: {
         {/* Target */}
         <div className="flex gap-2">
           <div className="flex-1">
-            <label htmlFor="new-goal-target" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Target</label>
+            <label htmlFor="new-goal-target" className="field-label">Target</label>
             <input id="new-goal-target" type="number" value={targetValue} min={1}
               onChange={e => setTargetValue(Number(e.target.value))}
-              className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+              className="input-field" />
           </div>
           <div className="flex-1">
-            <label htmlFor="new-goal-unit" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Unit</label>
+            <label htmlFor="new-goal-unit" className="field-label">Unit</label>
             <select id="new-goal-unit" value={unit} onChange={e => setUnit(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
+              className="input-field">
               {UNITS.map(u => <option key={u} value={u}>{u}</option>)}
             </select>
           </div>
@@ -265,27 +263,27 @@ function AddGoalModal({ template, onClose, onAdd }: {
 
         {/* Deadline */}
         <div>
-          <label htmlFor="new-goal-deadline" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Deadline (optional)</label>
+          <label htmlFor="new-goal-deadline" className="field-label">Deadline (optional)</label>
           <input id="new-goal-deadline" type="date" value={deadline} onChange={e => setDeadline(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+            className="input-field" />
         </div>
 
         {/* Description */}
         <div>
-          <label htmlFor="new-goal-note" className="text-xs font-medium text-[var(--color-text-secondary)] mb-1 block">Note (optional)</label>
+          <label htmlFor="new-goal-note" className="field-label">Note (optional)</label>
           <input id="new-goal-note" value={description} onChange={e => setDescription(e.target.value)}
             placeholder="Why does this goal matter?"
-            className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+            className="input-field" />
         </div>
 
         {saveError && <p role="alert" className="text-sm text-[var(--color-text-error)]">{saveError}</p>}
         <div className="flex gap-2 pt-1">
           <button onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)] transition-colors">
+            className="btn-secondary flex-1">
             Cancel
           </button>
           <button onClick={submit} disabled={!title.trim() || saving}
-            className="flex-1 py-2.5 rounded-xl bg-[var(--color-primary)] text-white text-sm font-medium hover:bg-[var(--color-primary-dark)] transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+            className="btn-primary flex-1">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             Create Goal
           </button>
@@ -524,7 +522,7 @@ function AccountGoals({ subject }: { subject: string | null }) {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <div className="space-y-6 max-w-3xl">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -534,7 +532,7 @@ function AccountGoals({ subject }: { subject: string | null }) {
           <p className="page-subtitle">Track short-term wins and long-term ambitions</p>
         </div>
         <button onClick={() => setGoalDraft(null)}
-          className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2">
+          className="btn-primary shrink-0 whitespace-nowrap">
           <Plus className="w-4 h-4" /> Add Goal
         </button>
       </div>
@@ -557,15 +555,15 @@ function AccountGoals({ subject }: { subject: string | null }) {
       {/* Stats strip */}
       <div className="grid grid-cols-3 gap-3">
         <div className="card p-3 text-center">
-          <p className="text-xl font-semibold text-[var(--color-primary)]">{shortTerm.length + longTerm.length}</p>
+          <p className="font-display text-2xl font-extrabold text-[var(--color-primary)]">{shortTerm.length + longTerm.length}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">Active goals</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-xl font-semibold text-[var(--color-text-success)]">{completed.length}</p>
+          <p className="font-display text-2xl font-extrabold text-[var(--color-text-success)]">{completed.length}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">Completed</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-xl font-semibold text-[var(--color-text-primary)]">
+          <p className="font-display text-2xl font-extrabold text-[var(--color-text-primary)]">
             {activities.filter(a => a.completed).length}
           </p>
           <p className="text-xs text-[var(--color-text-secondary)]">Check-ins</p>
@@ -581,7 +579,7 @@ function AccountGoals({ subject }: { subject: string | null }) {
           {/* Short-term goals */}
           {shortTerm.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] flex items-center gap-2">
+              <h2 className="section-title flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" /> Short-Term Goals
               </h2>
               {shortTerm.map(renderGoalCard)}
@@ -591,7 +589,7 @@ function AccountGoals({ subject }: { subject: string | null }) {
           {/* Long-term goals */}
           {longTerm.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] flex items-center gap-2">
+              <h2 className="section-title flex items-center gap-2">
                 <Flag className="w-4 h-4" /> Long-Term Goals
               </h2>
               {longTerm.map(renderGoalCard)}
@@ -601,8 +599,8 @@ function AccountGoals({ subject }: { subject: string | null }) {
           {/* Completed */}
           {completed.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--color-text-success)] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" /> Completed 🎉
+              <h2 className="section-title flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4" /> Completed
               </h2>
               {completed.map(renderGoalCard)}
             </section>
@@ -615,7 +613,7 @@ function AccountGoals({ subject }: { subject: string | null }) {
                 <Target className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
                 <p className="text-sm font-medium text-[var(--color-text-primary)] mb-1">No active goals yet</p>
                 <p className="text-sm text-[var(--color-text-secondary)] mb-4">Set a goal and track your progress automatically as you check in to events.</p>
-                <button onClick={() => setGoalDraft(null)} className="btn-primary rounded-full px-5 py-2 text-sm">
+                <button onClick={() => setGoalDraft(null)} className="btn-primary">
                   Create your first goal
                 </button>
               </div>
@@ -629,9 +627,8 @@ function AccountGoals({ subject }: { subject: string | null }) {
                   return (
                     <button key={tpl.title} onClick={() => setGoalDraft(tpl)}
                       className="w-full card p-3.5 text-left hover:shadow-md transition-all group flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                        style={{ background: cat?.color + "18" }}>
-                        <CatIcon className="w-4 h-4" style={{ color: cat?.color }} />
+                      <div className="tone flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg" style={{ "--tone": cat?.color } as React.CSSProperties}>
+                        <CatIcon className="w-4 h-4" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-[var(--color-text-primary)]">{tpl.title}</p>

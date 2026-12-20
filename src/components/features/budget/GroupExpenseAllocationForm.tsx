@@ -75,14 +75,14 @@ export function GroupExpenseAllocationForm({ expenseId, amountMinor, currency, s
   return <form aria-label="Save group expense split" onSubmit={save} className="space-y-2">
     <fieldset disabled={busy || saved} className="space-y-2">
       <label className="block">Private group
-        <select className="block rounded border px-2 py-1" required value={groupId} onChange={event => setGroupId(event.target.value)}>
+        <select className="input-field block w-auto" required value={groupId} onChange={event => setGroupId(event.target.value)}>
           <option value="">Choose a group</option>
           {page.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
         </select>
       </label>
       {page.nextCursor && <button className="btn-secondary" type="button" onClick={() => void moreGroups()}>Load more private groups</button>}
       <label className="block">Other participants’ invitation codes
-        <textarea className="block w-full rounded border px-2 py-1" value={codes} required rows={2} maxLength={4000}
+        <textarea className="input-field block" value={codes} required rows={2} maxLength={4000}
           onChange={event => setCodes(event.target.value)} />
       </label>
       <p>Separate codes with commas or spaces. Your share is included automatically.</p>

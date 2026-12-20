@@ -88,7 +88,7 @@ export function InventoryControls({ subject }: { subject: string }) {
     <h1 id="inventory-operations-heading" className="text-2xl font-semibold">Inventory operations</h1>
     <form onSubmit={lookup} className="flex flex-wrap items-end gap-2">
       <label className="text-sm">Inventory code
-        <input className="block rounded border px-2 py-1" required maxLength={100} disabled={busy} value={code}
+        <input className="input-field block w-auto" required maxLength={100} disabled={busy} value={code}
           onChange={event => setCode(event.target.value)} />
       </label>
       <button type="submit" className="btn-secondary" disabled={busy}>Look up inventory</button>
@@ -97,11 +97,11 @@ export function InventoryControls({ subject }: { subject: string }) {
       <summary>Create internal inventory</summary>
       <form onSubmit={provision} className="space-y-3">
         <fieldset className="grid gap-2 sm:grid-cols-3" disabled={busy}>
-          <label className="text-sm">Capacity<input className="block w-full rounded border px-2 py-1" name="capacity"
+          <label className="text-sm">Capacity<input className="input-field block" name="capacity"
             type="number" min={1} max={2147483647} step={1} required /></label>
-          <label className="text-sm">Currency code<input className="block w-full rounded border px-2 py-1" name="currency"
+          <label className="text-sm">Currency code<input className="input-field block" name="currency"
             autoCapitalize="characters" maxLength={3} required /></label>
-          <label className="text-sm">Price per place<input className="block w-full rounded border px-2 py-1" name="price"
+          <label className="text-sm">Price per place<input className="input-field block" name="price"
             inputMode="decimal" maxLength={32} required /></label>
           <button type="submit" className="btn-secondary sm:col-span-3">Create inactive inventory</button>
         </fieldset>

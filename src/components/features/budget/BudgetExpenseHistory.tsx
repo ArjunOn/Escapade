@@ -110,7 +110,7 @@ export function BudgetExpenseHistory({ periodId, subject, currency, categoryFilt
     }}>
       <label>Category filter
         <input key={categoryFilter} name="historyCategory" placeholder="Blank for uncategorized" maxLength={60} defaultValue={categoryFilter ?? ""}
-          className="ml-2 rounded border px-2 py-1" disabled={loadingMore || savingCategory} />
+          className="input-field ml-2 w-auto" disabled={loadingMore || savingCategory} />
       </label>
       <button type="submit" className="btn-secondary" disabled={loadingMore || savingCategory}>Filter expenses</button>
       {categoryFilter !== null && <button type="button" className="btn-secondary" disabled={loadingMore || savingCategory}
@@ -139,7 +139,7 @@ export function BudgetExpenseHistory({ periodId, subject, currency, categoryFilt
         </div>}
         {editingId === expense.id ? <form aria-label="Edit expense category" onSubmit={event => void saveCategory(event, expense)}>
           <label>Category <input name="category" defaultValue={expense.category ?? ""} maxLength={60}
-            className="rounded border px-2 py-1" disabled={savingCategory || stale} /></label>
+            className="input-field w-auto" disabled={savingCategory || stale} /></label>
           <button type="submit" className="btn-secondary" disabled={savingCategory || stale}>Save category</button>
           <button type="button" className="btn-secondary" disabled={savingCategory} onClick={() => setEditingId(null)}>Cancel category edit</button>
         </form> : <button type="button" className="btn-secondary" disabled={editingId !== null || stale}

@@ -101,7 +101,7 @@ function renderInline(text: string): React.ReactNode {
     if (m.index > last) parts.push(text.slice(last, m.index));
     if (m[1]) parts.push(<strong key={m.index} className="font-semibold">{m[1]}</strong>);
     else if (m[2]) parts.push(<em key={m.index}>{m[2]}</em>);
-    else if (m[3]) parts.push(<code key={m.index} className="text-[11px] bg-black/5 dark:bg-white/10 px-1 py-0.5 rounded font-mono">{m[3]}</code>);
+    else if (m[3]) parts.push(<code key={m.index} className="text-xs bg-[var(--color-bg-hover)] px-1 py-0.5 rounded font-mono">{m[3]}</code>);
     last = re.lastIndex;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -123,7 +123,7 @@ function MarkdownContent({ content }: { content: string }) {
       i++; continue;
     }
     if (line.startsWith("## ")) {
-      nodes.push(<p key={i} className="text-sm font-bold mt-3 mb-1 first:mt-0 border-b border-black/10 pb-0.5">{renderInline(line.slice(3))}</p>);
+      nodes.push(<p key={i} className="text-sm font-bold mt-3 mb-1 first:mt-0 border-b border-[var(--color-border)] pb-0.5">{renderInline(line.slice(3))}</p>);
       i++; continue;
     }
     if (line.startsWith("# ")) {
@@ -133,7 +133,7 @@ function MarkdownContent({ content }: { content: string }) {
 
     // Divider
     if (/^[-*_]{3,}$/.test(line.trim())) {
-      nodes.push(<hr key={i} className="my-2 border-black/10" />);
+      nodes.push(<hr key={i} className="my-2 border-[var(--color-border)]" />);
       i++; continue;
     }
 
@@ -188,7 +188,7 @@ function AIChat({ subject }: { subject: string | null }) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([{
     role: "assistant",
-    content: `Hi ${userProfile?.name?.split(" ")[0] || "there"}! 👋 I'm your Escapade AI planner. I can use catalog listings from a selected region and, when you're signed in, your saved planning context. A typed city is not used to locate events. Ask me for general ideas or "Plan my Saturday" using available listings.`,
+    content: `Hi ${userProfile?.name?.split(" ")[0] || "there"}! I'm your Escapade AI planner. I can use catalog listings from a selected region and, when you're signed in, your saved planning context. A typed city is not used to locate events. Ask me for general ideas or "Plan my Saturday" using available listings.`,
     timestamp: new Date(),
   }]);
   const [input, setInput] = useState("");
@@ -282,7 +282,7 @@ function AIChat({ subject }: { subject: string | null }) {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-120px)] max-w-3xl mx-auto">
+    <div className="flex flex-col h-[calc(100dvh-136px)] max-w-3xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
@@ -307,7 +307,7 @@ function AIChat({ subject }: { subject: string | null }) {
           <div key={i} className={cn("flex gap-3", msg.role === "user" && "flex-row-reverse")}>
             <div className={cn(
               "w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-1",
-              msg.role === "assistant" ? "bg-[var(--color-primary)] text-white" : "bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]"
+              msg.role === "assistant" ? "bg-[var(--color-primary)] text-[var(--color-primary-button-text)]" : "bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]"
             )}>
               {msg.role === "assistant" ? <Sparkles className="w-4 h-4" /> : <User className="w-4 h-4" />}
             </div>
@@ -315,7 +315,7 @@ function AIChat({ subject }: { subject: string | null }) {
               "px-4 py-3 rounded-2xl text-sm leading-relaxed",
               msg.role === "assistant"
                 ? "max-w-[85%] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-primary)] rounded-tl-sm"
-                : "max-w-[75%] bg-[var(--color-primary)] text-white rounded-tr-sm"
+                : "max-w-[75%] bg-[var(--color-primary)] text-[var(--color-primary-button-text)] rounded-tr-sm"
             )}>
               {msg.role === "assistant"
                 ? <MarkdownContent content={msg.content} />
@@ -323,7 +323,7 @@ function AIChat({ subject }: { subject: string | null }) {
               }
               {msg.localModel && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Local model</p>}
               {subject && msg.approval && <ApproveItinerary draft={msg.approval} subject={subject} />}
-              <p className={cn("text-[10px] mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "text-white/60")}>
+              <p className={cn("text-xs mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "opacity-80")}>
                 {format(msg.timestamp, "h:mm a")}
               </p>
             </div>
@@ -332,9 +332,9 @@ function AIChat({ subject }: { subject: string | null }) {
         {loading && (
           <div className="flex gap-3">
             <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
+              <Sparkles className="w-4 h-4 text-[var(--color-primary-button-text)]" />
             </div>
-            <div className="bg-white border border-[var(--color-border)] rounded-2xl rounded-tl-sm px-4 py-3">
+            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl rounded-tl-sm px-4 py-3">
               <div className="flex gap-1.5 items-center h-5">
                 {[0,1,2].map(i => <div key={i} className="w-2 h-2 rounded-full bg-[var(--color-primary)] animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />)}
               </div>
@@ -352,10 +352,10 @@ function AIChat({ subject }: { subject: string | null }) {
         </label>}
       {/* Starter prompts */}
       {messages.length <= 1 && (
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div className="my-3 flex flex-wrap gap-2">
           {STARTER_PROMPTS.map(p => (
             <button key={p} onClick={() => send(p)}
-              className="px-3 py-1.5 rounded-full border border-[var(--color-primary)] text-[var(--color-primary)] text-xs font-medium hover:bg-[var(--color-primary-light)] transition-colors">
+              className="pill">
               {p}
             </button>
           ))}
@@ -365,7 +365,7 @@ function AIChat({ subject }: { subject: string | null }) {
       {/* Input */}
       {signedIn && <label className="block text-sm">
         Budget for itinerary drafts
-        <select className="ml-2 rounded border border-[var(--color-border)] px-2 py-1"
+        <select className="input-field ml-2 w-auto"
           value={budgetId} disabled={loading} onChange={event => setBudgetId(event.target.value)}>
           <option value="">Browser budget</option>
           {budgets.map(budget => <option key={budget.id} value={budget.id}>
@@ -381,13 +381,13 @@ function AIChat({ subject }: { subject: string | null }) {
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); }}}
           maxLength={maxPlannerMessageLength}
           placeholder="Ask me to plan your weekend, find events, or check your budget..."
-          className="flex-1 px-4 py-3 rounded-2xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] bg-white"
+          className="input-field flex-1 rounded-2xl"
           disabled={loading}
         />
         <button
           aria-label="Send planner message"
           onClick={() => send(input)} disabled={loading || !input.trim()}
-          className="w-12 h-12 rounded-2xl bg-[var(--color-primary)] text-white flex items-center justify-center hover:bg-[var(--color-primary-dark)] transition-colors disabled:opacity-50"
+          className="w-12 h-12 rounded-2xl bg-[var(--color-primary)] text-[var(--color-primary-button-text)] flex items-center justify-center hover:bg-[var(--color-primary-dark)] transition-colors disabled:opacity-50 flex-shrink-0"
         >
           {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         </button>

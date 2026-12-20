@@ -146,7 +146,7 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
             <summary>Report a concern about {group.name}</summary>
             <form className="space-y-2" onSubmit={event => void reportGroup(event, group.id)}>
               <label className="block text-sm">Reason
-                <select name="category" required defaultValue="" className="ml-2 rounded border px-2 py-1">
+                <select name="category" required defaultValue="" className="input-field ml-2 w-auto">
                   <option value="">Choose a reason</option>
                   {Object.entries(groupReportCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
@@ -169,11 +169,11 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
           }}>
             <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">
               <label>Member invitation code
-                <input name="memberSubject" className="block rounded border px-2 py-1" required maxLength={36}
+                <input name="memberSubject" className="input-field block w-auto" required maxLength={36}
                   pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
               </label>
               <label>Role
-                <select name="role" className="block rounded border px-2 py-1">
+                <select name="role" className="input-field block w-auto">
                   <option value="VIEWER">Viewer</option>
                   <option value="EDITOR">Editor</option>
                 </select>
@@ -208,7 +208,7 @@ export function PrivatePlanningGroups({ subject, from, to }: { subject: string; 
       onClick={() => void loadMore()}>Load more groups</button>}
     {page.canCreate && <form onSubmit={create} className="flex flex-wrap items-end gap-2">
       <label>Group name
-        <input name="groupName" className="block rounded border px-2 py-1" value={name} required maxLength={80}
+        <input name="groupName" className="input-field block w-auto" value={name} required maxLength={80}
           disabled={busy} onChange={event => setName(event.target.value)} />
       </label>
       <button className="btn-primary" type="submit" disabled={busy || !name.trim()}>Create private group</button>

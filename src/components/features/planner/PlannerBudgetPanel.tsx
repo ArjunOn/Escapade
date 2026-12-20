@@ -5,7 +5,7 @@ import { usdInputToMinor } from "@/lib/budget-display";
 import { useAppStore } from "@/lib/store";
 
 type Period = { id: string; currency: string; startsAt: string; endsAt: string };
-const inputClass = "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm";
+const inputClass = "input-field";
 
 export function PlannerBudgetPanel() {
   const activities = useAppStore(state => state.activities);

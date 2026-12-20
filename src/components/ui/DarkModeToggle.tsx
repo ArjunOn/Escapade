@@ -39,13 +39,13 @@ export function DarkModeToggle() {
   return (
     <button
       onClick={toggle}
-      className="p-2 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors"
+      className="btn-icon"
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {dark
-        ? <Sun className="w-4 h-4 text-[var(--color-text-secondary)]" />
-        : <Moon className="w-4 h-4 text-[var(--color-text-secondary)]" />
+        ? <Sun className="w-5 h-5" />
+        : <Moon className="w-5 h-5" />
       }
     </button>
   );

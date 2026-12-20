@@ -83,7 +83,7 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
       {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
       {periods.length > 0 && <fieldset disabled={saving} className="grid gap-2 sm:grid-cols-2">
         <label>Budget period
-          <select name="period" required value={periodId} onChange={event => setPeriodId(event.target.value)} className="block w-full rounded border px-2 py-1">
+          <select name="period" required value={periodId} onChange={event => setPeriodId(event.target.value)} className="input-field block">
             <option value="">Choose a budget</option>
             {periods.map(period => <option value={period.id} key={period.id}>
               {period.currency} · {period.startsAt.slice(0, 10)} to {period.endsAt.slice(0, 10)} UTC
@@ -91,7 +91,7 @@ export function LinkSlotBudget({ slot, onSaved, onClose }: {
           </select>
         </label>
         <label>Planned cost{period ? ` (${ledgerCurrencyUnit(period.currency)})` : ""}
-          <input key={period?.id} name="amount" required disabled={!period} inputMode="decimal" className="block w-full rounded border px-2 py-1" />
+          <input key={period?.id} name="amount" required disabled={!period} inputMode="decimal" className="input-field block" />
         </label>
       </fieldset>}
       <div className="flex gap-2">

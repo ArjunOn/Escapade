@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Brand } from "@/components/layout/Brand";
 import { createRecoveryClient } from "@/lib/supabase/client";
 import { validatePassword } from "@/lib/validation";
 
@@ -55,23 +56,24 @@ export default function ResetPasswordPage() {
     setStatus("done");
   }
 
-  return <main className="mx-auto max-w-md space-y-4 p-6">
+  return <main className="mx-auto max-w-md space-y-5 px-5 py-12">
+    <Brand />
     <h1 className="page-header">Reset password</h1>
     {status === "checking" && <p role="status">Checking your reset link…</p>}
-    {status === "invalid" && <p role="alert">This reset link is unavailable. Request a new link from sign-in.</p>}
-    {status === "done" && <p role="status">Password updated. You can now sign in.</p>}
+    {status === "invalid" && <p role="alert" className="alert alert-warning">This reset link is unavailable. Request a new link from sign-in.</p>}
+    {status === "done" && <p role="status" className="alert alert-success">Password updated. You can now sign in.</p>}
     {(status === "ready" || status === "saving") && <form className="space-y-3" onSubmit={submit}>
       <fieldset className="space-y-3" disabled={status === "saving"}>
-        <label className="block">New password
-          <input className="block w-full rounded border p-2" name="password" type="password" autoComplete="new-password" required />
+        <label className="block text-sm font-semibold">New password
+          <input className="input-field mt-1.5" name="password" type="password" autoComplete="new-password" required />
         </label>
-        <label className="block">Confirm new password
-          <input className="block w-full rounded border p-2" name="confirmation" type="password" autoComplete="new-password" required />
+        <label className="block text-sm font-semibold">Confirm new password
+          <input className="input-field mt-1.5" name="confirmation" type="password" autoComplete="new-password" required />
         </label>
         <button className="btn-primary" type="submit">Update password</button>
       </fieldset>
     </form>}
-    {error && <p role="alert">{error}</p>}
-    <Link href="/login">Back to sign-in</Link>
+    {error && <p role="alert" className="alert alert-error">{error}</p>}
+    <Link href="/login" className="link inline-block">Back to sign-in</Link>
   </main>;
 }

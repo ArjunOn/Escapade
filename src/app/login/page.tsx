@@ -7,11 +7,12 @@ import { useAppStore } from "@/store";
 import { authService } from "@/lib/auth-service";
 import Link from "next/link";
 import {
-  Compass, Mail, Lock, AlertCircle, Eye, EyeOff,
-  UserPlus, CheckCircle2, KeyRound, MapPin, Calendar, Sparkles,
+  Mail, Lock, AlertCircle, Eye, EyeOff,
+  UserPlus, CheckCircle2, KeyRound,
 } from "lucide-react";
+import { AuthBrandPanel } from "@/components/features/auth/AuthBrandPanel";
+import { Brand } from "@/components/layout/Brand";
 import { validateEmail } from "@/lib/validation";
-import { cn } from "@/lib/utils";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -92,77 +93,18 @@ export default function LoginPage() {
 
   const isLoading = loading || submitting;
 
-  /* ── Brand panel (shared left column) ──────────────────────────────────── */
-  const BrandPanel = () => (
-    <div className="auth-brand-panel">
-      {/* Logo */}
-      <div className="flex items-center gap-2.5 relative z-10">
-        <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-          <Compass className="w-5 h-5 text-white" />
-        </div>
-        <span className="text-2xl font-bold text-white tracking-tight">Escapade</span>
-      </div>
-
-      {/* Hero copy */}
-      <div className="space-y-8 relative z-10">
-        <div className="space-y-4">
-          <h2 className="text-4xl font-bold text-white leading-tight tracking-tight">
-            Your city has<br />more to offer.
-          </h2>
-          <p className="text-blue-200 text-[15px] leading-relaxed max-w-xs">
-            Discover local events, build your weekend plan, and stay on budget — all powered by AI.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {[
-            { icon: MapPin,    text: "Browse the public event catalog as a guest" },
-            { icon: Calendar,  text: "Budget-aware planning with weekly goals" },
-            { icon: Sparkles,  text: "AI weekend planner tailored to your vibe" },
-          ].map(item => (
-            <div key={item.text} className="flex items-center gap-3.5">
-              <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
-                <item.icon className="w-4 h-4 text-white/80" />
-              </div>
-              <p className="text-sm text-blue-100">{item.text}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom stats */}
-      <div className="flex gap-8 relative z-10">
-        {[
-          { value: "Free", label: "Core features" },
-          { value: "Free", label: "Always" },
-          { value: "AI",   label: "Powered" },
-        ].map(s => (
-          <div key={s.label}>
-            <p className="text-xl font-bold text-white">{s.value}</p>
-            <p className="text-xs text-blue-300 mt-0.5">{s.label}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
   /* ── Forgot-password screen ─────────────────────────────────────────────── */
   if (forgotMode) {
     return (
       <div className="auth-layout">
-        <BrandPanel />
+        <AuthBrandPanel title="Your city has more to offer." text="Sign in to pick up your plans, saved events and budget where you left off." />
         <div className="auth-form-panel">
           <div className="w-full max-w-sm space-y-7">
             {/* Mobile logo */}
-            <div className="flex items-center gap-2 lg:hidden mb-2">
-              <div className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center">
-                <Compass className="w-4.5 h-4.5 text-white" />
-              </div>
-              <span className="text-xl font-bold text-[var(--color-text-primary)]">Escapade</span>
-            </div>
+            <Brand className="lg:hidden" />
 
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="page-header">
                 Reset password
               </h1>
               <p className="text-sm text-[var(--color-text-secondary)] mt-1">
@@ -173,8 +115,8 @@ export default function LoginPage() {
             <div className="card p-6 space-y-4">
               {resetSent ? (
                 <div className="flex flex-col items-center gap-3 py-4 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-green-50 flex items-center justify-center">
-                    <CheckCircle2 className="w-8 h-8 text-green-500" />
+                  <div className="tone flex h-14 w-14 items-center justify-center rounded-2xl [--tone:var(--color-text-success)]">
+                    <CheckCircle2 className="w-8 h-8" />
                   </div>
                   <div>
                     <p className="text-base font-semibold text-[var(--color-text-primary)]">Check your inbox</p>
@@ -192,13 +134,13 @@ export default function LoginPage() {
               ) : (
                 <form onSubmit={handleForgotPassword} className="space-y-4" noValidate>
                   {errors.form && (
-                    <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm">
+                    <div className="alert alert-error">
                       <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                       <p>{errors.form}</p>
                     </div>
                   )}
                   <div className="space-y-1.5">
-                    <label htmlFor="reset-email" className="text-xs font-semibold text-[var(--color-text-secondary)]">Email address</label>
+                    <label htmlFor="reset-email" className="field-label">Email address</label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
                       <input id="reset-email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "reset-email-error" : undefined}
@@ -207,16 +149,11 @@ export default function LoginPage() {
                         value={email}
                         onChange={e => handleEmailChange(e.target.value)}
                         placeholder="you@example.com"
-                        className={cn(
-                          "w-full pl-9 pr-3 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
-                          errors.email
-                            ? "border-red-400 focus:ring-red-200"
-                            : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
-                        )}
+                        className="input-field pl-10"
                       />
                     </div>
                     {errors.email && (
-                      <p id="reset-email-error" className="text-xs text-red-600 flex items-center gap-1">
+                      <p id="reset-email-error" className="field-error">
                         <AlertCircle className="w-3 h-3" /> {errors.email}
                       </p>
                     )}
@@ -224,7 +161,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={resetLoading}
-                    className="btn-primary w-full py-2.5 rounded-xl text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="btn-primary w-full"
                   >
                     {resetLoading ? "Sending…" : "Send reset link"}
                   </button>
@@ -247,19 +184,14 @@ export default function LoginPage() {
   /* ── Sign-in screen ─────────────────────────────────────────────────────── */
   return (
     <div className="auth-layout">
-      <BrandPanel />
+      <AuthBrandPanel title="Your city has more to offer." text="Sign in to pick up your plans, saved events and budget where you left off." />
       <div className="auth-form-panel">
         <div className="w-full max-w-sm space-y-7 animate-fade-up">
           {/* Mobile logo */}
-          <div className="flex items-center gap-2 lg:hidden mb-2">
-            <div className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center">
-              <Compass className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-xl font-bold text-[var(--color-text-primary)]">Escapade</span>
-          </div>
+          <Brand className="lg:hidden" />
 
           <div>
-            <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+            <h1 className="page-header">
               Welcome back
             </h1>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
@@ -270,7 +202,7 @@ export default function LoginPage() {
           <div className="card p-6 space-y-5">
             {/* Error banner */}
             {errors.form && (
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm animate-scale-in">
+              <div className="alert alert-error">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p>{errors.form}</p>
@@ -279,14 +211,14 @@ export default function LoginPage() {
                       <button
                         type="button"
                         onClick={() => { setForgotMode(true); setErrors({}); }}
-                        className="flex items-center gap-1 text-xs font-semibold text-red-700 underline underline-offset-2 hover:text-red-900"
+                        className="flex items-center gap-1 text-xs font-semibold text-[var(--color-text-error)] underline underline-offset-2 hover:text-[var(--color-text-error)]"
                       >
                         <KeyRound className="w-3 h-3" /> Forgot password?
                       </button>
-                      <span className="text-red-300">·</span>
+                      <span aria-hidden="true">·</span>
                       <Link
                         href={`/signup?email=${encodeURIComponent(email)}`}
-                        className="flex items-center gap-1 text-xs font-semibold text-red-700 underline underline-offset-2 hover:text-red-900"
+                        className="flex items-center gap-1 text-xs font-semibold text-[var(--color-text-error)] underline underline-offset-2 hover:text-[var(--color-text-error)]"
                       >
                         <UserPlus className="w-3 h-3" /> Create account
                       </Link>
@@ -299,7 +231,7 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {/* Email */}
               <div className="space-y-1.5">
-                <label htmlFor="login-email" className="text-xs font-semibold text-[var(--color-text-secondary)]">Email</label>
+                <label htmlFor="login-email" className="field-label">Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
                   <input id="login-email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined}
@@ -312,16 +244,11 @@ export default function LoginPage() {
                       if (!check.valid) setErrors(e => ({ ...e, email: check.error }));
                     }}
                     placeholder="you@example.com"
-                    className={cn(
-                      "w-full pl-9 pr-3 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
-                      errors.email
-                        ? "border-red-400 focus:ring-red-200"
-                        : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
-                    )}
+                    className="input-field pl-10"
                   />
                 </div>
                 {errors.email && (
-                  <p id="login-email-error" className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="login-email-error" className="field-error">
                     <AlertCircle className="w-3 h-3" /> {errors.email}
                   </p>
                 )}
@@ -330,11 +257,11 @@ export default function LoginPage() {
               {/* Password */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="login-password" className="text-xs font-semibold text-[var(--color-text-secondary)]">Password</label>
+                  <label htmlFor="login-password" className="field-label">Password</label>
                   <button
                     type="button"
                     onClick={() => { setForgotMode(true); setErrors({}); }}
-                    className="text-xs text-[var(--color-primary)] font-semibold hover:underline"
+                    className="link mb-1.5 text-sm"
                   >
                     Forgot password?
                   </button>
@@ -347,12 +274,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={e => { setPassword(e.target.value); if (errors.password) setErrors(e => ({ ...e, password: undefined })); }}
                     placeholder="••••••••"
-                    className={cn(
-                      "w-full pl-9 pr-10 py-2.5 rounded-xl border-[1.5px] text-sm focus:outline-none focus:ring-2 bg-[var(--color-bg-alt)] text-[var(--color-text-primary)] transition-all",
-                      errors.password
-                        ? "border-red-400 focus:ring-red-200"
-                        : "border-[var(--color-border)] focus:ring-blue-100 focus:border-[var(--color-primary)]"
-                    )}
+                    className="input-field pl-10 pr-10"
                   />
                   <button
                     type="button"
@@ -364,7 +286,7 @@ export default function LoginPage() {
                   </button>
                 </div>
                 {errors.password && (
-                  <p id="login-password-error" className="text-xs text-red-600 flex items-center gap-1">
+                  <p id="login-password-error" className="field-error">
                     <AlertCircle className="w-3 h-3" /> {errors.password}
                   </p>
                 )}
@@ -373,7 +295,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="btn-primary w-full py-2.5 rounded-xl text-sm disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none mt-1"
+                className="btn-primary w-full mt-1"
               >
                 {isLoading ? "Signing in…" : "Sign in"}
               </button>
@@ -387,13 +309,13 @@ export default function LoginPage() {
 
             <p className="text-center text-sm text-[var(--color-text-secondary)]">
               New to Escapade?{" "}
-              <Link href="/signup" className="text-[var(--color-primary)] font-semibold hover:underline">
+              <Link href="/signup" className="link">
                 Create a free account
               </Link>
             </p>
             <p className="text-center text-sm text-[var(--color-text-secondary)]">
               Just looking around?{" "}
-              <Link href="/discover" className="text-[var(--color-primary)] font-semibold hover:underline">
+              <Link href="/discover" className="link">
                 Explore as a guest
               </Link>
             </p>

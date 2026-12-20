@@ -104,7 +104,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
       <div className="flex max-h-[90dvh] flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
-          <h2 id="profile-settings-title" className="text-base font-semibold text-[var(--color-text-primary)]">Settings</h2>
+          <h2 id="profile-settings-title" className="section-title">Settings</h2>
           <button aria-label="Close settings" onClick={() => dialog.current?.close()} className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)]">
             <X className="w-4 h-4 text-[var(--color-text-muted)]" />
           </button>
@@ -135,7 +135,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                   <User className="w-3.5 h-3.5" /> Display name
                 </label>
                 <input id="profile-display-name" value={name} onChange={e => setName(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+                  className="input-field" />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="profile-location" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
@@ -143,7 +143,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                 </label>
                 <input id="profile-location" value={location} onChange={e => setLocation(e.target.value)}
                   placeholder="e.g. Detroit, MI"
-                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+                  className="input-field" />
               </div>
               <div className="space-y-2">
                 <label htmlFor="weekly-spending-goal" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
@@ -152,11 +152,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                 <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
                   {INTEREST_TAGS.map(tag => (
                     <button key={tag} type="button" aria-pressed={interests.includes(tag)} onClick={() => toggleInterest(tag)}
-                      className={cn("px-2.5 py-1 rounded-full text-xs border transition-all",
-                        interests.includes(tag)
-                          ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
-                          : "bg-white border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-gray-300"
-                      )}>
+                      className="pill min-h-0 px-3 py-1 text-sm">
                       {tag}
                     </button>
                   ))}
@@ -201,33 +197,33 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                 <p className="text-xs font-medium text-[var(--color-text-secondary)]">Add a free window</p>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label htmlFor="availability-day" className="text-[10px] text-[var(--color-text-muted)] mb-1 block">Day</label>
+                    <label htmlFor="availability-day" className="text-xs text-[var(--color-text-muted)] mb-1 block">Day</label>
                     <select id="availability-day" value={newDay} onChange={e => setNewDay(Number(e.target.value))}
-                      className="w-full px-2 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none">
+                      className="input-field px-2">
                       {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="availability-start" className="text-[10px] text-[var(--color-text-muted)] mb-1 block">From</label>
+                    <label htmlFor="availability-start" className="text-xs text-[var(--color-text-muted)] mb-1 block">From</label>
                     <select id="availability-start" value={newStart} onChange={e => setNewStart(Number(e.target.value))}
-                      className="w-full px-2 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none">
+                      className="input-field px-2">
                       {HOURS.map((h, i) => <option key={i} value={i}>{h}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="availability-end" className="text-[10px] text-[var(--color-text-muted)] mb-1 block">Until</label>
+                    <label htmlFor="availability-end" className="text-xs text-[var(--color-text-muted)] mb-1 block">Until</label>
                     <select id="availability-end" value={newEnd} onChange={e => setNewEnd(Number(e.target.value))}
-                      className="w-full px-2 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none">
+                      className="input-field px-2">
                       {HOURS.map((h, i) => <option key={i} value={i}>{h}</option>)}
                     </select>
                   </div>
                 </div>
                 <input aria-label="Availability label, optional" value={newLabel} onChange={e => setNewLabel(e.target.value)}
                   placeholder="Label (optional — e.g. 'Saturday morning')"
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-xs focus:outline-none" />
+                  className="input-field" />
                 <button onClick={addWindow}
                   disabled={newEnd <= newStart}
-                  className="flex items-center gap-1.5 btn-primary text-xs rounded-full px-3 py-1.5 disabled:opacity-40">
+                  className="btn-primary">
                   <Plus className="w-3.5 h-3.5" /> Add window
                 </button>
               </div>
@@ -246,19 +242,19 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
                   <input id="weekly-spending-goal" type="text" inputMode="decimal" value={goalInput}
                     aria-label="Weekly spending goal in USD" aria-invalid={Boolean(goalError)}
                     onChange={e => { setGoalInput(e.target.value); setGoalError(""); }}
-                    className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+                    className="input-field pl-7 pr-3" />
                 </div>
                 {goalError && <p role="alert" className="text-xs text-[var(--color-text-error)]">{goalError}</p>}
                 <p className="text-xs text-[var(--color-text-muted)]">Current goal: {formatUsdAmount(weeklySavingsGoal)}</p>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-medium text-[var(--color-text-secondary)]">Budget style</label>
+                <label className="field-label">Budget style</label>
                 {BUDGET_OPTIONS.map(opt => (
                   <button key={opt.id} onClick={() => setBudget(opt.id as "frugal" | "moderate" | "luxury")}
                     className={cn("w-full flex items-center justify-between px-4 py-3 rounded-xl border text-left transition-all",
                       budget === opt.id
                         ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]"
-                        : "border-[var(--color-border)] hover:border-gray-300"
+                        : "border-[var(--color-border)] hover:border-[var(--color-control-border)]"
                     )}>
                     <span className={cn("text-sm font-medium", budget === opt.id ? "text-[var(--color-primary)]" : "text-[var(--color-text-primary)]")}>
                       {opt.label}
@@ -283,8 +279,8 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
           <button onClick={saveProfile}
             className={cn("flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-medium transition-all",
               saved
-                ? "bg-[var(--color-success)] text-white"
-                : "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-dark)]"
+                ? "bg-[var(--color-text-success)] text-[var(--color-surface)]"
+                : "bg-[var(--color-primary)] text-[var(--color-primary-button-text)] hover:bg-[var(--color-primary-dark)]"
             )}>
             {saved ? <><Check className="w-4 h-4" /> Saved!</> : "Save changes"}
           </button>

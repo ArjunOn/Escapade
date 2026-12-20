@@ -12,6 +12,7 @@ import { AccountDeletionRequest } from "@/components/features/profile/AccountDel
 import { AvailabilityGrants } from "@/components/features/profile/AvailabilityGrants";
 import { PlannerBudgetPanel } from "@/components/features/planner/PlannerBudgetPanel";
 import { useAppStore } from "@/store";
+import { toneStyle } from "@/lib/category-color";
 import { cn } from "@/lib/utils";
 import {
   Plus, Trash2, CheckCircle2, Circle, Clock, MapPin,
@@ -42,14 +43,6 @@ function subscribePlannerPresentation(listener: () => void) {
     window.removeEventListener(plannerPresentationChanged, listener);
   };
 }
-const CATEGORY_COLORS: Record<string, string> = {
-  Relaxation: "#60a5fa", Social: "#34d399", Outdoor: "#86efac",
-  Sports: "#f87171", Events: "#1a73e8", Other: "#a78bfa",
-  Budget: "#fbbf24", Traveling: "#f97316",
-};
-
-function getCatColor(cat?: string) { return CATEGORY_COLORS[cat || "Other"] || "#9aa0a6"; }
-
 import { useToast } from "@/components/ui/Toast";
 
 export default function PlannerPage() {
@@ -171,12 +164,14 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
               </option>)}
             </select>
           </label>
+          <span className="flex items-center gap-1">
           <button aria-label="Previous week" aria-controls="planner-week" onClick={() => setWeekDate(w => subWeeks(w, 1))}
-            className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronLeft className="w-4 h-4" /></button>
-          <button onClick={() => setWeekDate(new Date())} className="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)]">Today</button>
+            className="btn-icon"><ChevronLeft className="w-4 h-4" /></button>
+          <button onClick={() => setWeekDate(new Date())} className="btn-ghost px-3">Today</button>
           <button aria-label="Next week" aria-controls="planner-week" onClick={() => setWeekDate(w => addWeeks(w, 1))}
-            className="p-2 rounded-full hover:bg-[var(--color-bg-alt)]"><ChevronRight className="w-4 h-4" /></button>
-          <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 btn-primary text-sm rounded-full px-4 py-2 ml-2">
+            className="btn-icon"><ChevronRight className="w-4 h-4" /></button>
+          </span>
+          <button onClick={() => setShowForm(true)} className="btn-primary">
             <Plus className="w-4 h-4" /> Add Activity
           </button>
           {activitiesInWeek.length > 0 && (
@@ -187,7 +182,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
                   toast("Week archived to history.");
                 }
               }}
-              className="flex items-center gap-1.5 text-sm rounded-full px-4 py-2 ml-1 border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
+              className="btn-secondary">
               Complete Week
             </button>
           )}
@@ -197,15 +192,15 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
       {/* Stats bar */}
       <div className="grid grid-cols-3 gap-3">
         <div className="card p-3 text-center">
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">{activitiesInWeek.length}</p>
+          <p className="font-display text-xl font-bold text-[var(--color-text-primary)]">{activitiesInWeek.length}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">activities</p>
         </div>
         <div className="card p-3 text-center">
-          <p className="text-lg font-medium text-[var(--color-text-primary)]">{formatUsdAmount(outstanding)}</p>
+          <p className="font-display text-xl font-bold text-[var(--color-text-primary)]">{formatUsdAmount(outstanding)}</p>
           <p className="text-xs text-[var(--color-text-secondary)]">unpaid planned spend</p>
         </div>
         <div className="card p-3 text-center">
-          <p className={cn("text-lg font-medium", overBudget ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
+          <p className={cn("font-display text-xl font-bold", overBudget ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
             {formatUsdAmount(remaining)}
           </p>
           <p className="text-xs text-[var(--color-text-secondary)]">budget left after plans</p>
@@ -234,7 +229,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
               <option value="celsius">Celsius (°C)</option>
             </select>
           </label>
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {weather.map(day => {
               const date = new Date(day.date + "T00:00:00");
               const hasOutdoor = activitiesInWeek.some(a =>
@@ -244,21 +239,21 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
               return (
                 <div key={day.date} className={cn(
                   "flex flex-col items-center gap-0.5 p-1.5 rounded-lg text-center",
-                  rainy && hasOutdoor ? "bg-amber-50 border border-amber-200" : "bg-[var(--color-bg-alt)]"
+                  rainy && hasOutdoor ? "border border-[var(--color-text-warning)]" : "bg-[var(--color-bg-alt)]"
                 )}>
-                  <time dateTime={day.date} className="text-[10px] font-medium text-[var(--color-text-secondary)]">
+                  <time dateTime={day.date} className="text-xs font-medium text-[var(--color-text-secondary)]">
                     {presentation.forecastDay.format(new Date(day.date + "T00:00:00Z"))}
                   </time>
                   <span className="text-base" role="img" aria-label={day.description}>{day.icon}</span>
-                  <span className="text-[10px] text-[var(--color-text-primary)] font-medium">
+                  <span className="text-xs text-[var(--color-text-primary)] font-medium">
                     {presentation.temperature.format(temperatureUnit === "celsius" ? day.temperatureMaxCelsius
                       : day.temperatureMaxCelsius * 9 / 5 + 32)}
                   </span>
                   {rainy && (
-                    <span className="text-[9px] text-blue-500 font-medium">{presentation.precipitation.format(day.precipitationProbability / 100)}</span>
+                    <span className="text-xs text-[var(--color-tech)] font-medium">{presentation.precipitation.format(day.precipitationProbability / 100)}</span>
                   )}
                   {rainy && hasOutdoor && (
-                    <CloudRain className="w-3 h-3 text-amber-500" aria-label="Rain warning for outdoor activity" />
+                    <CloudRain className="w-3 h-3 text-[var(--color-text-warning)]" aria-label="Rain warning for outdoor activity" />
                   )}
                 </div>
               );
@@ -277,8 +272,8 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
               <span>Week completion</span>
               <span className="font-medium text-[var(--color-text-primary)]">{done}/{activitiesInWeek.length} done · {pct}%</span>
             </div>
-            <div className="h-2 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-500"
+            <div className="meter">
+              <div className="h-full"
                 style={{ width: `${pct}%`, background: pct === 100 ? "var(--color-success)" : "var(--color-primary)" }} />
             </div>
           </div>
@@ -286,9 +281,9 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
       })()}
 
       {/* Calendar Grid */}
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         {/* Day headers */}
-        <div className="grid grid-cols-8 border-b border-[var(--color-border)]">
+        <div className="grid min-w-[760px] grid-cols-8 border-b border-[var(--color-border)]">
           <div className="p-3 text-xs text-[var(--color-text-muted)]" />
           {weekDays.map(day => (
             <div key={day.toISOString()} className={cn(
@@ -296,7 +291,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
               isSameDay(day, new Date()) && "bg-[var(--color-primary-light)]"
             )}>
               <p className="text-xs text-[var(--color-text-secondary)] font-medium">{presentation.weekday.format(day)}</p>
-              <p className={cn("text-lg font-medium mt-0.5",
+              <p className={cn("font-display text-xl font-bold mt-0.5",
                 isSameDay(day, new Date()) ? "text-[var(--color-primary)]" : "text-[var(--color-text-primary)]"
               )}>
                 {presentation.day.format(day.getDate())}
@@ -306,10 +301,10 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
         </div>
 
         {/* Time slots */}
-        <div className="overflow-y-auto max-h-[480px]">
+        <div className="max-h-[480px] min-w-[760px] overflow-y-auto">
           {HOURS.map(hour => (
             <div key={hour} className="grid grid-cols-8 border-b border-[var(--color-border-light)] min-h-[52px]">
-              <div className="p-2 text-[11px] text-[var(--color-text-muted)] font-medium text-right pr-3 pt-2">
+              <div className="p-2 text-xs text-[var(--color-text-muted)] font-medium text-right pr-3 pt-2">
                 {presentation.time.format(new Date().setHours(hour, 0, 0, 0))}
               </div>
               {weekDays.map(day => {
@@ -324,25 +319,26 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
                   )}>
                     {slots.map(act => (
                       <div key={act.id}
-                        className="rounded-md px-2 py-1 text-white text-[10px] font-medium mb-1 cursor-pointer group relative"
-                        style={{ background: getCatColor(act.category) }}>
+                        className="tone mb-1 rounded-md border-l-[3px] border-[var(--tone)] px-2 py-1 text-xs font-semibold"
+                        style={toneStyle(act.category)}>
                         <div className="truncate">{act.title}</div>
-                        <div className="text-[9px] opacity-80">{formatUsdAmount(act.cost)}</div>
+                        <div className="text-xs font-medium">{formatUsdAmount(act.cost)}</div>
                         {/* Hover actions */}
-                        <div className="absolute top-0.5 right-0.5 hidden group-hover:flex gap-0.5">
+                        <div className="mt-1 flex gap-1">
                           <button
                             onClick={() => { toggleActivity(act.id); if (!act.completed) toast(`Checked in: ${act.title} ✓`, "success"); }}
-                            className="p-0.5 bg-white/20 rounded hover:bg-white/40"
+                            className="rounded p-1 hover:bg-[var(--color-surface)]"
                             title={act.completed ? "Undo check-in" : "Check in"}
+                            aria-label={`${act.completed ? "Undo check-in for" : "Check in for"} ${act.title}, calendar`}
                           >
-                            {act.completed ? <CheckCircle2 className="w-3 h-3 text-green-300" /> : <Circle className="w-3 h-3" />}
+                            {act.completed ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
                           </button>
-                          <button onClick={() => { removeActivity(act.id); toast("Activity removed", "info"); }} className="p-0.5 bg-white/20 rounded hover:bg-red-400">
+                          <button aria-label={`Remove ${act.title}, calendar`} onClick={() => { removeActivity(act.id); toast("Activity removed", "info"); }} className="rounded p-1 hover:bg-[var(--color-surface)]">
                             <Trash2 className="w-3 h-3" />
                           </button>
                         </div>
                         {act.completed && act.checkedInAt && (
-                          <div className="text-[8px] opacity-70 mt-0.5">
+                          <div className="mt-0.5 text-xs font-medium">
                             ✓ {presentation.time.format(new Date(act.checkedInAt))}
                           </div>
                         )}
@@ -359,7 +355,7 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
       {/* Activity list for this week */}
       {activitiesInWeek.length > 0 && (
         <div className="card p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">All activities this week</h3>
+          <h3 className="section-title">All activities this week</h3>
           <div className="space-y-2">
             {activitiesInWeek.map(act => (
               <div key={act.id} className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] group">
@@ -376,9 +372,9 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
                     <span className="flex items-center gap-1"><DollarSign className="w-3 h-3" />{formatUsdAmount(act.cost)}</span>
                   </div>
                 </div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full text-white" style={{ background: getCatColor(act.category) }}>{act.category}</span>
+                <span className="chip tone" style={toneStyle(act.category)}>{act.category}</span>
                 <button aria-label={`Remove ${act.title}`} onClick={() => removeActivity(act.id)}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
+                  className="btn-icon hover:text-[var(--color-text-error)]">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -402,52 +398,52 @@ function AccountPlanner({ user }: { user: ReturnType<typeof useAuth>["user"] }) 
 
       {/* Add Activity Modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Add Activity</h2>
+        <div className="dialog-backdrop">
+          <div className="dialog-panel max-w-md p-6 space-y-4">
+            <h2 className="section-title">Add Activity</h2>
             <div className="space-y-3">
-              <label htmlFor="manual-activity-name" className="block text-xs text-[var(--color-text-secondary)] mb-1">Activity name</label>
-              <input id="manual-activity-name" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              <label htmlFor="manual-activity-name" className="field-label">Activity name</label>
+              <input id="manual-activity-name" className="input-field"
                 value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="manual-activity-date" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Date</label>
-                  <input id="manual-activity-date" type="date" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <label htmlFor="manual-activity-date" className="field-label">Date</label>
+                  <input id="manual-activity-date" type="date" className="input-field"
                     value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
                 </div>
                 <div>
-                  <label htmlFor="manual-activity-start" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Start time</label>
-                  <input id="manual-activity-start" type="time" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  <label htmlFor="manual-activity-start" className="field-label">Start time</label>
+                  <input id="manual-activity-start" type="time" className="input-field"
                     value={form.startTime} onChange={e => setForm(f => ({ ...f, startTime: e.target.value }))} />
                 </div>
               </div>
-              <label className="block text-xs text-[var(--color-text-secondary)]">
+              <label className="field-label">
                 Duration (minutes)
-                <input className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+                <input className="input-field mt-1"
                   type="number" min={1} step={1} value={form.durationMinutes}
                   onChange={e => setForm(f => ({ ...f, durationMinutes: Number(e.target.value) }))} />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="manual-activity-cost" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Cost (USD)</label>
+                  <label htmlFor="manual-activity-cost" className="field-label">Cost (USD)</label>
                   <input id="manual-activity-cost" type="text" inputMode="decimal" aria-label="Activity cost in USD"
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                    className="input-field"
                     value={form.cost} onChange={e => setForm(f => ({ ...f, cost: e.target.value }))} />
                 </div>
                 <div>
-                  <label htmlFor="manual-activity-category" className="text-xs text-[var(--color-text-secondary)] mb-1 block">Category</label>
-                  <select id="manual-activity-category" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none"
+                  <label htmlFor="manual-activity-category" className="field-label">Category</label>
+                  <select id="manual-activity-category" className="input-field"
                     value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as Category }))}>
                     {["Events","Relaxation","Social","Outdoor","Sports","Traveling","Budget","Other"].map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
-              <input aria-label="Activity location, optional" className="w-full px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              <input aria-label="Activity location, optional" className="input-field"
                 placeholder="Location (optional)" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
             </div>
             <div className="flex gap-3 pt-2">
-              <button onClick={() => setShowForm(false)} className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">Cancel</button>
-              <button onClick={submit} className="flex-1 py-2.5 rounded-xl bg-[var(--color-primary)] text-white text-sm font-medium hover:bg-[var(--color-primary-dark)]">Add Activity</button>
+              <button onClick={() => setShowForm(false)} className="btn-secondary flex-1">Cancel</button>
+              <button onClick={submit} className="btn-primary flex-1">Add Activity</button>
             </div>
           </div>
         </div>

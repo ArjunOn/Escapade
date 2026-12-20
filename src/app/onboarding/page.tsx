@@ -6,19 +6,21 @@ import { useAppStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
 import type { UserProfile } from "@/lib/types";
 import {
-  Compass, Check, ArrowRight, ArrowLeft,
+  Check, ArrowRight, ArrowLeft,
   Zap, Coffee, Users, Music, Palette, Mountain,
   DollarSign, Wallet, Crown, MapPin
 } from "lucide-react";
+import { Brand } from "@/components/layout/Brand";
+import { toneStyle } from "@/lib/category-color";
 import { cn } from "@/lib/utils";
 
 const VIBES = [
-  { value: "Outdoor",    icon: Mountain, color: "#2e7d32", desc: "Nature & fresh air"     },
-  { value: "Social",     icon: Users,    color: "#7b1fa2", desc: "People & connection"    },
-  { value: "Relaxation", icon: Coffee,   color: "#e64a19", desc: "Calm & recharge"        },
-  { value: "Culture",    icon: Music,    color: "#1565c0", desc: "Arts & heritage"        },
-  { value: "Sports",     icon: Zap,      color: "#f57c00", desc: "Active & energetic"     },
-  { value: "Creative",   icon: Palette,  color: "#00838f", desc: "Make & explore"         },
+  { value: "Outdoor",    icon: Mountain, desc: "Nature & fresh air"     },
+  { value: "Social",     icon: Users, desc: "People & connection"    },
+  { value: "Relaxation", icon: Coffee, desc: "Calm & recharge"        },
+  { value: "Culture",    icon: Music, desc: "Arts & heritage"        },
+  { value: "Sports",     icon: Zap, desc: "Active & energetic"     },
+  { value: "Creative",   icon: Palette, desc: "Make & explore"         },
 ];
 
 const BUDGETS = [
@@ -88,12 +90,7 @@ export default function OnboardingPage() {
       <div className="w-full max-w-lg space-y-6">
 
         {/* Logo */}
-        <div className="flex items-center justify-center gap-2 mb-2">
-          <div className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center">
-            <Compass className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-xl font-semibold text-[var(--color-text-primary)]">Escapade</span>
-        </div>
+        <div className="text-center"><Brand /></div>
 
         {/* Step progress */}
         <div className="flex items-center justify-center gap-2">
@@ -101,8 +98,8 @@ export default function OnboardingPage() {
             <div key={s.num} className="flex items-center gap-2">
               <div className={cn(
                 "w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-all",
-                step > s.num  ? "bg-[var(--color-primary)] text-white" :
-                step === s.num ? "bg-[var(--color-primary)] text-white ring-4 ring-[var(--color-primary-light)]" :
+                step > s.num  ? "bg-[var(--color-primary)] text-[var(--color-primary-button-text)]" :
+                step === s.num ? "bg-[var(--color-primary)] text-[var(--color-primary-button-text)] ring-4 ring-[var(--color-primary-light)]" :
                                  "bg-[var(--color-bg-alt)] text-[var(--color-text-muted)]"
               )}>
                 {step > s.num ? <Check className="w-3.5 h-3.5" /> : s.num}
@@ -121,7 +118,7 @@ export default function OnboardingPage() {
           {step === 1 && (
             <>
               <div>
-                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">What&apos;s your weekend vibe?</h1>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-2xl outline-none">What&apos;s your weekend vibe?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">Pick all that resonate — we&apos;ll find events that match.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -130,14 +127,14 @@ export default function OnboardingPage() {
                   return (
                     <button key={v.value} aria-pressed={sel} onClick={() => toggleVibe(v.value)}
                       className={cn("p-4 rounded-xl text-left border transition-all",
-                        sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] bg-white hover:border-gray-300"
+                        sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] hover:border-[var(--color-control-border)]"
                       )}>
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2"
-                        style={{ background: v.color + "18" }}>
-                        <v.icon className="w-4 h-4" style={{ color: v.color }} />
+                      <div className="tone mb-2 flex h-9 w-9 items-center justify-center rounded-lg"
+                        style={toneStyle(v.value)}>
+                        <v.icon className="w-4 h-4" />
                       </div>
                       <p className={cn("text-sm font-medium", sel ? "text-[var(--color-primary)]" : "text-[var(--color-text-primary)]")}>{v.value}</p>
-                      <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{v.desc}</p>
+                      <p className="text-sm text-[var(--color-text-secondary)] mt-0.5">{v.desc}</p>
                     </button>
                   );
                 })}
@@ -149,7 +146,7 @@ export default function OnboardingPage() {
           {step === 2 && (
             <>
               <div>
-                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">How do you like to spend?</h1>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-2xl outline-none">How do you like to spend?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">This helps us filter events to your comfort zone.</p>
               </div>
               <div className="space-y-3">
@@ -158,10 +155,10 @@ export default function OnboardingPage() {
                   return (
                     <button key={b.id} aria-pressed={sel} onClick={() => setBudget(b.id as UserProfile["budgetTier"])}
                       className={cn("w-full p-4 rounded-xl text-left border flex items-start gap-4 transition-all",
-                        sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] bg-white hover:border-gray-300"
+                        sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] hover:border-[var(--color-control-border)]"
                       )}>
                       <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0",
-                        sel ? "bg-[var(--color-primary)] text-white" : "bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]"
+                        sel ? "bg-[var(--color-primary)] text-[var(--color-primary-button-text)]" : "bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)]"
                       )}>
                         <b.icon className="w-5 h-5" />
                       </div>
@@ -184,7 +181,7 @@ export default function OnboardingPage() {
           {step === 3 && (
             <>
               <div>
-                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">What are you into?</h1>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-2xl outline-none">What are you into?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">Select your interests so we can recommend the right events.</p>
               </div>
               <div className="flex flex-wrap gap-2 max-h-64 overflow-y-auto pr-1">
@@ -192,10 +189,7 @@ export default function OnboardingPage() {
                   const sel = interests.includes(tag);
                   return (
                     <button key={tag} aria-pressed={sel} onClick={() => toggleInterest(tag)}
-                      className={cn("px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
-                        sel ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
-                            : "bg-white border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-gray-300"
-                      )}>
+                      className="pill">
                       {tag}
                     </button>
                   );
@@ -211,7 +205,7 @@ export default function OnboardingPage() {
           {step === 4 && (
             <>
               <div>
-                <h1 ref={stepHeading} tabIndex={-1} className="text-xl font-semibold text-[var(--color-text-primary)]">Where are you based?</h1>
+                <h1 ref={stepHeading} tabIndex={-1} className="text-2xl outline-none">Where are you based?</h1>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">Your city is saved in your browser profile.</p>
               </div>
               <div className="space-y-3">
@@ -220,16 +214,12 @@ export default function OnboardingPage() {
                   <input aria-label="City"
                     value={location} onChange={e => setLocation(e.target.value)}
                     placeholder="City, State (e.g. Detroit, MI)"
-                    className="w-full pl-9 pr-3 py-3 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                    className="input-field pl-9"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {["Detroit, MI", "Ann Arbor, MI", "Grand Rapids, MI", "Chicago, IL", "Cleveland, OH"].map(city => (
-                    <button key={city} onClick={() => setLocation(city)}
-                      className={cn("px-3 py-1.5 rounded-full text-xs border transition-all",
-                        location === city ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]"
-                          : "bg-white border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-gray-300"
-                      )}>
+                    <button key={city} aria-pressed={location === city} onClick={() => setLocation(city)} className="pill">
                       {city}
                     </button>
                   ))}
@@ -250,12 +240,12 @@ export default function OnboardingPage() {
             {step < 4 ? (
               <button onClick={() => setStep(s => s + 1)}
                 disabled={step === 1 && vibes.length === 0}
-                className="flex items-center gap-1.5 btn-primary rounded-full px-5 py-2 text-sm disabled:opacity-50">
+                className="btn-primary">
                 Continue <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
               <button onClick={finish}
-                className="flex items-center gap-1.5 btn-primary rounded-full px-5 py-2 text-sm">
+                className="btn-primary">
                 Let&apos;s go <ArrowRight className="w-4 h-4" />
               </button>
             )}

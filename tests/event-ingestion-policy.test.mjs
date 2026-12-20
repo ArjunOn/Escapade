@@ -13,7 +13,7 @@ test('event ingestion requires a configured secret and matching bearer token', (
 
 test('ingestion accepts defaults and bounded search overrides', () => {
   assert.deepEqual(parseEventIngestionInput({}), {
-    latitude: 42.3314, longitude: -83.0458, city: 'Detroit', radiusMiles: 30, daysAhead: 14,
+    latitude: 42.3314, longitude: -83.0458, city: 'Detroit', radiusMiles: 50, daysAhead: 60,
   });
   assert.deepEqual(parseEventIngestionInput({ lat: -90, lng: 180, city: ' City ', radiusMiles: 100, daysAhead: 90 }), {
     latitude: -90, longitude: 180, city: 'City', radiusMiles: 100, daysAhead: 90,
@@ -31,7 +31,9 @@ test('ingestion requires explicit selection and credentials for every selected p
   assert.equal(configuredEventIngestion({ ESCAPADE_EVENT_INGESTION_SOURCES: 'ticketmaster' }), null);
   assert.equal(configuredEventIngestion({ ...env, ESCAPADE_EVENT_INGESTION_SOURCES: 'eventbrite,unknown' }), null);
   assert.deepEqual(configuredEventIngestion({ ...env, ESCAPADE_EVENT_INGESTION_SOURCES: 'ticketmaster' }),
-    { eventbrite: undefined, ticketmaster: 'fixture-tm' });
+    { eventbrite: undefined, ticketmaster: 'fixture-tm', local: false });
   assert.deepEqual(configuredEventIngestion({ ...env, ESCAPADE_EVENT_INGESTION_SOURCES: 'eventbrite, ticketmaster' }),
-    { eventbrite: 'fixture-eb', ticketmaster: 'fixture-tm' });
+    { eventbrite: 'fixture-eb', ticketmaster: 'fixture-tm', local: false });
+  assert.deepEqual(configuredEventIngestion({ ESCAPADE_EVENT_INGESTION_SOURCES: 'local' }),
+    { eventbrite: undefined, ticketmaster: undefined, local: true });
 });

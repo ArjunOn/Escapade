@@ -7,7 +7,7 @@ import { usdInputToMinor } from "@/lib/budget-display";
 
 type Activity = { id: string; title: string; category: string; description: string | null; costMinor: string; currency: string };
 type Page = { activities: Activity[]; nextCursor: string | null };
-const input = "w-full rounded border border-[var(--color-border)] px-2 py-1 text-sm";
+const input = "input-field";
 
 export function PrivateActivities() {
   const [rows, setRows] = useState<Activity[]>([]);

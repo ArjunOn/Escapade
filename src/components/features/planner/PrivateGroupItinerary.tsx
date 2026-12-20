@@ -111,7 +111,7 @@ export function PrivateGroupItinerary({ groupId, role, subject, from, to }: {
       if (selected && !busy) void modify("POST", selected);
     }}>
       <label className="block">Synced activity to share
-        <select className="block rounded border px-2 py-1" disabled={busy} value={selected}
+        <select className="input-field block w-auto" disabled={busy} value={selected}
           onChange={event => setSelected(event.target.value)}>
           <option value="">Choose an activity</option>
           {slots.map(slot => <option key={slot.id} value={slot.id}>{slot.title} · {formatTime(slot.startsAt, slot.timeZone, locales)}</option>)}

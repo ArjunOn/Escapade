@@ -6,16 +6,11 @@ import { useState, useMemo } from "react";
 import { SyncedBudgetPanel } from "@/components/features/budget/SyncedBudgetPanel";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
+import { categoryColor } from "@/lib/category-color";
 import { cn } from "@/lib/utils";
 import { Plus, Trash2, DollarSign, Edit2, Check, X } from "lucide-react";
 import { format } from "date-fns";
 import type { Category } from "@/lib/types";
-
-const CAT_COLORS: Record<string, string> = {
-  Events:"#1a73e8", Relaxation:"#60a5fa", Social:"#34d399",
-  Outdoor:"#86efac", Sports:"#f87171", Budget:"#fbbf24",
-  Traveling:"#f97316", Other:"#9aa0a6",
-};
 
 const CATEGORIES: Category[] = ["Events","Relaxation","Social","Outdoor","Sports","Traveling","Budget","Other"];
 
@@ -87,13 +82,13 @@ function AccountBudget({ subject }: { subject: string }) {
       {/* Budget Overview Card */}
       <div className="card p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Browser budget this week</h2>
+          <h2 className="section-title">Browser budget this week</h2>
           {editingGoal ? (
             <form className="flex flex-wrap items-center gap-2" onSubmit={saveGoal}>
               <span aria-hidden="true" className="text-sm text-[var(--color-text-secondary)]">$</span>
               <input inputMode="decimal" value={goalInput} aria-label="Browser weekly budget in USD"
                 aria-invalid={Boolean(goalError)} onChange={e => { setGoalInput(e.target.value); setGoalError(""); }}
-                className="w-24 px-2 py-1 border border-[var(--color-primary)] rounded-lg text-sm focus:outline-none"
+                className="input-field w-28"
                 autoFocus />
               <button type="submit" aria-label="Save browser weekly budget" className="p-1 text-[var(--color-text-success)]"><Check className="w-4 h-4" /></button>
               <button type="button" onClick={() => setEditingGoal(false)} aria-label="Cancel budget edit"
@@ -112,24 +107,24 @@ function AccountBudget({ subject }: { subject: string }) {
         {/* Big numbers */}
         <div className="grid grid-cols-3 gap-4">
           <div className="text-center">
-            <p className="text-2xl font-medium text-[var(--color-text-primary)]">{formatUsdAmount(totalSpent)}</p>
+            <p className="font-display text-2xl font-extrabold sm:text-3xl text-[var(--color-text-primary)]">{formatUsdAmount(totalSpent)}</p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">spent</p>
           </div>
           <div className="text-center">
-            <p className={cn("text-2xl font-medium", remaining === 0 ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
+            <p className={cn("font-display text-2xl font-extrabold sm:text-3xl", remaining === 0 ? "text-[var(--color-text-error)]" : "text-[var(--color-text-success)]")}>
               {formatUsdAmount(remaining)}
             </p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">remaining</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-medium text-[var(--color-text-primary)]">{pct.toFixed(0)}%</p>
+            <p className="font-display text-2xl font-extrabold sm:text-3xl text-[var(--color-text-primary)]">{pct.toFixed(0)}%</p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">used</p>
           </div>
         </div>
 
         {/* Progress bar */}
-        <div className="h-3 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
-          <div className="h-full rounded-full transition-all duration-700"
+        <div className="meter">
+          <div className="h-full"
             style={{ width: `${pct}%`, background: pct > 90 ? "var(--color-error)" : pct > 70 ? "var(--color-warning)" : "var(--color-primary)" }} />
         </div>
       </div>
@@ -137,16 +132,16 @@ function AccountBudget({ subject }: { subject: string }) {
       {/* Category breakdown */}
       {byCategory.length > 0 && (
         <div className="card p-4 space-y-3">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">This week by category</h2>
+          <h2 className="section-title">This week by category</h2>
           {byCategory.map(([cat, amt]) => (
             <div key={cat} className="flex items-center gap-3">
-              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: CAT_COLORS[cat] || "#9aa0a6" }} />
+              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: categoryColor(cat) }} />
               <div className="flex-1">
                 <div className="flex justify-between text-xs font-medium text-[var(--color-text-primary)] mb-1">
                   <span>{cat}</span><span>{formatUsdAmount(amt)}</span>
                 </div>
-                <div className="h-1.5 bg-[var(--color-bg-alt)] rounded-full overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${(amt / totalSpent) * 100}%`, background: CAT_COLORS[cat] || "#9aa0a6" }} />
+                <div className="meter">
+                  <div className="h-full" style={{ width: `${(amt / totalSpent) * 100}%`, background: categoryColor(cat) }} />
                 </div>
               </div>
             </div>
@@ -157,8 +152,8 @@ function AccountBudget({ subject }: { subject: string }) {
       {/* Expenses list */}
       <div className="card p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Transactions</h2>
-          <button onClick={() => { setExpenseError(""); setShowAdd(true); }} className="flex items-center gap-1.5 btn-primary text-xs rounded-full px-3 py-1.5">
+          <h2 className="section-title">Transactions</h2>
+          <button onClick={() => { setExpenseError(""); setShowAdd(true); }} className="btn-primary">
             <Plus className="w-3.5 h-3.5" /> Add Expense
           </button>
         </div>
@@ -172,13 +167,13 @@ function AccountBudget({ subject }: { subject: string }) {
           <div className="space-y-1">
             {[...expenses].reverse().map(exp => (
               <div key={exp.id} className="flex items-center gap-3 py-2 px-3 rounded-xl hover:bg-[var(--color-bg-alt)] group">
-                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: CAT_COLORS[exp.category] || "#9aa0a6" }} />
+                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: categoryColor(exp.category) }} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{exp.description || exp.category}</p>
                   <p className="text-xs text-[var(--color-text-secondary)]">{exp.category} · {exp.date}</p>
                 </div>
-                <span className="text-sm font-semibold text-[var(--color-text-error)]">-{formatUsdAmount(exp.amount)}</span>
-                <button onClick={() => { removeExpense(exp.id); toast("Expense removed", "info"); }} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-[var(--color-text-error)] hover:bg-[var(--color-bg-hover)]">
+                <span className="text-sm font-semibold">-{formatUsdAmount(exp.amount)}</span>
+                <button aria-label={`Remove expense ${exp.description || exp.category}`} onClick={() => { removeExpense(exp.id); toast("Expense removed", "info"); }} className="btn-icon hover:text-[var(--color-text-error)]">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -189,31 +184,31 @@ function AccountBudget({ subject }: { subject: string }) {
 
       {/* Add Expense Modal */}
       {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="browser-expense-heading" className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
-            <h3 id="browser-expense-heading" className="text-base font-semibold text-[var(--color-text-primary)]">Add Expense</h3>
+        <div className="dialog-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="browser-expense-heading" className="dialog-panel max-w-sm p-6 space-y-4">
+            <h3 id="browser-expense-heading" className="section-title">Add Expense</h3>
             <div className="space-y-3">
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--color-text-muted)]">$</span>
                 <input inputMode="decimal" aria-label="Browser expense amount in USD" placeholder="0.00" value={form.amount}
                   aria-invalid={Boolean(expenseError)} onChange={e => { setForm(f => ({ ...f, amount: e.target.value })); setExpenseError(""); }}
-                  className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-[var(--color-border)] text-lg font-medium focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+                  className="input-field pl-8 text-lg font-semibold" />
               </div>
               {expenseError && <p className="text-sm" role="alert">{expenseError}</p>}
               <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as Category }))}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none">
+                className="input-field">
                 {CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
               <input placeholder="Description (optional)" value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none" />
+                className="input-field" />
               <input type="date" value={form.date}
                 onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none" />
+                className="input-field" />
             </div>
             <div className="flex gap-3">
-              <button onClick={() => setShowAdd(false)} className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-medium text-[var(--color-text-secondary)]">Cancel</button>
-              <button onClick={submit} className="flex-1 py-2.5 rounded-xl bg-[var(--color-primary)] text-white text-sm font-medium">Add</button>
+              <button onClick={() => setShowAdd(false)} className="btn-secondary flex-1">Cancel</button>
+              <button onClick={submit} className="btn-primary flex-1">Add</button>
             </div>
           </div>
         </div>

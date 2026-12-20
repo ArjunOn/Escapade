@@ -121,7 +121,7 @@ export function PrivateGroupMessages({ groupId, subject, canSend }: {
       onClick={() => void refresh(page.nextCursor ?? undefined)}>Load older messages</button>}
     {page && canSend && <form className="space-y-2" onSubmit={send}>
       <label className="block">Message
-        <textarea className="block w-full rounded border p-2" maxLength={1000} required disabled={busy}
+        <textarea className="input-field block" maxLength={1000} required disabled={busy}
           value={body} onChange={event => setBody(event.target.value)} />
       </label>
       <button type="submit" className="btn-primary" disabled={busy || !body.trim()}>Send to group</button>

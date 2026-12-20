@@ -54,7 +54,7 @@ export function MerchantApplicationForm({ subject, draftsEnabled, publicationEna
     {draftsEnabled && application?.status === "APPROVED" && <MerchantListingDrafts subject={subject} publicationEnabled={publicationEnabled} referralsEnabled={referralsEnabled} />}
     {ready && !application && <form onSubmit={submit} className="space-y-3">
       <label className="block text-sm">Business name
-        <input className="block w-full rounded border px-2 py-1" required maxLength={120}
+        <input className="input-field block" required maxLength={120}
           disabled={busy} value={name} onChange={event => setName(event.target.value)} />
       </label>
       <button type="submit" className="btn-primary" disabled={busy || !name.trim()}>Submit merchant application</button>

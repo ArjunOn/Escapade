@@ -2,16 +2,12 @@
 
 import { formatUsdAmount, parseBrowserUsd, summarizeUsdBudget, usdAmountInput } from "@/lib/usd-budget";
 import { useState, useMemo } from "react";
+import { categoryColor } from "@/lib/category-color";
 import { useAppStore } from "@/store";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { Trash2, Edit2, Plus, Save, X, Check } from "lucide-react";
 import type { Category } from "@/lib/types";
 
-const CAT_COLORS: Record<string, string> = {
-  Events: "#1a73e8", Relaxation: "#60a5fa", Social: "#34d399",
-  Outdoor: "#86efac", Sports: "#f87171", Budget: "#fbbf24",
-  Traveling: "#f97316", Other: "#9aa0a6",
-};
 
 const CATEGORIES: Category[] = [
   "Events", "Social", "Relaxation", "Outdoor", "Sports", "Traveling", "Budget", "Other"
@@ -33,8 +29,8 @@ export function BudgetTracker() {
     () => summarizeUsdBudget(weeklySavingsGoal, expenses), [weeklySavingsGoal, expenses]);
 
   const chartData = [
-    { name: "Spent",     value: totalSpent, color: "#ea4335" },
-    { name: "Remaining", value: remaining,  color: "#34a853" },
+    { name: "Spent",     value: totalSpent, color: "var(--color-error)" },
+    { name: "Remaining", value: remaining,  color: "var(--color-success)" },
   ];
 
   const handleAdd = () => {
@@ -69,7 +65,7 @@ export function BudgetTracker() {
               <span className="text-xs text-[var(--color-text-muted)]">$</span>
               <input type="number" value={goalInput} onChange={e => setGoalInput(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && saveGoal()}
-                className="w-20 px-2 py-1 border border-[var(--color-primary)] rounded-lg text-sm focus:outline-none"
+                className="input-field w-20"
                 autoFocus />
               <button onClick={saveGoal} className="p-1 text-[var(--color-text-success)]"><Check className="w-3.5 h-3.5" /></button>
               <button onClick={() => setIsEditingGoal(false)} className="p-1 text-[var(--color-text-muted)]"><X className="w-3.5 h-3.5" /></button>
@@ -109,15 +105,15 @@ export function BudgetTracker() {
         <div className="grid grid-cols-2 gap-3">
           <input type="number" placeholder="Amount ($)" value={amount}
             onChange={e => setAmount(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+            className="input-field w-auto" />
           <select value={category} onChange={e => setCategory(e.target.value as Category)}
-            className="px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none">
+            className="input-field w-auto">
             {CATEGORIES.map(c => <option key={c}>{c}</option>)}
           </select>
         </div>
         <input placeholder="Description (optional)" value={desc} onChange={e => setDesc(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
-        <button onClick={handleAdd} className="w-full py-2.5 rounded-xl bg-[var(--color-primary)] text-white text-sm font-medium flex items-center justify-center gap-2 hover:bg-[var(--color-primary-dark)]">
+          className="input-field" />
+        <button onClick={handleAdd} className="btn-primary w-full">
           <Plus className="w-4 h-4" /> Add Expense
         </button>
       </div>
@@ -132,14 +128,14 @@ export function BudgetTracker() {
             {[...expenses].reverse().map(exp => (
               <div key={exp.id} className="flex items-center gap-3 px-4 py-3 hover:bg-[var(--color-bg-alt)] group">
                 <div className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ background: CAT_COLORS[exp.category] || "#9aa0a6" }} />
+                  style={{ background: categoryColor(exp.category) }} />
                 <div className="flex-1 min-w-0">
                   {editingId === exp.id ? (
                     <div className="flex gap-2">
                       <input value={editDesc} onChange={e => setEditDesc(e.target.value)}
-                        className="flex-1 px-2 py-1 border border-[var(--color-border)] rounded text-sm focus:outline-none" />
+                        className="input-field flex-1" />
                       <input type="number" value={editAmount} onChange={e => setEditAmount(e.target.value)}
-                        className="w-20 px-2 py-1 border border-[var(--color-border)] rounded text-sm focus:outline-none" />
+                        className="input-field w-20" />
                     </div>
                   ) : (
                     <>

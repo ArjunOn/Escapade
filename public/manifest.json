@@ -4,8 +4,8 @@
   "description": "Discover local events, plan your weekend, and stay on budget.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8f9fa",
-  "theme_color": "#1a73e8",
+  "background_color": "#fbf7fa",
+  "theme_color": "#b8144f",
   "orientation": "portrait-primary",
   "categories": ["lifestyle", "entertainment", "social"],
   "icons": [

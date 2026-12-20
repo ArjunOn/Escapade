@@ -15,7 +15,7 @@ type AvailabilityState = { availability: Availability | null; revision: number }
 const emptyAvailability: Availability = { timeZone: "UTC", windows: [] };
 const endpoint = "/api/v1/planner/availability";
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const field = "rounded-lg border border-[var(--color-border)] px-2 py-1 text-sm";
+const field = "input-field w-auto";
 
 async function fetchAvailability(subject: string, signal?: AbortSignal): Promise<AvailabilityState> {
   const response = await fetch(endpoint, { signal, headers: { "X-Escapade-Subject": subject }, cache: "no-store" });

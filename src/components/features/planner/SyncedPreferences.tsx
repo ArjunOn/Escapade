@@ -263,16 +263,16 @@ export function SyncedPreferences({ subject }: { subject: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Interests<textarea rows={4} maxLength={1200} value={interests}
             onChange={event => { setInterests(event.target.value); setMessage(""); }}
-            className="block w-full rounded-lg border border-[var(--color-border)] p-2" /></label>
+            className="input-field block" /></label>
           <label className="text-sm">Preferred vibes<textarea rows={4} maxLength={1200} value={vibes}
             onChange={event => { setVibes(event.target.value); setMessage(""); }}
-            className="block w-full rounded-lg border border-[var(--color-border)] p-2" /></label>
+            className="input-field block" /></label>
         </div>
         <label className="block text-sm">Travel estimate
           <select value={travelMode} onChange={event => {
             if (isTravelMode(event.target.value)) setTravelMode(event.target.value);
             setMessage("");
-          }} className="block rounded-lg border border-[var(--color-border)] p-2">
+          }} className="input-field block w-auto">
             {Object.entries(travelModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>

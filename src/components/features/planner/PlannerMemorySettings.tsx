@@ -87,7 +87,7 @@ export function PlannerMemorySettings({ subject }: { subject: string }) {
       </ul>
       <form onSubmit={addInterest} className="flex flex-wrap items-end gap-2">
         <label>Interest
-          <input className="block rounded border px-2 py-1" required maxLength={48} value={interest}
+          <input className="input-field block w-auto" required maxLength={48} value={interest}
             disabled={busy} onChange={event => setInterest(event.target.value)} />
         </label>
         <button type="submit" className="btn-secondary" disabled={busy || !interest.trim()}>Remember interest</button>

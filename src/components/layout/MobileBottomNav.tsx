@@ -29,18 +29,15 @@ export function MobileBottomNav() {
           return (
             <Link key={item.href} href={item.href} aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-colors min-w-[56px]",
+                "flex min-w-[60px] flex-col items-center gap-1 rounded-xl px-2 py-1.5",
                 isActive
-                  ? "text-[var(--color-primary)]"
+                  ? "bg-[var(--color-primary-light)] text-[var(--color-primary)]"
                   : "text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
               )}>
-              <item.icon className={cn("w-5 h-5", isActive && "scale-110 transition-transform")} />
-              <span className={cn("text-[10px] font-medium", isActive && "font-semibold")}>
+              <item.icon className="h-5 w-5" aria-hidden="true" />
+              <span className={"text-xs font-semibold"}>
                 {item.label}
               </span>
-              {isActive && (
-                <div className="absolute bottom-0 w-1 h-1 rounded-full bg-[var(--color-primary)]" />
-              )}
             </Link>
           );
         })}

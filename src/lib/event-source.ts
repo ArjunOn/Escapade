@@ -1,5 +1,8 @@
+import { localEventFeeds } from "./local-event-feeds.ts";
+
 const sourceLabels: Record<string, string> = {
   eventbrite: "Eventbrite", ticketmaster: "Ticketmaster", meetup: "Meetup",
+  ...Object.fromEntries(localEventFeeds.map(feed => [feed.host, feed.name])),
 };
 
 export const EVENT_SOURCE_FRESHNESS_MS = 86_400_000;

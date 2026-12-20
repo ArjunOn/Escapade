@@ -697,7 +697,8 @@ try {
   await request('', 'GET', '/api/events?' + Array(101).fill('id=missing').join('&'), 400);
   for (const query of ['lat=91', 'lng=1west', 'radius=0', 'radius=501', 'days=91', 'limit=101',
     'limit=1.5', 'maxCost=Infinity', 'maxCost=-1', 'maxCost=15.001', 'maxCostMinor=', 'maxCostMinor=01',
-    'maxCostMinor=-1', 'maxCostMinor=9223372036854775808', 'free=yes', 'category=' + 'a'.repeat(101)]) {
+    'maxCostMinor=-1', 'maxCostMinor=9223372036854775808', 'free=yes', 'offset=-1', 'offset=10001', 'q=' + 'a'.repeat(101),
+    'from=soon', 'to=2020-01-01', 'to=2999-01-01', 'category=' + 'a'.repeat(101)]) {
     await request('', 'GET', '/api/events?' + query, 400);
   }
   const priceSearch = '/api/events?lat=34&lng=-118&days=90&category=Budget+filter+fixture&priceCurrency=USD';
@@ -709,6 +710,17 @@ try {
       'http-itinerary-far-USD-range', 'http-itinerary-far-free-listing']);
   assert.deepEqual((await request('', 'GET', priceSearch + '&maxCostMinor=1500', 200)).events.map(event => event.id),
     ['http-itinerary-far-USD-exact-below', 'http-itinerary-far-USD-exact-limit', 'http-itinerary-far-free-listing']);
+  const searchArea = '/api/events?lat=34&lng=-118&days=90&category=Budget+filter+fixture';
+  const listed = (await request('', 'GET', searchArea, 200)).events;
+  assert.ok(listed.length > 2);
+  assert.deepEqual((await request('', 'GET', searchArea + '&limit=2&offset=1', 200)).events.map(event => event.id),
+    listed.slice(1, 3).map(event => event.id));
+  const words = listed[0].title.toUpperCase();
+  assert.deepEqual((await request('', 'GET', searchArea + '&q=' + encodeURIComponent(words), 200)).events.map(event => event.id),
+    listed.filter(event => event.title.toUpperCase().includes(words)).map(event => event.id));
+  assert.equal((await request('', 'GET', searchArea + '&q=%25', 200)).count, listed.filter(event => event.title.includes('%')).length);
+  const latest = listed.at(-1).startDateTime;
+  assert.ok((await request('', 'GET', searchArea + '&from=' + latest, 200)).events.every(event => event.startDateTime >= latest));
   const equator = await request('', 'GET', '/api/events?lat=0&lng=0&limit=1', 200);
   assert.deepEqual(equator.events.map(event => event.id), ['http-itinerary-zero-coordinates']);
   const dateLine = await request('', 'GET', '/api/events?lat=10&lng=179.9&free=true&maxCost=8&category=arts', 200);

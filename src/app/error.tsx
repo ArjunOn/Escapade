@@ -23,12 +23,12 @@ export default function GlobalError({
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] p-6">
       <div className="max-w-md w-full text-center space-y-5">
-        <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto">
+        <div className="w-14 h-14 rounded-full tone mx-auto flex items-center justify-center [--tone:var(--color-text-error)]">
           <AlertCircle className="w-7 h-7 text-[var(--color-text-error)]" />
         </div>
 
         <div>
-          <h1 className="text-xl font-semibold text-[var(--color-text-primary)] mb-2">
+          <h1 className="page-header mb-2">
             {isAuthError ? "Session expired" : "Something went wrong"}
           </h1>
           <p className="text-sm text-[var(--color-text-secondary)]">
@@ -42,21 +42,21 @@ export default function GlobalError({
           {isAuthError ? (
             <Link
               href="/login"
-              className="btn-primary rounded-full px-5 py-2 text-sm"
+              className="btn-primary"
             >
               Sign in again
             </Link>
           ) : (
             <button
               onClick={reset}
-              className="btn-primary rounded-full px-5 py-2 text-sm flex items-center gap-2"
+              className="btn-primary"
             >
               <RefreshCw className="w-4 h-4" /> Try again
             </button>
           )}
           <Link
             href="/"
-            className="btn-ghost rounded-full px-5 py-2 text-sm border border-[var(--color-border)]"
+            className="btn-ghost"
           >
             Go home
           </Link>
@@ -67,7 +67,7 @@ export default function GlobalError({
             <summary className="text-xs text-[var(--color-text-muted)] cursor-pointer">
               Error details (dev only)
             </summary>
-            <pre className="mt-2 text-xs bg-[var(--color-bg-alt)] p-3 rounded-xl overflow-auto text-red-600">
+            <pre className="mt-2 text-xs bg-[var(--color-bg-alt)] p-3 rounded-xl overflow-auto text-[var(--color-text-error)]">
               {error.message}
               {error.stack && "\n\n" + error.stack}
             </pre>

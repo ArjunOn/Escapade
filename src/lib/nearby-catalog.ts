@@ -14,6 +14,8 @@ type NearbyCatalogQuery = {
   maxCostMinor?: string;
   priceCurrency?: string;
   category?: string;
+  search?: string;
+  offset?: number;
   sourceFreshAt?: Date;
   draftBudgetMinor?: string;
   availableIntervals?: readonly { startsAt: string; endsAt: string }[] | null;
@@ -21,7 +23,7 @@ type NearbyCatalogQuery = {
 };
 
 export function findNearbyCatalog({
-  lat, lng, radius, from, to, limit, free, maxCostMinor, priceCurrency, category, sourceFreshAt, draftBudgetMinor,
+  lat, lng, radius, from, to, limit, free, maxCostMinor, priceCurrency, category, search, offset = 0, sourceFreshAt, draftBudgetMinor,
   availableIntervals, occupiedIntervals,
 }: NearbyCatalogQuery) {
   const angularRadius = radius / 3958.8;
@@ -47,6 +49,7 @@ export function findNearbyCatalog({
                               AND (${to.toISOString()}::timestamptz AT TIME ZONE 'UTC')
       ${free ? Prisma.sql`AND "isFree"` : Prisma.empty}
       ${category ? Prisma.sql`AND strpos(lower(category), lower(${category})) > 0` : Prisma.empty}
+      ${search ? Prisma.sql`AND strpos(lower(concat_ws(' ', title, "locationName", city, category)), lower(${search})) > 0` : Prisma.empty}
       ${exactBudgetMinor === undefined ? Prisma.empty : Prisma.sql`
         AND "costMinor" >= 0
         AND ${listedPriceMinor} <= ${exactBudgetMinor}::bigint
@@ -75,6 +78,6 @@ export function findNearbyCatalog({
         )
       )
     ORDER BY "startDateTime", id
-    LIMIT ${limit}
+    LIMIT ${limit} OFFSET ${offset}
   `);
 }

@@ -100,7 +100,7 @@ export function SlotReflection({ id, subject, revision, offline, completed, onSa
     {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
     {ready && <label className="block">Private reflection (optional)
       <textarea value={text} maxLength={3000} rows={3} disabled={saving || queued !== null} onChange={event => setText(event.target.value)}
-        className="block w-full rounded border border-[var(--color-border)] p-2" />
+        className="input-field block" />
     </label>}
     <div className="flex gap-2">
       {offline && ready && <p role="status">{queued ? "Reflection queued until you reconnect. Keep this editor open."

@@ -120,13 +120,13 @@ export function AvailabilityGrants({ subject }: { subject: string }) {
     {consumers?.length === 0 && <p role="status">No sharing consumers are configured.</p>}
     {consumers && consumers.length > 0 && <form className="space-y-2" onSubmit={review}>
       <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy || consent !== null}>
-        <label>Consumer<select name="consumer" required className="block w-full rounded border px-2" defaultValue="">
+        <label>Consumer<select name="consumer" required className="input-field block" defaultValue="">
           <option value="" disabled>Choose a consumer</option>
           {consumers.map(consumer => <option key={consumer}>{consumer}</option>)}
         </select></label>
-        <label>Sharing starts (UTC)<input name="from" type="datetime-local" required className="block w-full rounded border px-2" /></label>
-        <label>Sharing ends (UTC)<input name="to" type="datetime-local" required className="block w-full rounded border px-2" /></label>
-        <label>Access expires (UTC)<input name="expiresAt" type="datetime-local" required className="block w-full rounded border px-2" /></label>
+        <label>Sharing starts (UTC)<input name="from" type="datetime-local" required className="input-field block" /></label>
+        <label>Sharing ends (UTC)<input name="to" type="datetime-local" required className="input-field block" /></label>
+        <label>Access expires (UTC)<input name="expiresAt" type="datetime-local" required className="input-field block" /></label>
       </fieldset>
       {consent ? <>
         <p>Allow {consent.consumerId} to read busy intervals from {consent.from} to {consent.to} until {consent.expiresAt}?</p>
@@ -143,7 +143,7 @@ export function AvailabilityGrants({ subject }: { subject: string }) {
         <p>{displayTime(grant.startsAt)} – {displayTime(grant.endsAt)}</p>
         <p>{grant.revokedAt ? "Access revoked" : expired ? "Access expired" : `Expires ${displayTime(grant.expiresAt)}`}</p>
         {!grant.revokedAt && !expired && <label className="block text-sm">Grant ID for {grant.consumerId}
-          <input className="block w-full rounded border px-2 font-mono" readOnly value={grant.id}
+          <input className="input-field block font-mono" readOnly value={grant.id}
             onFocus={event => event.currentTarget.select()} />
         </label>}
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => history(grant.id)}>View access history</button>

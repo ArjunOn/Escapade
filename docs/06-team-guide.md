@@ -193,9 +193,9 @@ Escapade can be divided into four workstreams when working with a team. These wo
 ### Add a new category color
 
 1. Add `--color-newcat: #hexcolor;` in `:root` in `globals.css`
-2. Add `.chip-newcat { background: lightversion; color: var(--color-newcat); }` in globals.css
-3. Add the dark mode override in `[data-theme="dark"]`
-4. Add the mapping to `CATEGORY_COLORS` in `src/app/page.tsx` and `getCategoryChipClass()`
+2. Give it a dark value in the `[data-theme="dark"]` block
+3. Add the words that should map to it in `src/lib/category-color.ts`
+4. Add its name to `toned` in `tests/theme-contrast.test.mjs`, which checks it is readable in both themes
 
 ---
 

@@ -14,7 +14,7 @@ export function ExpenseSplitPreview({ title, amountMinor, currency }: {
     <summary className="cursor-pointer">Preview equal split<span className="sr-only"> for {title}</span></summary>
     <label className="mt-2 block">Number of people (2–100)
       <input type="number" min={2} max={100} step={1} value={people} onChange={event => setPeople(event.target.value)}
-        className="ml-2 w-20 rounded border px-2 py-1" />
+        className="input-field ml-2 w-20" />
     </label>
     {split ? <div role="status" className="my-2">
       {split.extraCount > 0 && <p>{split.extraCount} {split.extraCount === 1 ? "person pays" : "people pay"} <LedgerAmount amountMinor={split.extraMinor} currency={currency} /> each.</p>}

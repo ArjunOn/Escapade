@@ -4,6 +4,7 @@ import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAppStore } from "@/store";
+import { EventArt } from "@/components/features/events/EventArt";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { storePlannerSlotsIfAbsent } from "@/lib/planner-offline";
@@ -140,12 +141,8 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
         bg-[var(--color-surface)] p-0 text-[var(--color-text-primary)] shadow-2xl backdrop:bg-black/40">
         {/* Preview header */}
         <div className="relative h-28 overflow-hidden bg-[var(--color-bg-alt)]">
-          {event.imageUrl
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={event.imageUrl} alt={event.title} className="w-full h-full object-cover" />
-            : <div className="w-full h-full flex items-center justify-center bg-[var(--color-primary-light)] text-5xl">🎪</div>
-          }
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+          <EventArt event={event} className="h-full w-full" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
           <div className="absolute bottom-3 left-4 right-10">
             <p className="text-white font-semibold text-sm line-clamp-1">{event.title}</p>
             {event.locationName && (
@@ -161,7 +158,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
         </div>
 
         <div className="p-5 space-y-4">
-          <h3 id={heading} className="text-base font-semibold text-[var(--color-text-primary)]">Add to My Week</h3>
+          <h3 id={heading} className="section-title">Add to My Week</h3>
           {user && event.endDateTime && <div className="space-y-2">
             <p className="text-sm text-[var(--color-text-secondary)]">Save the listed time and venue to your synced schedule.</p>
             <button type="button" className="btn-secondary" disabled={syncing || added} onClick={() => void saveSyncedEvent()}>
@@ -174,7 +171,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
               <Calendar className="w-3.5 h-3.5" /> Date
             </label>
             <select id={dateId} value={date} onChange={e => setDate(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
+              className="input-field">
               {NEXT_DAYS.map(d => (
                 <option key={d.value} value={d.value}>
                   {d.label}{d.value === eventDate ? " (event date)" : ""}
@@ -189,7 +186,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
                 <Clock className="w-3.5 h-3.5" /> Start time
               </label>
               <input id={timeId} type="time" value={time} onChange={e => setTime(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+                className="input-field" />
             </div>
             <div className="space-y-1.5">
               <label htmlFor={costId} className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
@@ -199,7 +196,7 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--color-text-muted)]">$</span>
                 <input id={costId} type="number" min={0} step="0.01" value={cost}
                   aria-describedby={needsUsdEstimate ? costHelpId : undefined} onChange={e => setCost(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+                  className="input-field pl-8" />
               </div>
               {needsUsdEstimate && <p id={costHelpId} className="text-xs text-[var(--color-text-secondary)]">
                 Enter your own USD amount for this listing. The listed price is in {event.currency}.
@@ -207,9 +204,9 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
             </div>
           </div>
 
-          <label className="block text-xs text-[var(--color-text-secondary)]">
+          <label className="field-label">
             Duration (minutes)
-            <input className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] text-sm"
+            <input className="input-field mt-1"
               type="number" min={1} step={1} value={durationMinutes}
               onChange={e => setDurationMinutes(Number(e.target.value))} />
           </label>
@@ -226,11 +223,11 @@ export function AddToPlannerModal({ event, onClose }: AddToPlannerModalProps) {
           </p>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={() => dialog.current?.close()}
-              className="flex-1 py-2.5 rounded-xl border border-[var(--color-border)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)]">
+              className="btn-secondary flex-1">
               Cancel
             </button>
             <button type="button" onClick={handleAdd} disabled={added || syncing || (needsUsdEstimate && !cost.trim())}
-              className="btn-primary flex-1 gap-2 rounded-xl">
+              className="btn-primary flex-1">
               {added ? <><Check className="w-4 h-4" /> Added!</> : <><Plus className="w-4 h-4" /> Add to this browser</>}
             </button>
           </div>

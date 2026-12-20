@@ -195,13 +195,13 @@ export function MerchantListingDrafts({ subject, publicationEnabled, referralsEn
     {editing?.publishedAt && <p>Saving an edit removes the current listing from the catalog and requires a new review.</p>}
     {page && <form key={editing?.id ?? "new"} onSubmit={create} className="space-y-2">
       <fieldset className="space-y-2" disabled={busy}>
-        <label className="block text-sm">Listing title<input name="title" className="block w-full rounded border px-2 py-1"
+        <label className="block text-sm">Listing title<input name="title" className="input-field block"
           maxLength={120} defaultValue={editing?.title} required /></label>
-        <label className="block text-sm">Listing description<textarea name="description" className="block w-full rounded border px-2 py-1"
+        <label className="block text-sm">Listing description<textarea name="description" className="input-field block"
           maxLength={2000} defaultValue={editing?.description} required /></label>
         {referralsEnabled && <label className="block text-sm">Merchant website URL (optional)
           <input name="referralUrl" type="url" maxLength={1024} defaultValue={editing?.referralUrl ?? ""}
-            className="block w-full rounded border px-2 py-1" />
+            className="input-field block" />
         </label>}
         <button type="submit" className="btn-primary">{editing ? "Save listing changes" : "Save listing draft"}</button>
         {editing && <button type="button" className="btn-secondary ml-2" onClick={() => { setEditing(null); setError(""); }}>Cancel listing edit</button>}

@@ -59,6 +59,11 @@ export async function GET(request: NextRequest) {
     const limit = readNumber(searchParams, "limit", 50);
     const free = searchParams.get("free");
     const category = searchParams.get("category")?.trim();
+    const search = searchParams.get("q")?.trim();
+    const offset = readNumber(searchParams, "offset", 0);
+    const furthest = new Date(+startDate + 90 * 86_400_000);
+    const from = new Date(searchParams.get("from") ?? startDate);
+    const to = searchParams.has("to") ? new Date(searchParams.get("to")!) : null;
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180 ||
         !Number.isFinite(radius) || radius <= 0 || radius > 500 ||
         (maxCostInput !== null && maxCostMinor === null) ||
@@ -68,13 +73,14 @@ export async function GET(request: NextRequest) {
           !/^[A-Z]{3}$/.test(priceCurrency) || ledgerCurrencyFractionDigits(priceCurrency) === null)) ||
         !Number.isInteger(daysAhead) || daysAhead < 1 || daysAhead > 90 ||
         !Number.isInteger(limit) || limit < 1 || limit > 100 ||
-        (free !== null && free !== "true" && free !== "false") || (category && category.length > 100)) {
+        (free !== null && free !== "true" && free !== "false") || (category && category.length > 100) || (search && search.length > 100) ||
+        !Number.isInteger(offset) || offset < 0 || offset > 10_000 ||
+        !Number.isFinite(+from) || (to && (!Number.isFinite(+to) || to <= from || to > furthest))) {
       return NextResponse.json({ error: "Invalid discovery filters" }, { status: 400, headers: privateHeaders });
     }
-    const endDate = new Date(startDate);
-    endDate.setUTCDate(endDate.getUTCDate() + daysAhead);
+    const endDate = to ?? new Date(+startDate + daysAhead * 86_400_000);
     const events = await findNearbyCatalog({
-      lat, lng, radius, from: startDate, to: endDate, limit, free: free === "true",
+      lat, lng, radius, from: from > startDate ? from : startDate, to: endDate, limit, offset, search, free: free === "true",
       maxCostMinor: maxCostMinor ?? undefined, priceCurrency: currencyForPrice, category,
     });
     return NextResponse.json({ events: events.map(serialize), count: events.length }, { headers: privateHeaders });

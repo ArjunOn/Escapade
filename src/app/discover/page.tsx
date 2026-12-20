@@ -10,15 +10,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { CatalogEvent } from "@/lib/types/catalog";
 import { eventSourceLabel, eventSourceMessage } from "@/lib/event-source";
 import { DEFAULT_CATALOG_CENTER, readProfileCoordinates } from "@/lib/catalog-location";
-import { useState, useEffect, useCallback } from "react";
+import { EventArt } from "@/components/features/events/EventArt";
+import { categoryColor, toneStyle } from "@/lib/category-color";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { AddToPlannerModal } from "@/components/features/events/AddToPlannerModal";
 import Link from "next/link";
 import {
-  Search, SlidersHorizontal, MapPin, Clock, Star,
-  Compass, X, RefreshCw, ExternalLink, DollarSign,
-  CalendarPlus, Loader2
+  Search, SlidersHorizontal, MapPin, Star, Compass, X, RefreshCw, ExternalLink, CalendarPlus, Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -29,108 +29,77 @@ const SORT_OPTIONS = [
   { value: "price_desc", label: "Price: High to Low (by currency)" },
 ];
 
-const CAT_COLOR_MAP: Record<string, string> = {
-  "Music":"#e91e63","Sports & Fitness":"#f57c00","Arts":"#00838f",
-  "Food & Drink":"#e64a19","Community":"#7b1fa2","Outdoor":"#2e7d32",
-  "Tech":"#1565c0","Family":"#f9a825","Wellness":"#388e3c",
-};
-function getCatColor(cat?: string | null) {
-  if (!cat) return "#1a73e8";
-  for (const [k,v] of Object.entries(CAT_COLOR_MAP)) {
-    if (cat.toLowerCase().includes(k.toLowerCase())) return v;
+const WHEN_OPTIONS = [
+  { value: "month",    label: "Next 30 days" },
+  { value: "today",    label: "Today" },
+  { value: "weekend",  label: "This weekend" },
+  { value: "week",     label: "Next 7 days" },
+] as const;
+type When = typeof WHEN_OPTIONS[number]["value"];
+const PAGE_SIZE = 60;
+
+// The weekend runs from Friday 5 PM to the end of Sunday, in the viewer's own time zone.
+function whenRange(when: When, now = new Date()) {
+  const midnight = (days: number, hour = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
+  if (when === "today") return { from: now, to: midnight(1) };
+  if (when === "weekend") {
+    const daysToMonday = (8 - now.getDay()) % 7 || 7;
+    return { from: midnight(daysToMonday - 3, 17), to: midnight(daysToMonday) };
   }
-  return "#1a73e8";
+  return { from: now, to: midnight(when === "week" ? 7 : 30) };
 }
 
-const SOURCE_COLORS: Record<string,string> = {
-  eventbrite:"#f05537", ticketmaster:"#026cdf", meetup:"#ed1c40",
-};
-
-function EventGridCard({ event, onSave, saved, onAddToPlanner, allowPersonalActions }: {
+function EventGridCard({ event, onSave, saved, onAddToPlanner, allowPersonalActions, moreDates }: {
   event: CatalogEvent; onSave: () => void; saved: boolean; onAddToPlanner: () => void;
-  allowPersonalActions: boolean;
+  allowPersonalActions: boolean; moreDates: number;
 }) {
-  const color = getCatColor(event.category);
   return (
-    <div className="card overflow-hidden hover:shadow-lg transition-all group flex flex-col"
-      style={{ "--event-color": color } as React.CSSProperties}>
-      {/* Image */}
-      <div className="relative h-36 overflow-hidden bg-[var(--color-bg-alt)] flex-shrink-0">
-        {event.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={event.imageUrl} alt={event.title} referrerPolicy="no-referrer"
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center" style={{ background: color + "18" }}>
-            <Compass className="w-8 h-8" style={{ color }} />
-          </div>
-        )}
-        {/* Badges */}
-        {allowPersonalActions && (
-          <button aria-label={saved ? "Remove from saved events" : "Save event"}
-            onClick={e => { e.stopPropagation(); onSave(); }}
-            className={cn("absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-sm transition-colors shadow",
-              saved ? "bg-yellow-400 text-white" : "bg-white/90 text-[var(--color-text-muted)] hover:bg-white"
-            )}>
-            <Star className="w-3.5 h-3.5" fill={saved ? "currentColor" : "none"} />
-          </button>
-        )}
-        {event.isFree && (
-          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[var(--color-free)] text-white text-[10px] font-bold shadow">
-            FREE
-          </span>
-        )}
-        {/* Source badge */}
-        <span className="absolute bottom-2 left-2 text-[9px] font-bold px-2 py-0.5 rounded-full"
-          style={{
-            background: "rgba(255,255,255,0.92)",
-            color: SOURCE_COLORS[event.sourceName] || "#5f6368",
-            backdropFilter: "blur(8px)",
-          }}>
-          {eventSourceLabel(event.sourceName)}
-        </span>
-      </div>
+    <div className="card card-interactive group relative flex flex-col overflow-hidden">
+      <EventArt event={event} className="h-44 w-full flex-shrink-0" />
+      {allowPersonalActions && (
+        <button aria-label={saved ? "Remove from saved events" : "Save event"} onClick={onSave}
+          className={cn("absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full shadow-[var(--shadow-card)]",
+            saved ? "bg-[var(--color-sun)] text-[var(--color-on-sun)]" : "bg-[var(--color-surface)] text-[var(--color-text-secondary)]")}>
+          <Star className="h-5 w-5" fill={saved ? "currentColor" : "none"} />
+        </button>
+      )}
 
-      {/* Body */}
-      <div className="p-3 flex flex-col flex-1 space-y-1.5">
-        <h3 className="text-sm font-medium text-[var(--color-text-primary)] line-clamp-2 leading-snug flex-1">
-          {event.title}
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <p className="text-sm font-semibold text-[var(--color-primary)]"><CatalogDateTime startsAt={event.startDateTime} />
+          {moreDates > 0 && ` + ${moreDates} more date${moreDates === 1 ? "" : "s"}`}</p>
+        <h3 className="line-clamp-2 text-lg font-bold">
+          {/* The stretched link makes the whole card open the details; the buttons sit above it. */}
+          <Link href={"/events/" + encodeURIComponent(event.id)} className="after:absolute after:inset-0 group-hover:underline">
+            {event.title}
+          </Link>
         </h3>
-        <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
-          <Clock className="w-3 h-3 flex-shrink-0" />
-          <span className="truncate"><CatalogDateTime startsAt={event.startDateTime} /></span>
-        </div>
         {event.locationName && (
-          <div className="flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
-            <MapPin className="w-3 h-3 flex-shrink-0" />
+          <p className="flex items-center gap-1.5 text-sm text-[var(--color-text-secondary)]">
+            <MapPin className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
             <span className="truncate">{event.locationName}{event.city ? `, ${event.city}` : ""}</span>
-          </div>
+          </p>
         )}
-        {event.sourceStatus && <p className="text-xs text-[var(--color-text-secondary)]">
-          {eventSourceMessage(event.sourceStatus)}
-        </p>}
-
-        {/* Footer row */}
-        <div className="flex items-center justify-between pt-2 border-t border-[var(--color-border-light)]">
-          <span className={cn("text-xs font-semibold",
-            event.isFree ? "text-[var(--color-free)]" : "text-[var(--color-text-primary)]")}>
-            <CatalogPrice price={event} />
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+          <span className="flex min-w-0 items-center gap-2">
+            {event.category && <span className="chip tone truncate" style={toneStyle(event.category)}>{event.category}</span>}
+            <span className={cn("whitespace-nowrap text-sm font-bold", event.isFree && "text-[var(--color-free)]")}>
+              <CatalogPrice price={event} />
+            </span>
           </span>
-          <div className="flex items-center gap-1">
-            {event.url && <a href={event.url} target="_blank" rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              title="View event page"
-              className="p-1.5 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-bg-alt)] hover:text-[var(--color-text-secondary)] transition-colors">
-              <ExternalLink className="w-3.5 h-3.5" />
+          <span className="relative z-10 flex items-center gap-1">
+            {event.url && <a href={event.url} target="_blank" rel="noopener noreferrer" className="btn-icon"
+              title="View event page" aria-label={`View ${event.title} on ${eventSourceLabel(event.sourceName)}`}>
+              <ExternalLink className="h-4 w-4" />
             </a>}
-            {allowPersonalActions && <button onClick={e => { e.stopPropagation(); onAddToPlanner(); }}
-              title="Add to My Week"
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white transition-colors text-xs font-medium">
-              <CalendarPlus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Add</span>
+            {allowPersonalActions && <button onClick={onAddToPlanner} title="Add to My Week"
+              className="btn-icon bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+              <CalendarPlus className="h-4 w-4" />
             </button>}
-          </div>
+          </span>
         </div>
+        <p className="text-xs text-[var(--color-text-muted)]">
+          {eventSourceLabel(event.sourceName)}{event.sourceStatus && ` · ${eventSourceMessage(event.sourceStatus)}`}
+        </p>
       </div>
     </div>
   );
@@ -144,7 +113,11 @@ export default function DiscoverPage() {
   const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [when, setWhen] = useState<When>("month");
+  const request = useRef<AbortController | null>(null);
   const [category, setCategory] = useState("All");
   const [freeOnly, setFreeOnly] = useState(false);
   const [maxCost, setMaxCost] = useState("");
@@ -164,9 +137,21 @@ export default function DiscoverPage() {
   const lng = coordinates?.lng ?? DEFAULT_CATALOG_CENTER.lng;
   const cityLabel = coordinates ? profile?.location || "Selected area" : "Curated catalog · default region";
 
-  const fetchEvents = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchEvents = useCallback(async (offset = 0) => {
+    request.current?.abort();
+    const controller = request.current = new AbortController();
     setLoading(true);
-    const p = new URLSearchParams({ lat: String(lat), lng: String(lng), days: "14", limit: "60" });
+    const { from, to } = whenRange(when);
+    const p = new URLSearchParams({
+      lat: String(lat), lng: String(lng), from: from.toISOString(), to: to.toISOString(),
+      radius: "50", limit: String(PAGE_SIZE), offset: String(offset),
+    });
+    if (query) p.set("q", query);
     if (freeOnly) p.set("free", "true");
     if (maxCost !== "") {
       const maximumMinor = usdInputToMinor(maxCost);
@@ -180,152 +165,139 @@ export default function DiscoverPage() {
     setPriceError("");
     if (category !== "All") p.set("category", category);
     try {
-      const res = await fetch(`/api/events?${p}`);
-      if (res.ok) { const d = await res.json(); setEvents(d.events || []); }
+      const res = await fetch(`/api/events?${p}`, { signal: controller.signal });
+      if (res.ok) {
+        const found: CatalogEvent[] = (await res.json()).events || [];
+        if (controller.signal.aborted) return;
+        setEvents(shown => offset ? [...shown, ...found.filter(event => !shown.some(other => other.id === event.id))] : found);
+        setHasMore(found.length === PAGE_SIZE);
+      }
       setLoadFailed(!res.ok);
-    } catch { setLoadFailed(true); }
-    finally { setLoading(false); }
-  }, [freeOnly, maxCost, category, lat, lng]);
+    } catch { if (!controller.signal.aborted) setLoadFailed(true); }
+    finally { if (!controller.signal.aborted) setLoading(false); }
+  }, [freeOnly, maxCost, category, lat, lng, when, query]);
 
-  useEffect(() => { fetchEvents(); }, [fetchEvents]);
+  useEffect(() => {
+    void fetchEvents();
+    return () => request.current?.abort();
+  }, [fetchEvents]);
 
-  const filtered = events
-    .filter(e => {
-      if (!search) return true;
-      const q = search.toLowerCase();
-      return (
-        e.title?.toLowerCase().includes(q) ||
-        e.locationName?.toLowerCase().includes(q) ||
-        e.category?.toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => {
+  const filtered = [...events].sort((a, b) => {
       if (sortBy === "price_asc") return compareCatalogPrices(a, b, "asc");
       if (sortBy === "price_desc") return compareCatalogPrices(a, b, "desc");
       return new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime();
     });
 
+  // One card per show: the earliest listed date, with a count of the others.
+  const shows = new Map<string, { event: CatalogEvent; moreDates: number }>();
+  for (const event of filtered) {
+    const key = JSON.stringify([event.title, event.locationName]);
+    const show = shows.get(key);
+    if (show) show.moreDates++;
+    else shows.set(key, { event, moreDates: 0 });
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {!user && (
         <aside aria-label="Guest browsing" className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-[var(--color-text-primary)]">You’re browsing as a guest</p>
             <p className="text-sm text-[var(--color-text-secondary)]">Explore the public catalog. Create an account to save events and build a plan. No location permission is needed.</p>
           </div>
-          <Link href="/signup" className="btn-primary shrink-0 rounded-xl px-4 py-2 text-center text-sm">Create a free account</Link>
+          <Link href="/signup" className="btn-primary shrink-0">Create a free account</Link>
         </aside>
       )}
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="page-header">Discover Events</h1>
           <p className="page-subtitle">
-            {coordinates && <MapPin className="inline w-3 h-3 mr-1" />}
-            {cityLabel} · Next 14 days
+            {coordinates && <MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />}
+            {cityLabel} · {WHEN_OPTIONS.find(option => option.value === when)?.label}
           </p>
         </div>
-        <button onClick={fetchEvents} disabled={loading}
-          className="hidden md:flex items-center gap-2 btn-primary text-sm rounded-full px-4 py-2 disabled:opacity-60">
-          {loading
-            ? <><Loader2 className="w-4 h-4 animate-spin" /> Refreshing…</>
-            : <><RefreshCw className="w-4 h-4" /> Refresh events</>}
+        <button onClick={() => void fetchEvents()} disabled={loading} className="btn-secondary">
+          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" />
+          <span className="max-sm:sr-only">{loading ? "Refreshing…" : "Refresh events"}</span>
         </button>
       </div>
 
       {/* Search + Filters */}
-      <div className="card p-3 space-y-3">
-        <div className="flex gap-2">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-            <input type="text" aria-label="Search events, venues, and categories" value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="Search events, venues, categories…"
-              className="w-full pl-9 pr-8 py-2 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]" />
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-[240px] flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-text-muted)]" aria-hidden="true" />
+            <input type="text" aria-label="Search events, venues, and categories" maxLength={100} value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Search events, venues, categories…" className="input-field rounded-full pl-12 pr-11" />
             {search && (
-              <button type="button" aria-label="Clear event search" onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2">
-                <X className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+              <button type="button" aria-label="Clear event search" onClick={() => setSearch("")}
+                className="btn-icon absolute right-1 top-1/2 -translate-y-1/2">
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
-          <button type="button" aria-expanded={showFilters} aria-controls={showFilters ? "discovery-filters" : undefined} onClick={() => setShowFilters(!showFilters)}
-            className={cn("flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-              showFilters
-                ? "bg-[var(--color-primary)] text-white"
-                : "bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)] hover:bg-[var(--color-border)]"
-            )}>
-            <SlidersHorizontal className="w-4 h-4" />
-            <span className="hidden sm:inline">Filters</span>
+          <button type="button" aria-expanded={showFilters} aria-controls={showFilters ? "discovery-filters" : undefined}
+            onClick={() => setShowFilters(!showFilters)} className="btn-secondary">
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filters
           </button>
           <select aria-label="Sort event listings" value={sortBy} onChange={e => setSortBy(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm text-[var(--color-text-secondary)] focus:outline-none">
+            className="input-field w-auto max-w-full rounded-full">
             {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
 
-        {/* Category pills */}
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+        <div role="group" aria-label="When" className="flex flex-wrap gap-2">
+          {WHEN_OPTIONS.map(option => (
+            <button key={option.value} type="button" aria-pressed={when === option.value} onClick={() => setWhen(option.value)} className="pill">
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        <div role="group" aria-label="Category" className="scrollbar-hide -mx-1 flex gap-2 overflow-x-auto p-1">
           {CATEGORIES.map(cat => (
-            <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(cat)}
-              className={cn("flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors",
-                category === cat
-                  ? "bg-[var(--color-primary)] text-white"
-                  : "bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)] hover:bg-[var(--color-border)]"
-              )}>
+            <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(cat)} className="pill">
+              {cat !== "All" && <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full"
+                style={{ background: category === cat ? "currentColor" : categoryColor(cat) }} />}
               {cat}
             </button>
           ))}
         </div>
 
-        {/* Extended filters */}
         {showFilters && (
-          <div id="discovery-filters" className="flex flex-wrap gap-4 pt-2 border-t border-[var(--color-border-light)]">
-            <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer select-none">
-              <input type="checkbox" checked={freeOnly} onChange={e => setFreeOnly(e.target.checked)}
-                className="accent-[var(--color-primary)]" />
+          <div id="discovery-filters" className="card flex flex-wrap items-center gap-5 p-4">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" checked={freeOnly} onChange={e => setFreeOnly(e.target.checked)} className="h-4 w-4" />
               Free events only
             </label>
-            <div className="flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-[var(--color-text-muted)]" />
-              <input type="text" inputMode="decimal" aria-label="Maximum price in USD" placeholder="Max price (USD)" value={maxCost}
-                onChange={e => { setMaxCost(e.target.value); setPriceError(""); }}
-                className="w-24 px-2 py-1 rounded-lg bg-[var(--color-bg-alt)] border-0 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]" />
-            </div>
-            {priceError && <p role="alert" className="basis-full text-xs text-[var(--color-text-danger)]">{priceError}</p>}
+            <input type="text" inputMode="decimal" aria-label="Maximum price in USD" placeholder="Max price (USD)" value={maxCost}
+              onChange={e => { setMaxCost(e.target.value); setPriceError(""); }} className="input-field w-44" />
             {user && BigInt(budgetRemainingMinor) > BigInt(0) && (
-              <button onClick={() => setMaxCost(minorToAmountInput(budgetRemainingMinor, "USD"))}
-                className="text-xs text-[var(--color-primary)] font-medium">
-                    Use my budget ({formatLedgerAmount(budgetRemainingMinor, "USD")})
+              <button onClick={() => setMaxCost(minorToAmountInput(budgetRemainingMinor, "USD"))} className="link text-sm">
+                Use my budget ({formatLedgerAmount(budgetRemainingMinor, "USD")})
               </button>
             )}
+            {priceError && <p role="alert" className="basis-full text-sm text-[var(--color-text-error)]">{priceError}</p>}
           </div>
         )}
       </div>
 
-      {/* Count + mobile refresh */}
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-[var(--color-text-secondary)]">
-          {loading ? "Loading…" : `${filtered.length} event${filtered.length !== 1 ? "s" : ""} found`}
-        </span>
-        <button onClick={fetchEvents} disabled={loading}
-          className="md:hidden flex items-center gap-1 text-xs text-[var(--color-primary)] font-medium">
-          {loading
-            ? <Loader2 className="w-3 h-3 animate-spin" />
-            : <RefreshCw className="w-3 h-3" />}
-          Refresh
-        </button>
-      </div>
+      <p role="status" className="text-sm text-[var(--color-text-secondary)]">
+        {loading && !events.length ? "Loading…" : `${filtered.length}${hasMore ? "+" : ""} event${filtered.length !== 1 ? "s" : ""} found`}
+      </p>
 
       {/* Grid */}
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {loading && !events.length ? (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {[1,2,3,4,5,6].map(i => (
-            <div key={i} className="card h-64 animate-pulse bg-[var(--color-bg-alt)]" />
+            <div key={i} className="card h-80 animate-pulse bg-[var(--color-bg-alt)]" />
           ))}
         </div>
       ) : filtered.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map(ev => (
-            <EventGridCard key={ev.id} event={ev}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {[...shows.values()].map(({ event: ev, moreDates }) => (
+            <EventGridCard key={ev.id} event={ev} moreDates={moreDates}
               saved={Boolean(user && savedEventIds.includes(ev.id))}
               allowPersonalActions={Boolean(user)}
               onSave={() => {
@@ -339,13 +311,21 @@ export default function DiscoverPage() {
       ) : (
         <div className="card p-12 text-center">
           <Compass className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-3" />
-          <h3 className="text-base font-medium text-[var(--color-text-primary)] mb-1">{loadFailed ? "Events are unavailable" : "No events yet"}</h3>
+          <h3 className="section-title mb-1">{loadFailed ? "Events are unavailable" : "No events yet"}</h3>
           <p className="text-sm text-[var(--color-text-secondary)] mb-4">
             {loadFailed ? "We couldn’t load events. Try again in a few minutes." : "No catalog events match these filters."}
           </p>
-          <button onClick={fetchEvents} disabled={loading}
-            className="btn-primary rounded-full px-5 py-2 text-sm flex items-center gap-2 mx-auto">
+          <button onClick={() => void fetchEvents()} disabled={loading}
+            className="btn-primary mx-auto">
             {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Refreshing…</> : "Refresh events"}
+          </button>
+        </div>
+      )}
+
+      {hasMore && filtered.length > 0 && (
+        <div className="text-center">
+          <button type="button" className="btn-secondary" disabled={loading} onClick={() => void fetchEvents(events.length)}>
+            {loading ? "Loading…" : "Show more events"}
           </button>
         </div>
       )}

@@ -16,7 +16,7 @@ type Balance = { budget: Summary; pace: { projectedMinor: string } | null;
   categories: { category: string | null; spentMinor: string }[] };
 type BudgetPage = { budgets: Period[]; nextCursor: string | null };
 
-const inputClass = "w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm";
+const inputClass = "input-field";
 
 async function loadPeriods(cursor?: string, signal?: AbortSignal): Promise<BudgetPage> {
   const query = cursor ? "?after=" + encodeURIComponent(cursor) : "";

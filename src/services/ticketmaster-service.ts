@@ -4,9 +4,13 @@
  */
 
 import { parseProviderEventTimes } from "../lib/provider-event-time.ts";
+import { catalogCategory } from "../lib/catalog-category.ts";
 import { amountInputToMinor } from "../lib/budget-display.ts";
 
 const BASE_URL = "https://app.ticketmaster.com/discovery/v2";
+const PAGE_SIZE = 200;
+const MAX_PAGES = 5; // Ticketmaster serves at most 1,000 results per search
+const notAnEvent = /\bsuite rentals?\b/i;
 
 export interface TicketmasterEvent {
   id: string;
@@ -49,9 +53,8 @@ export async function fetchTicketmasterEvents(params: {
   longitude?: number;
   radiusMiles?: number;
   daysAhead?: number;
-  size?: number;
 }): Promise<TicketmasterEvent[]> {
-  const { apiKey, city, latitude, longitude, radiusMiles = 25, daysAhead = 14, size = 50 } = params;
+  const { apiKey, city, latitude, longitude, radiusMiles = 25, daysAhead = 14 } = params;
 
   const startDate = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const endDate = new Date();
@@ -62,7 +65,7 @@ export async function fetchTicketmasterEvents(params: {
     apikey: apiKey,
     startDateTime: startDate,
     endDateTime: endDateStr,
-    size: size.toString(),
+    size: String(PAGE_SIZE),
     sort: "date,asc",
     countryCode: "US",
   };
@@ -75,18 +78,19 @@ export async function fetchTicketmasterEvents(params: {
     queryParams.city = city;
   }
 
-  const url = `${BASE_URL}/events.json?${new URLSearchParams(queryParams).toString()}`;
-
-  const response = await fetch(url, {
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
-  });
-
-  if (!response.ok) {
-    throw new Error("Ticketmaster returned an unsuccessful response");
+  const events: TicketmasterEvent[] = [];
+  let pages = 1;
+  for (let page = 0; page < Math.min(pages, MAX_PAGES); page++) {
+    const url = `${BASE_URL}/events.json?${new URLSearchParams({ ...queryParams, page: String(page) })}`;
+    const response = await fetch(url, {
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error("Ticketmaster returned an unsuccessful response");
+    const data = await response.json();
+    events.push(...(data._embedded?.events || []));
+    pages = Number(data.page?.totalPages) || 1;
   }
-
-  const data = await response.json();
-  return data._embedded?.events || [];
+  return events.filter(event => !notAnEvent.test(event.name));
 }
 
 export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
@@ -128,7 +132,7 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
     state: venue?.state?.stateCode || null,
     url: event.url,
     imageUrl: bestImage?.url || null,
-    category: segment || genre || "Events",
+    category: catalogCategory([segment, genre, event.name]),
     tags,
     status: isCancelled ? "cancelled" : "active",
   };

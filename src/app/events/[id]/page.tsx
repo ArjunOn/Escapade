@@ -4,7 +4,9 @@ import { eventSourceLabel, eventSourceMessage, eventSourceStatus, safeEventUrl }
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Calendar, MapPin, DollarSign, ExternalLink, ArrowLeft, Compass } from "lucide-react";
+import { Calendar, MapPin, Ticket, ExternalLink, ArrowLeft } from "lucide-react";
+import { EventArt } from "@/components/features/events/EventArt";
+import { toneStyle } from "@/lib/category-color";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -35,109 +37,69 @@ export default async function EventPage({ params }: Props) {
   const sourceUrl = safeEventUrl(event.url);
   const sourceLabel = eventSourceLabel(event.sourceName);
 
-  const categoryColor: Record<string, string> = {
-    Music: "#e91e63", "Sports & Fitness": "#f57c00", Arts: "#00838f",
-    "Food & Drink": "#e64a19", Community: "#7b1fa2", Outdoor: "#2e7d32",
-    Tech: "#1565c0", Family: "#f9a825", Wellness: "#388e3c",
-  };
-  const color = categoryColor[event.category ?? ""] ?? "#1a73e8";
+  const place = [event.locationName, event.address, event.city, event.state].filter(Boolean).join(", ");
+  const directionsUrl = !event.isVirtual && place
+    ? "https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query: place }) : null;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)]">
-      {/* Minimal header */}
-      <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)] px-4 py-3 flex items-center gap-3">
-        <Link href="/discover" aria-label="Back to Discover" className="p-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors">
-          <ArrowLeft className="w-5 h-5 text-[var(--color-text-secondary)]" />
-        </Link>
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[var(--color-primary)] flex items-center justify-center">
-            <Compass className="w-3.5 h-3.5 text-white" />
-          </div>
-          <span className="font-semibold text-[var(--color-text-primary)]">Escapade</span>
-        </div>
-      </header>
+    <article className="mx-auto max-w-5xl space-y-6">
+      <Link href="/discover" aria-label="Back to Discover" className="link inline-flex items-center gap-1.5 text-sm">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Discover
+      </Link>
 
-      <div className="max-w-2xl mx-auto p-4 space-y-5">
-        {/* Hero */}
-        {imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt={event.title} referrerPolicy="no-referrer"
-            className="w-full h-64 object-cover rounded-2xl" />
-        ) : (
-          <div className="w-full h-48 rounded-2xl flex items-center justify-center"
-            style={{ background: color + "18" }}>
-            <Compass className="w-12 h-12" style={{ color }} />
-          </div>
-        )}
+      <EventArt event={{ ...event, imageUrl }} className="h-56 w-full rounded-[24px] sm:h-80" />
 
-        {/* Title + badges */}
-        <div className="space-y-2">
-          {event.category && (
-            <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full"
-              style={{ background: color + "18", color }}>
-              {event.category}
-            </span>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-6">
+          <header className="space-y-3">
+            {event.category && <span className="chip tone" style={toneStyle(event.category)}>{event.category}</span>}
+            <h1 className="page-header">{event.title}</h1>
+          </header>
+          {event.description && (
+            <section>
+              <h2 className="section-title mb-2">About this event</h2>
+              <p className="max-w-[68ch] whitespace-pre-line leading-relaxed text-[var(--color-text-secondary)]">
+                {event.description.slice(0, 2000)}
+                {event.description.length > 2000 && "…"}
+              </p>
+            </section>
           )}
-          <h1 className="text-2xl font-semibold text-[var(--color-text-primary)] leading-snug">
-            {event.title}
-          </h1>
         </div>
 
-        {/* Details card */}
-        <div className="card p-5 space-y-3">
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            {sourceLabel} · {eventSourceMessage(eventSourceStatus(event.sourceCheckedAt))}
-          </p>
-          <div className="flex items-center gap-3 text-sm text-[var(--color-text-secondary)]">
-            <Calendar className="w-4 h-4 flex-shrink-0 text-[var(--color-primary)]" />
+        <aside aria-label="Event details" className="card h-fit space-y-4 p-5">
+          <div className="flex gap-3">
+            <Calendar className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
             <CatalogDateTime startsAt={event.startDateTime.toISOString()} endsAt={event.endDateTime?.toISOString()} detailed />
           </div>
-
           {(event.locationName || event.address) && (
-            <div className="flex items-center gap-3 text-sm text-[var(--color-text-secondary)]">
-              <MapPin className="w-4 h-4 flex-shrink-0 text-[var(--color-primary)]" />
+            <div className="flex gap-3">
+              <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
               <div>
-                {event.locationName && <p className="font-medium text-[var(--color-text-primary)]">{event.locationName}</p>}
-                {event.address && <p className="text-xs">{event.address}</p>}
+                {event.locationName && <p className="font-semibold">{event.locationName}</p>}
+                {event.address && <p className="text-sm text-[var(--color-text-secondary)]">{event.address}</p>}
+                {directionsUrl && <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className="link text-sm">
+                  Open in Google Maps
+                </a>}
               </div>
             </div>
           )}
-
-          <div className="flex items-center gap-3 text-sm">
-            <DollarSign className="w-4 h-4 flex-shrink-0 text-[var(--color-primary)]" />
-            {event.isFree ? (
-              <span className="font-semibold text-[var(--color-text-success)]">Free</span>
-            ) : (
-              <span className="font-medium text-[var(--color-text-primary)]">
-                <CatalogPrice price={event} />
-              </span>
-            )}
+          <div className="flex gap-3">
+            <Ticket className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+            <span className={event.isFree ? "font-bold text-[var(--color-free)]" : "font-semibold"}>
+              {event.isFree ? "Free" : <CatalogPrice price={event} />}
+            </span>
           </div>
-        </div>
-
-        {/* Description */}
-        {event.description && (
-          <div className="card p-5">
-            <h2 className="text-sm font-semibold text-[var(--color-text-secondary)] mb-2">About this event</h2>
-            <p className="text-sm text-[var(--color-text-primary)] leading-relaxed whitespace-pre-line">
-              {event.description.slice(0, 800)}
-              {event.description.length > 800 && "…"}
-            </p>
+          <div className="space-y-2 pt-1">
+            {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-primary w-full">
+              <ExternalLink className="h-4 w-4" aria-hidden="true" /> View listing on {sourceLabel}
+            </a>}
+            <Link href="/discover" className="btn-secondary w-full">Find more events</Link>
           </div>
-        )}
-
-        {/* CTAs */}
-        <div className="space-y-3 pb-8">
-          {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[var(--color-primary)] text-white font-medium text-sm hover:bg-[var(--color-primary-dark)] transition-colors">
-            <ExternalLink className="w-4 h-4" /> View listing on {sourceLabel}
-          </a>}
-          <Link href="/signup"
-            className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl border border-[var(--color-border)] text-[var(--color-text-secondary)] text-sm font-medium hover:bg-[var(--color-bg-alt)] transition-colors">
-            <Compass className="w-4 h-4" /> Plan this with Escapade — it&apos;s free
-          </Link>
-        </div>
+          <p className="text-sm text-[var(--color-text-muted)]">
+            {sourceLabel} · {eventSourceMessage(eventSourceStatus(event.sourceCheckedAt))}
+          </p>
+        </aside>
       </div>
-    </div>
+    </article>
   );
 }

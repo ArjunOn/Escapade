@@ -9,10 +9,11 @@ import { useAppStore } from "@/store";
 import {
   LayoutDashboard, Compass, CalendarDays, Wallet,
   Sparkles, BarChart2, BookOpen, Settings,
-  Menu, X, MapPin, ChevronDown, DollarSign, Star, Target
+  Menu, X, MapPin, ChevronDown, Star, Target
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ProfileModal } from "@/components/features/profile/ProfileModal";
+import { Brand } from "@/components/layout/Brand";
 import { DarkModeToggle } from "@/components/ui/DarkModeToggle";
 import { readProfileCoordinates } from "@/lib/catalog-location";
 
@@ -65,7 +66,7 @@ export function Navbar() {
       <header className="app-topbar">
         {/* Hamburger (mobile) */}
         <button
-          className="lg:hidden mr-2 p-2 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors"
+          className="btn-icon mr-1 lg:hidden"
           ref={navigationToggle}
           aria-label="Main navigation"
           aria-expanded={sidebarOpen}
@@ -76,29 +77,20 @@ export function Navbar() {
         </button>
 
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 mr-8">
-          <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)] flex items-center justify-center">
-            <Compass className="w-4 h-4 text-white" />
-          </div>
-          <span className="font-semibold text-[var(--color-text-primary)] text-lg tracking-tight">
-            Escapade
-          </span>
-        </Link>
+        <Link href="/" className="rounded-lg"><Brand /></Link>
 
         {/* Spacer */}
         <div className="flex-1" />
 
         {/* Location pill */}
         {user && profileCoordinates && userProfile?.location && (
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)] text-xs font-medium mr-3">
-            <MapPin className="w-3 h-3" />
+          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium text-[var(--color-text-secondary)] mr-1">
+            <MapPin className="w-4 h-4" />
             {userProfile.location}
           </div>
         )}
 
-        {/* Dark mode toggle */}
         <DarkModeToggle />
-
 
         {/* User avatar */}
         {user ? (
@@ -110,14 +102,14 @@ export function Navbar() {
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full hover:bg-[var(--color-bg-alt)] transition-colors"
             >
-              <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white text-xs font-semibold">
+              <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-[var(--color-primary-button-text)] text-xs font-semibold">
                 {initials}
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-[var(--color-text-secondary)]" />
             </button>
 
             {userMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-52 bg-[var(--color-surface)] rounded-2xl shadow-xl border border-[var(--color-border)] z-50 overflow-hidden">
+              <div className="absolute right-0 top-full mt-2 w-52 bg-[var(--color-surface)] rounded-2xl shadow-[var(--shadow-lift)] border border-[var(--color-border)] z-50 overflow-hidden">
                 <div className="px-4 py-3 border-b border-[var(--color-border-light)]">
                   <p className="text-sm font-semibold text-[var(--color-text-primary)]">
                     {userProfile?.name || "User"}
@@ -139,7 +131,7 @@ export function Navbar() {
             )}
           </div>
         ) : (
-          <Link href="/login" className="btn-primary text-sm px-4 py-2 rounded-full">
+          <Link href="/login" className="btn-primary">
             Sign in
           </Link>
         )}
@@ -169,15 +161,11 @@ export function Navbar() {
                 onClick={() => setSidebarOpen(false)}
                 className={cn("nav-item", isActive && "active")}
               >
-                <div className="relative">
-                  <item.icon className="w-5 h-5 flex-shrink-0" />
-                  {item.href === "/saved" && savedEventIds.length > 0 && (
-                    <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[var(--color-primary)] text-white text-[8px] flex items-center justify-center font-bold">
-                      {savedEventIds.length > 9 ? "9+" : savedEventIds.length}
-                    </span>
-                  )}
-                </div>
+                <item.icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
+                {item.href === "/saved" && savedEventIds.length > 0 && (
+                  <span className="ml-auto text-sm tabular-nums">{savedEventIds.length}</span>
+                )}
               </Link>
             );
           })}
@@ -185,31 +173,24 @@ export function Navbar() {
 
         {/* Budget widget in sidebar */}
         {user && weeklySavingsGoal > 0 && (
-          <div className="mx-3 mt-4 p-3 rounded-xl bg-[var(--color-bg-alt)] border border-[var(--color-border)]">
-            <div className="flex items-center gap-1.5 mb-2">
-              <DollarSign className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-              <span className="text-xs font-medium text-[var(--color-text-secondary)]">Weekly Budget</span>
-            </div>
-            <div className="flex justify-between text-xs mb-1.5">
-              <span className="font-semibold text-[var(--color-text-primary)]">{formatUsdAmount(budgetRemaining)} left</span>
-              <span className="text-[var(--color-text-muted)]">of {formatUsdAmount(weeklySavingsGoal)}</span>
-            </div>
-            <div className="h-1.5 bg-white rounded-full overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${budgetPct}%`,
-                  background: budgetPct > 90 ? "var(--color-error)" : budgetPct > 70 ? "var(--color-warning)" : "var(--color-primary)"
-                }}
-              />
-            </div>
-          </div>
+          <Link href="/budget" className="mt-4 block rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
+            <span className="block text-sm font-semibold">Weekly Budget</span>
+            <span className="mt-1 block text-sm text-[var(--color-text-secondary)]">
+              <strong className="font-display text-lg text-[var(--color-text-primary)]">{formatUsdAmount(budgetRemaining)}</strong> left of {formatUsdAmount(weeklySavingsGoal)}
+            </span>
+            <span className="meter mt-2 block">
+              <span className="block" style={{
+                width: `${budgetPct}%`,
+                background: budgetPct > 90 ? "var(--color-error)" : budgetPct > 70 ? "var(--color-warning)" : "var(--color-primary)",
+              }} />
+            </span>
+          </Link>
         )}
       </aside>
 
       {/* Mobile overlay backdrop */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Profile / Settings modal */}
