@@ -115,29 +115,24 @@ async function generateWithMock(request: AIGenerateRequest): Promise<AIGenerateR
       content = `No free catalog listings matched this request. General ideas, not catalog listings:\n\n- Check public parks or trails in your area\n- Check your local library's event calendar\n- Look for free community programs from a source you trust`
     }
   } else if (intent === 'budget_check') {
-    content = `**You have ${budgetLeft} left this week** (of your ${weeklyBudget} budget).\n\n`
-    if (hasEvents) {
-      const usd = (cost: string) => {
-        const amount = parseMockUsdCents(cost);
-        return amount !== null && amount >= BigInt(0) ? amount : null;
-      }
-      const affordable = events.filter(e => e.isFree || (usd(e.cost) !== null && usd(e.cost)! <= safeBudgetLeftCents))
-      const overBudget = events.filter(e => usd(e.cost) !== null && usd(e.cost)! > safeBudgetLeftCents)
-      const notComparable = events.filter(e => !e.isFree && usd(e.cost) === null)
-      if (affordable.length > 0) {
-        content += `**Within budget:**\n`
-        affordable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
-      }
-      if (overBudget.length > 0) {
-        content += `\n**Over budget (skipping):**\n`
-        overBudget.forEach(e => { content += `- ~~${e.title}~~ — ${e.cost}\n` })
-      }
-      if (notComparable.length > 0) {
-        content += '\n**Price not comparable to your USD budget:**\n'
-        notComparable.forEach(e => { content += `- **${e.title}** — ${e.cost}\n` })
-      }
-    } else {
-      content += `No catalog prices are available to compare with your remaining budget. You can browse the curated event catalog for listings with known prices.`
+    const spentMatch = systemMsg.match(/Spent: (\$-?\d+(?:\.\d{1,2})?)/)
+    const spentCents = (spentMatch && parseMockUsdCents(spentMatch[1])) ?? BigInt(0)
+    const spent = formatMockUsdCents(spentCents)
+    const weeklyCents = weeklyBudgetCents ?? BigInt(0)
+    content = weeklyCents <= BigInt(0)
+      ? `You haven't set a weekly budget yet. You've spent **${spent}** this week. Set a budget on the Budget page and I'll keep track of what's left.`
+      : spentCents > weeklyCents
+        ? `You're **${formatMockUsdCents(spentCents - weeklyCents)} over** your ${weeklyBudget} budget this week (${spent} spent).`
+        : `You have **${budgetLeft} left** this week: ${spent} spent of your ${weeklyBudget} budget.`
+    // Listings only when the question is about what to do with the money, and only ones with a known price that fits.
+    if (/afford|cheap|what can|fit|spend on|events?|things to do/i.test(userMsg)) {
+      const fits = events.filter(e => {
+        const price = e.isFree ? BigInt(0) : parseMockUsdCents(e.cost)
+        return price !== null && price >= BigInt(0) && price <= safeBudgetLeftCents
+      }).sort((x, y) => Number(x.isFree ? 0 : parseMockUsdCents(x.cost)!) - Number(y.isFree ? 0 : parseMockUsdCents(y.cost)!)).slice(0, 3)
+      content += fits.length
+        ? `\n\n**Fits your budget:**\n` + fits.map(e => `- **${e.title}** — ${e.cost} | ${e.date}`).join('\n')
+        : `\n\nNo listings with a known price fit what's left. Ask for free events to see options.`
     }
   } else if (intent === 'recommendations') {
     if (hasEvents) {

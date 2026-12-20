@@ -752,9 +752,8 @@ try {
   await request(owner, 'POST', draftPath, 400, {
     message: 'Recommend an event', budgetRemainingMinor: 10.75,
   }, { 'X-Escapade-Subject': users[0].id });
-  assert.match(pricing.plan, /Within budget:\*\*[\s\S]*money exact/);
-  assert.match(pricing.plan, /Over budget \(skipping\):\*\*[\s\S]*money high range/);
-  assert.match(pricing.plan, /Price not comparable to your USD budget:\*\*[\s\S]*money foreign/);
+  assert.match(pricing.plan, /Fits your budget:\*\*[\s\S]*money exact\*\* — \$10\.75/);
+  assert.doesNotMatch(pricing.plan, /money high range|money foreign/);
   const freeEvents = await request(owner, 'POST', draftPath, 200, {
     message: 'What free events are happening this weekend?', lat: 60, lng: 60,
   });

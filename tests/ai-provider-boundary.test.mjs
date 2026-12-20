@@ -17,10 +17,21 @@ test('mock budget suggestions compare exact USD cents and separate foreign curre
     { role: 'system', content: `Weekly budget: $10.00 | Spent: $0.01 | Remaining: $9.99\n\nCatalog listings (3):\n- **Below** | $9.99 | Venue | Sat\n- **At cap** | $10.00 | Venue | Sat\n- **Euro listing** | EUR 5.00 | Venue | Sat\n\nDetected query intent: budget_check` },
     { role: 'user', content: 'Can I afford these?' },
   ] }, 'mock');
+  assert.match(result.content, /^You have \*\*\$9\.99 left\*\* this week: \$0\.01 spent of your \$10\.00 budget\./);
   assert.match(result.content, /\*\*Below\*\* — \$9\.99/);
-  assert.match(result.content, /~~At cap~~ — \$10\.00/);
-  assert.match(result.content, /\*\*Euro listing\*\* — EUR 5\.00/);
-  assert.match(result.content, /Price not comparable to your USD budget/);
+  assert.doesNotMatch(result.content, /At cap|Euro listing/);
+});
+
+test('a budget question gets a short answer without listings', async () => {
+  const ask = async (budget, message = 'What is my budget?') => (await generateAIResponse({ messages: [
+    { role: 'system', content: `${budget}\n\nCatalog listings (1):\n- **Hockey** | Price unavailable | Arena | Sat\n\nDetected query intent: budget_check` },
+    { role: 'user', content: message },
+  ] }, 'mock')).content;
+  assert.equal(await ask('Weekly budget: $50.00 | Spent: $13.00 | Remaining: $37.00'), 'You have **$37.00 left** this week: $13.00 spent of your $50.00 budget.');
+  assert.equal(await ask('Weekly budget: $0.00 | Spent: $13.00 | Remaining: $0.00'),
+    "You haven't set a weekly budget yet. You've spent **$13.00** this week. Set a budget on the Budget page and I'll keep track of what's left.");
+  assert.equal(await ask('Weekly budget: $10.00 | Spent: $13.00 | Remaining: $0.00'), 'You’re **$3.00 over** your $10.00 budget this week ($13.00 spent).'.replace('’', "'"));
+  assert.match(await ask('Weekly budget: $50.00 | Spent: $0.00 | Remaining: $50.00', 'What can I afford?'), /No listings with a known price fit/);
 });
 
 test('mock plans sum exact cents and avoid inventing live or nearby event claims', async () => {
