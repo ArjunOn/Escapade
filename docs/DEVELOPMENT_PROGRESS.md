@@ -2049,8 +2049,8 @@ Reconcile the preserved local discovery, planner and provider changes before int
 ## Redesign and local event sources checkpoint (2026-12-19)
 
 - Rebuilt `globals.css` around theme tokens and moved every page, dialog and form field onto the shared classes. The old dark mode hid headings because Tailwind's `dark:` variant and many fixed light colours ignored `data-theme`. `tests/theme-contrast.test.mjs` now checks button, link and category colours in both themes and fails if a component hard-codes a light-only colour. See `docs/04-design-system.md`.
-- Added the `local` event source: 13 public The Events Calendar feeds near Detroit, listed in `src/lib/local-event-feeds.ts`. Their `robots.txt` files allow it. Ticketmaster is now read past its first page. Defaults are 50 miles and 60 days.
+- Added the `local` event source: 12 public The Events Calendar feeds near Detroit, listed in `src/lib/local-event-feeds.ts`. The Ark was removed after it refused two imports from Vercel. Their `robots.txt` files allow it. Ticketmaster is now read past its first page. Defaults are 50 miles and 60 days.
 - Google Maps is linked from each event but is not a source: it has no event listing API, scraping it breaks its terms, and the Places API needs billing.
 - `GET /api/events` gained `q`, `offset`, `from` and `to`. Discover uses them for search, dates and paging, and shows one card per show.
-- A local run against the live feeds fetched and stored all 180 listings in about 4 seconds. All pages were photographed in both themes at 1440 and 390 pixels wide, with an automated contrast and overflow check.
+- The first production import took 17 seconds and raised the live catalog from 48 to 530 events (50 miles, 60 days). All pages were photographed in both themes at 1440 and 390 pixels wide, with an automated contrast and overflow check.
 - Not covered: screen-reader testing, the operations pages by eye, and feeds that stop publishing (a failing feed is reported in the import result and the others continue).

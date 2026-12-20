@@ -8,7 +8,6 @@ export const localEventFeeds: LocalEventFeed[] = [
   { host: "www.cliffbells.com", name: "Cliff Bell’s", address: "2030 Park Ave", city: "Detroit", lat: 42.3366, lng: -83.0525, category: "Music" },
   { host: "www.dirtydogjazz.com", name: "Dirty Dog Jazz Cafe", address: "97 Kercheval Ave", city: "Grosse Pointe Farms", lat: 42.3954, lng: -82.9029, category: "Music" },
   { host: "www.kerrytownconcerthouse.com", name: "Kerrytown Concert House", address: "415 N 4th Ave", city: "Ann Arbor", lat: 42.2841, lng: -83.7472, category: "Music" },
-  { host: "www.theark.org", name: "The Ark", address: "316 S Main St", city: "Ann Arbor", lat: 42.2793, lng: -83.7487, category: "Music" },
   { host: "cranbrookart.edu", name: "Cranbrook Academy of Art", address: "39221 Woodward Ave", city: "Bloomfield Hills", lat: 42.579, lng: -83.2411, category: "Arts" },
   { host: "www.riversidearts.org", name: "Riverside Arts Center", address: "76 N Huron St", city: "Ypsilanti", lat: 42.2419, lng: -83.613, category: "Arts" },
   { host: "www.holocaustcenter.org", name: "The Zekelman Holocaust Center", address: "28123 Orchard Lake Rd", city: "Farmington Hills", lat: 42.4998, lng: -83.3587, category: "Arts" },
