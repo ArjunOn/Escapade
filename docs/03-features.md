@@ -158,7 +158,8 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 - Cloud AI providers are disabled in this build; there is no automatic cloud fallback
 - The user reviews and approves a draft separately; model text cannot directly write planner or budget records
 - Plans are charged to the active USD synced budget that ends first. Without one, drafts are shown but not saved
-- A spending request such as "Add $13 for fuel" or "I spent $20 on lunch yesterday" is read in the browser, never sent to the server, and proposed as an expense with a guessed category. Nothing is recorded until the user chooses Add to budget, which adds it to the browser budget the Budget page shows
+- Requests to change something are read in the browser by `src/lib/planner-commands.ts` and carried out at once: budget, spending, My Week, goals, journal, name, city, theme and pages. The reply says what changed and offers Undo (ADR-026). They are never sent to the planner service
+- Discover's search offers "Ask AI" to signed-in people, which opens the planner with that text
 
 **Key edge cases:**
 - Provider failure falls back to the local mock; deterministic itinerary validation remains independent of the conversation provider

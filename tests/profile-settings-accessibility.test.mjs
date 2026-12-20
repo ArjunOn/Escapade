@@ -9,7 +9,7 @@ const settings = readFileSync(join(repositoryRoot, 'src/components/features/prof
 
 test('profile and settings form controls have programmatic labels', () => {
   for (const [id, element] of [
-    ['profile-display-name', 'input'], ['profile-location', 'input'],
+    ['profile-display-name', 'input'], ['profile-location', 'LocationSearch'],
     ['availability-day', 'select'], ['availability-start', 'select'],
     ['availability-end', 'select'], ['weekly-spending-goal', 'input'],
   ]) {

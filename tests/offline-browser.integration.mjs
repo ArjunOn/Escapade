@@ -345,23 +345,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
             };
           })()`);
           await until(() => evaluate(`(() => {
-            const button = document.querySelector('button[aria-label="Refresh catalog events"]');
+            const button = document.querySelector('button[aria-label="Refresh nearby events"]');
             if (!button) return false;
             button.click();
             return true;
           })()`), 'refresh catalog events control');
           await until(() => evaluate('window.nearbyRefreshes.length > 0'), 'dashboard requests catalog events after refresh');
-          await until(() => evaluate('document.body.textContent.includes("Catalog events couldn’t be loaded.")'), 'dashboard discovery unavailable');
+          await until(() => evaluate('document.body.textContent.includes("Nearby events couldn’t be loaded.")'), 'dashboard discovery unavailable');
           const refreshesBeforeRetry = await evaluate('window.nearbyFixtureFail = false; window.nearbyRefreshes.length');
           await clickButton('Try again');
-          await until(() => evaluate('document.body.textContent.includes("No events found in this catalog region")'), 'dashboard discovery empty after retry');
+          await until(() => evaluate('document.body.textContent.includes("No nearby events found")'), 'dashboard discovery empty after retry');
           assert.equal(await evaluate('window.nearbyRefreshes.length'), refreshesBeforeRetry + 1);
-          assert.match(await evaluate('window.nearbyRefreshes.at(-1)'), /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/);
+          assert.equal(await evaluate('window.nearbyRefreshes.at(-1)'), '42.33143,-83.04575', 'the onboarding city drives nearby events');
           const listing = fixture.savedListing;
           const saveControl = `[...document.querySelectorAll('button[aria-pressed]')]
             .find(button => button.getAttribute('aria-label') === ${JSON.stringify('Save ' + listing.title)})`;
           await evaluate(`window.nearbyFixtureEvents = [${JSON.stringify(listing)}];
-            document.querySelector('button[aria-label="Refresh catalog events"]').click()`);
+            document.querySelector('button[aria-label="Refresh nearby events"]').click()`);
           await until(() => evaluate(`(${saveControl})?.getAttribute("aria-pressed") === "false"`), 'dashboard listing can be saved');
           const persisted = `JSON.parse(localStorage.getItem("escapade-v2-auth-storage"))
             .state.accounts[${JSON.stringify(fixture.users[0].id)}].savedEventIds.includes(${JSON.stringify(listing.id)})`;
@@ -388,8 +388,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await openPlannerAs(0);
     assert.equal(weatherNetworkRequests, 0);
     await evaluate(installWeatherFixture);
-    await clickButton('Load Detroit forecast');
-    await until(() => evaluate('document.body.textContent.includes("7-Day Forecast · Detroit")'), 'synthetic weather forecast rendered');
+    await clickButton('Load local forecast');
+    await until(() => evaluate('document.body.textContent.includes("7-Day Forecast · Detroit, Michigan")'), 'synthetic weather forecast rendered');
     const [weatherRequest] = await evaluate('window.plannerWeatherRequests');
     assert.match(weatherRequest.latitude, /^-?\d+\.\d$/);
     assert.match(weatherRequest.longitude, /^-?\d+\.\d$/);
@@ -418,7 +418,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(weatherNetworkRequests, 0);
     assert.equal(await evaluate('Boolean(' + forecastSection + ')'), false);
     await evaluate(installWeatherFixture);
-    await clickButton('Load Detroit forecast');
+    await clickButton('Load local forecast');
     await until(() => evaluate(`${forecastSection}?.textContent.includes("10°C")`), 'stored Celsius forecast rendered');
     assert.equal(await evaluate('window.plannerWeatherRequests.length'), 1);
     await clickButton('Hide forecast');
@@ -2388,22 +2388,28 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       assert.equal(await evaluate(`(${consent}).checked`), false);
     }
     assert.deepEqual(await evaluate('window.aiLocalModelChoices'), [false, true, false]);
-    const storedFuel = 'Object.values(localStorage).some(value => value.includes(\'"description":"Fuel"\'))';
-    assert.equal(await evaluate(storedFuel), false);
-    for (const [message, button] of [['Add $13 for fuel as spending in my budget', 'Cancel'], ['Add $13 for fuel as spending in my budget', 'Add to budget']]) {
+    const storedHas = text => `Object.values(localStorage).some(value => value.includes(${JSON.stringify(text)}))`;
+    const plannerSays = async (message, reply) => {
       await evaluate('document.querySelector(\'input[aria-label="Planner message"]\').focus()');
       await send('Input.insertText', { text: message });
       await press('Enter', 'Enter', 13);
-      await until(() => evaluate('document.body.textContent.includes("Add $13.00 for Fuel (Traveling) to today")'), 'spending is proposed, not recorded');
-      assert.equal(await evaluate(storedFuel), false);
-      await until(() => evaluate(`(() => {
-        const choice = [...document.querySelectorAll('button')].filter(node => node.textContent === ${JSON.stringify(button)}).at(-1);
-        choice?.click();
-        return Boolean(choice);
-      })()`), button + ' on the latest proposal');
-    }
-    await until(() => evaluate(storedFuel), 'confirmed spending recorded');
-    assert.equal(await evaluate('document.body.textContent.includes("Not added.") && document.body.textContent.includes("Added to your budget.")'), true);
+      await until(() => evaluate(`[...document.querySelectorAll('p')].some(node => node.textContent.startsWith(${JSON.stringify(reply)}))`), message);
+    };
+    const undoLatest = () => until(() => evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].filter(node => node.textContent === 'Undo').at(-1);
+      button?.click();
+      return Boolean(button);
+    })()`), 'undo');
+    await plannerSays('set my budget to 200', 'Budget is set to $200.00 a week.');
+    await until(() => evaluate(storedHas('"weeklySavingsGoal":200')), 'budget saved');
+    await plannerSays('Add $13 for fuel as spending in my budget', 'Added $13.00 for Fuel (Traveling) to today');
+    await until(() => evaluate(storedHas('"description":"Fuel"')), 'spending saved');
+    await undoLatest();
+    await until(async () => !(await evaluate(storedHas('"description":"Fuel"'))), 'undo removes the spending');
+    await plannerSays('switch to dark mode', 'Dark mode is on.');
+    await until(() => evaluate('document.documentElement.dataset.theme === "dark"'), 'theme changed');
+    await undoLatest();
+    await plannerSays('what can you do?', 'I can answer questions and make changes for you.');
     assert.deepEqual(await evaluate('window.aiLocalModelChoices'), [false, true, false], 'spending requests stay in the browser');
 
     const venueTitle = 'Synthetic private venue from Chromium';

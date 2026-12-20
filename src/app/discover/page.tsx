@@ -19,8 +19,10 @@ import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { AddToPlannerModal } from "@/components/features/events/AddToPlannerModal";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { PLANNER_PROMPT_KEY } from "@/lib/ai-planner-input";
 import {
-  Search, SlidersHorizontal, MapPin, Star, Compass, X, RefreshCw, ExternalLink, CalendarPlus, Loader2
+  Search, SlidersHorizontal, MapPin, Star, Compass, X, RefreshCw, ExternalLink, CalendarPlus, Loader2, Sparkles
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -112,6 +114,7 @@ export default function DiscoverPage() {
   const { user } = useAuth();
   const { weeklySavingsGoal, expenses, userProfile, savedEventIds, toggleSavedEvent } = useAppStore();
   const { toast } = useToast();
+  const router = useRouter();
 
   const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [loading, setLoading] = useState(false);
@@ -261,6 +264,14 @@ export default function DiscoverPage() {
               </button>
             )}
           </div>
+          {user && search.trim() && (
+            <button type="button" className="btn-secondary" onClick={() => {
+              sessionStorage.setItem(PLANNER_PROMPT_KEY, search.trim());
+              router.push("/ai");
+            }}>
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Ask AI
+            </button>
+          )}
           <LocationSearch place={place} onChange={next => void choosePlace(next)} />
           <button type="button" aria-expanded={showFilters} aria-controls={showFilters ? "discovery-filters" : undefined}
             onClick={() => setShowFilters(!showFilters)} className="btn-secondary">

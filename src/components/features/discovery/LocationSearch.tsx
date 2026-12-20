@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { MapPin, X } from "lucide-react";
 import type { Place } from "@/lib/place-search";
 
-export function LocationSearch({ place, onChange }: { place: Place | null; onChange: (place: Place | null) => void }) {
+/** Pass `id` to name the field with a visible label instead of its built-in "Location" name. */
+export function LocationSearch({ place, onChange, id }: {
+  place: Pick<Place, "label"> | null; onChange: (place: Place | null) => void; id?: string;
+}) {
   const [text, setText] = useState(place?.label ?? "");
   const [editing, setEditing] = useState(false);
   const [found, setFound] = useState<{ text: string; places: Place[] | null } | null>(null);
@@ -43,7 +46,7 @@ export function LocationSearch({ place, onChange }: { place: Place | null; onCha
       setText(place?.label ?? "");
     }}>
       <MapPin className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-text-muted)]" aria-hidden="true" />
-      <input type="text" role="combobox" aria-label="Location" aria-autocomplete="list" autoComplete="off" maxLength={100}
+      <input id={id} type="text" role="combobox" aria-label={id ? undefined : "Location"} aria-autocomplete="list" autoComplete="off" maxLength={100}
         aria-expanded={open && places.length > 0} aria-controls="location-options"
         aria-activedescendant={open && places[active] ? "location-" + places[active].id : undefined}
         value={text} placeholder="City or ZIP code" className="input-field rounded-full pl-12 pr-11"

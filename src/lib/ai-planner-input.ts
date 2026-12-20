@@ -2,6 +2,8 @@ import { usdInputToMinor } from "./budget-display.ts";
 import { readBoundedJson } from "./bounded-json.ts";
 
 export const maxPlannerMessageLength = 2000;
+/** A question typed in another search box, handed to the planner for this browser tab only. */
+export const PLANNER_PROMPT_KEY = "escapade-planner-prompt";
 export const maxPlannerRequestBytes = 256 * 1024;
 
 export function readPlannerRequest(body: Request["body"]) {

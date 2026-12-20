@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { PLANNER_PROMPT_KEY } from "@/lib/ai-planner-input";
 import { usdInputToMinor } from "@/lib/budget-display";
 
 type Activity = { id: string; title: string; category: string; description: string | null; costMinor: string; currency: string };
@@ -14,6 +16,7 @@ export function PrivateActivities() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [query, setQuery] = useState({ q: "", category: "" });
   const [revision, setRevision] = useState(0);
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -91,7 +94,15 @@ export function PrivateActivities() {
     }}>
       <label className="text-sm">Search<input name="q" maxLength={160} className={input} /></label>
       <label className="text-sm">Category<input name="category" maxLength={80} className={input} /></label>
-      <button type="submit" disabled={busy || loading} className="btn-secondary self-end">Search private activities</button>
+      <span className="flex gap-2 self-end">
+        <button type="submit" disabled={busy || loading} className="btn-secondary flex-1">Search private activities</button>
+        <button type="button" className="btn-secondary" onClick={event => {
+          const text = String(new FormData(event.currentTarget.form ?? undefined).get("q") ?? "").trim();
+          if (!text) return;
+          sessionStorage.setItem(PLANNER_PROMPT_KEY, text);
+          router.push("/ai");
+        }}>Ask AI</button>
+      </span>
     </form>
     {loading && <p role="status">Loading private activities…</p>}
     {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}

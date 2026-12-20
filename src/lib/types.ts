@@ -137,7 +137,7 @@ export interface AppState {
   setWeeklySavingsGoal: (goal: number) => void;
   updateUserProfile: (profile: Partial<UserProfile>) => void;
 
-  addExpense: (expense: Omit<Expense, 'id'>) => void;
+  addExpense: (expense: Omit<Expense, 'id'>) => string | undefined;
   removeExpense: (id: string) => void;
   editExpense: (id: string, updates: Partial<Expense>) => void;
 

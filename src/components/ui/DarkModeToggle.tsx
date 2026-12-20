@@ -19,6 +19,12 @@ function subscribe(onChange: () => void) {
   };
 }
 
+/** Saves a theme choice, or forgets it to follow the device again, and tells every toggle on the page. */
+export function saveTheme(theme: "dark" | "light" | null) {
+  if (theme) localStorage.setItem(themeKey, theme); else localStorage.removeItem(themeKey);
+  window.dispatchEvent(new Event(themeChanged));
+}
+
 function getDark() {
   const saved = localStorage.getItem(themeKey);
   return saved ? saved === "dark" : window.matchMedia(colorScheme).matches;
@@ -32,8 +38,7 @@ export function DarkModeToggle() {
   }, [dark]);
 
   function toggle() {
-    localStorage.setItem(themeKey, dark ? "light" : "dark");
-    window.dispatchEvent(new Event(themeChanged));
+    saveTheme(dark ? "light" : "dark");
   }
 
   return (

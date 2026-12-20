@@ -1,5 +1,6 @@
 "use client";
 
+import { LocationSearch } from "@/components/features/discovery/LocationSearch";
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,7 +50,8 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
 
   const [tab, setTab] = useState<"profile" | "schedule" | "budget">("profile");
   const [name, setName] = useState(userProfile?.name || "");
-  const [location, setLocation] = useState(userProfile?.location || "");
+  const [place, setPlace] = useState<{ label: string; lat?: number; lng?: number } | null>(
+    userProfile?.location ? { label: userProfile.location, lat: userProfile.lat, lng: userProfile.lng } : null);
   const [interests, setInterests] = useState<string[]>(userProfile?.preferences || []);
   const [budget, setBudget] = useState(userProfile?.budgetTier || "moderate");
   const [goalInput, setGoalInput] = useState(usdAmountInput(weeklySavingsGoal || 0));
@@ -72,7 +74,7 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
       setTab("budget");
       return;
     }
-    updateUserProfile({ name, location, preferences: interests, budgetTier: budget });
+    updateUserProfile({ name, location: place?.label ?? "", lat: place?.lat, lng: place?.lng, preferences: interests, budgetTier: budget });
     setWeeklySavingsGoal(weeklyGoal);
     setGoalError("");
     setSaved(true);
@@ -139,11 +141,9 @@ export function ProfileModal({ onClose }: ProfileModalProps) {
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="profile-location" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5" /> Location
+                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" /> City
                 </label>
-                <input id="profile-location" value={location} onChange={e => setLocation(e.target.value)}
-                  placeholder="e.g. Detroit, MI"
-                  className="input-field" />
+                <div className="flex"><LocationSearch id="profile-location" place={place} onChange={setPlace} /></div>
               </div>
               <div className="space-y-2">
                 <label htmlFor="weekly-spending-goal" className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1.5">

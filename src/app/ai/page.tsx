@@ -1,6 +1,10 @@
 "use client";
 
-import { maxPlannerMessageLength, readSpendingRequest, type SpendingRequest } from "@/lib/ai-planner-input";
+import { maxPlannerMessageLength, PLANNER_PROMPT_KEY } from "@/lib/ai-planner-input";
+import { readPlannerCommand, type PlannerCommand } from "@/lib/planner-commands";
+import { saveTheme } from "@/components/ui/DarkModeToggle";
+import type { Place } from "@/lib/place-search";
+import { useRouter } from "next/navigation";
 import { formatLedgerAmount } from "@/lib/budget-display";
 import Link from "next/link";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
@@ -16,7 +20,7 @@ import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { Sparkles, Send, User, RefreshCw, Calendar, DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { format, subDays } from "date-fns";
+import { addDays, format, parseISO, subDays } from "date-fns";
 
 type DraftApproval = {
   budgetId: string;
@@ -25,23 +29,18 @@ type DraftApproval = {
 };
 
 interface Message {
-  role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; localModel?: boolean; spending?: SpendingRequest;
+  role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; localModel?: boolean; done?: Done;
 }
 
-// The planner proposes the expense and nothing is recorded until the person confirms it.
-function ConfirmSpending({ spending }: { spending: SpendingRequest }) {
-  const addExpense = useAppStore(state => state.addExpense);
-  const [status, setStatus] = useState<"ready" | "added" | "cancelled">("ready");
-  if (status !== "ready") return <p role="status" className="mt-3">
-    {status === "added" ? <>Added to your budget. <Link href="/budget" className="link">Open Budget</Link></> : "Not added."}
-  </p>;
-  return <div className="mt-3 flex flex-wrap gap-2">
-    <button type="button" className="btn-primary" onClick={() => {
-      setStatus("added");
-      addExpense({ amount: Number(spending.amountMinor) / 100, category: spending.category, description: spending.description,
-        date: format(subDays(new Date(), spending.daysAgo), "yyyy-MM-dd") });
-    }}>Add to budget</button>
-    <button type="button" className="btn-secondary" onClick={() => setStatus("cancelled")}>Cancel</button>
+// What a command changed, with a way to take it back.
+type Done = { text: string; undo?: () => unknown; link?: { href: string; label: string } };
+
+function ActionResult({ done }: { done: Done }) {
+  const [undone, setUndone] = useState(false);
+  return <div className="mt-3 flex flex-wrap items-center gap-2">
+    {undone ? <p role="status">Undone.</p> : done.undo &&
+      <button type="button" className="btn-secondary" onClick={() => { setUndone(true); void done.undo?.(); }}>Undo</button>}
+    {done.link && <Link href={done.link.href} className="link text-sm">{done.link.label}</Link>}
   </div>;
 }
 
@@ -112,6 +111,17 @@ function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: s
     {error && <p role="alert" className="text-[var(--color-text-error)]">{error}</p>}
   </div>;
 }
+
+const HELP = `I can answer questions and make changes for you. Try:
+
+- **Set my budget to 400**
+- **Add $13 for fuel** or **Remove the last expense**
+- **Add hiking Saturday at 10am for 3 hours**
+- **Create a goal to attend 4 concerts**
+- **Add to my journal: great day at the market**
+- **Change my city to Chicago** or **Change my name to Sam**
+- **Switch to dark mode** or **Open my budget**
+- **Plan my Saturday with $50** or **What free events are on this weekend?**`;
 
 // ── Inline markdown: **bold**, *italic*, `code` ──────────────────────────────
 function renderInline(text: string): React.ReactNode {
@@ -237,23 +247,123 @@ function AIChat({ subject }: { subject: string | null }) {
   const { remaining: budgetRemaining, totalSpentMinor, budgetLimitMinor, remainingMinor } =
     summarizeUsdBudget(weeklySavingsGoal, expensesInRange(expenses, currentWeek));
 
+  const router = useRouter();
+  async function perform(command: PlannerCommand): Promise<Done> {
+    const store = useAppStore.getState();
+    const money = (minor: string) => formatLedgerAmount(minor, "USD", "en-US");
+    const left = () => {
+      const state = useAppStore.getState();
+      const { remaining } = summarizeUsdBudget(state.weeklySavingsGoal, expensesInRange(state.expenses, currentWeek));
+      return state.weeklySavingsGoal > 0 ? ` You have ${formatUsdAmount(remaining)} left this week.` : "";
+    };
+    const budget = { href: "/budget", label: "Open Budget" };
+    switch (command.kind) {
+      case "help": return { text: HELP };
+      case "open":
+        router.push(command.path);
+        return { text: `Opening ${command.label}.` };
+      case "theme": {
+        const before = localStorage.getItem("escapade-theme");
+        saveTheme(command.dark ? "dark" : "light");
+        return { text: `${command.dark ? "Dark" : "Light"} mode is on.`, undo: () => saveTheme(before === "dark" || before === "light" ? before : null) };
+      }
+      case "budget": {
+        const before = store.weeklySavingsGoal;
+        store.setWeeklySavingsGoal(Number(command.amountMinor) / 100);
+        return { text: `Budget is set to **${money(command.amountMinor)}** a week.${left()}`, link: budget,
+          undo: () => useAppStore.getState().setWeeklySavingsGoal(before) };
+      }
+      case "spend": {
+        const id = store.addExpense({ amount: Number(command.amountMinor) / 100, category: command.category, description: command.description,
+          date: format(subDays(new Date(), command.daysAgo), "yyyy-MM-dd") });
+        return { text: `Added **${money(command.amountMinor)}** for **${command.description}** (${command.category}) to ${command.daysAgo ? "yesterday" : "today"}'s spending.${left()}`,
+          link: budget, undo: () => id && useAppStore.getState().removeExpense(id) };
+      }
+      case "unspend": {
+        const match = command.match;
+        const expense = [...store.expenses].reverse().find(entry => !match ||
+          entry.description?.toLowerCase().includes(match) || entry.category.toLowerCase() === match);
+        if (!expense) return { text: match ? `I couldn't find an expense for "${match}".` : "You have no expenses to remove." };
+        store.removeExpense(expense.id);
+        const rest = { amount: expense.amount, category: expense.category, date: expense.date, description: expense.description };
+        return { text: `Removed **${formatUsdAmount(expense.amount)}** for **${expense.description || expense.category}**.${left()}`, link: budget,
+          undo: () => useAppStore.getState().addExpense(rest) };
+      }
+      case "activity": {
+        const id = crypto.randomUUID();
+        const date = format(addDays(new Date(), command.daysAhead), "yyyy-MM-dd");
+        const cost = Number(command.costMinor) / 100;
+        const problem = store.addActivity({ id, title: command.title, category: command.category, startTime: command.startTime,
+          durationMinutes: command.durationMinutes, date, cost, completed: false }, cost > 0 ? command.title : undefined);
+        if (problem) return { text: `I couldn't add ${command.title}: ${problem}` };
+        const when = format(parseISO(`${date}T${command.startTime}`), "EEE, MMM d 'at' h:mm a");
+        const hours = command.durationMinutes % 60 ? `${command.durationMinutes} minutes` : `${command.durationMinutes / 60} hour${command.durationMinutes === 60 ? "" : "s"}`;
+        return { text: `Added **${command.title}** to My Week on ${when} (${hours}${cost > 0 ? `, ${money(command.costMinor)}` : ""}).`,
+          link: { href: "/planner", label: "Open My Week" }, undo: () => {
+            const state = useAppStore.getState();
+            const expenseId = state.activities.find(activity => activity.id === id)?.expenseId;
+            state.removeActivity(id);
+            if (expenseId) state.removeExpense(expenseId);
+          } };
+      }
+      case "goal": {
+        const response = await fetch("/api/goals", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: command.title, unit: command.unit, targetValue: command.targetValue, type: command.longTerm ? "long_term" : "short_term" }) });
+        const goalId: string | undefined = response.ok ? (await response.json()).goal?.id : undefined;
+        if (!goalId) return { text: "I couldn't create that goal. Nothing was changed. Try again in a moment." };
+        return { text: `Created the goal **${command.title}** (0 of ${command.targetValue} ${command.unit}).`,
+          link: { href: "/goals", label: "Open Goals" },
+          undo: () => fetch("/api/goals/" + encodeURIComponent(goalId), { method: "DELETE", headers: { "X-Escapade-Subject": subject ?? "" } }) };
+      }
+      case "journal":
+        store.addJournalEntry({ id: crypto.randomUUID(), date: new Date().toISOString(), text: command.text, mood: command.mood, tags: [] });
+        return { text: `Added to your journal (${command.mood.toLowerCase()} mood): "${command.text}"`, link: { href: "/journal", label: "Open Journal" } };
+      case "name": {
+        const before = store.userProfile?.name ?? "";
+        store.updateUserProfile({ name: command.name });
+        return { text: `Your name is now **${command.name}**.`, undo: () => useAppStore.getState().updateUserProfile({ name: before }) };
+      }
+      case "city": {
+        const response = await fetch("/api/locations?" + new URLSearchParams({ q: command.text }));
+        if (!response.ok) return { text: "City search is unavailable right now. Nothing was changed." };
+        const [place]: Place[] = (await response.json()).places;
+        if (!place) return { text: `I couldn't find a city called "${command.text}". Try the city and state, like "Chicago, IL".` };
+        const { location, lat, lng } = store.userProfile ?? {};
+        store.updateUserProfile({ location: place.label, lat: place.lat, lng: place.lng });
+        return { text: `Your city is now **${place.label}**. Discover and your dashboard will show events near it.`,
+          link: { href: "/discover", label: "Open Discover" },
+          undo: () => useAppStore.getState().updateUserProfile({ location: location ?? "", lat, lng }) };
+      }
+    }
+  }
+
+  const handedOff = useRef(false);
+  useEffect(() => {
+    const text = sessionStorage.getItem(PLANNER_PROMPT_KEY);
+    if (handedOff.current || !text) return;
+    handedOff.current = true;
+    sessionStorage.removeItem(PLANNER_PROMPT_KEY);
+    void send(text.slice(0, maxPlannerMessageLength));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const send = async (text: string) => {
     if (!text.trim() || text.length > maxPlannerMessageLength || loading) return;
     const userMsg: Message = { role: "user", content: text, timestamp: new Date() };
     setMessages(m => [...m, userMsg]);
     setInput("");
     setUseLocalModel(false);
-    const spending = readSpendingRequest(text);
-    if (spending) {
-      const amount = formatLedgerAmount(spending.amountMinor, "USD", "en-US");
-      setMessages(m => [...m, signedIn ? {
-        role: "assistant", timestamp: new Date(), spending,
-        content: `Add **${amount}** for **${spending.description}** (${spending.category}) to ${spending.daysAgo ? "yesterday" : "today"}'s spending?`,
-      } : { role: "assistant", timestamp: new Date(), content: "Sign in to keep a budget and add spending to it." }]);
+    const command = readPlannerCommand(text);
+    setLoading(true);
+    if (command) {
+      // Commands run in the browser against this account's own data and never reach the planner service.
+      const done = signedIn || ["help", "open", "theme"].includes(command.kind)
+        ? await perform(command).catch((): Done => ({ text: "That didn't work. Nothing was changed. Try again in a moment." }))
+        : { text: "Sign in first, and I can make that change for you." };
+      setMessages(m => [...m, { role: "assistant", content: done.text, timestamp: new Date(), done }]);
+      setLoading(false);
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       return;
     }
-    setLoading(true);
 
     try {
       const profileCoordinates = readProfileCoordinates(userProfile);
@@ -346,7 +456,7 @@ function AIChat({ subject }: { subject: string | null }) {
               }
               {msg.localModel && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Local model</p>}
               {subject && msg.approval && <ApproveItinerary draft={msg.approval} subject={subject} />}
-              {subject && msg.spending && <ConfirmSpending spending={msg.spending} />}
+              {msg.done && <ActionResult done={msg.done} />}
               <p className={cn("text-xs mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "opacity-80")}>
                 {format(msg.timestamp, "h:mm a")}
               </p>

@@ -231,8 +231,9 @@ export const useAppStore = create<AppState>()(
                 const subject = get().currentSubject;
                 if (!subject) return;
 
+                const id = crypto.randomUUID();
                 set((state) => {
-                    const nextExpenses = [...state.expenses, { ...expense, id: crypto.randomUUID() }];
+                    const nextExpenses = [...state.expenses, { ...expense, id }];
                     return {
                         expenses: nextExpenses,
                         accounts: {
@@ -241,6 +242,7 @@ export const useAppStore = create<AppState>()(
                         }
                     };
                 });
+                return id;
             },
 
             removeExpense: (id: string) => {

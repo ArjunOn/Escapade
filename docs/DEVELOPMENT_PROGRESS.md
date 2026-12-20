@@ -2066,3 +2066,10 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - "Add $13 for fuel" used to be read as a budget question and answered with listings. The planner now proposes the expense in the chat and adds it to the browser budget only after Add to budget is chosen (`readSpendingRequest` in `src/lib/ai-planner-input.ts`).
 - The "Budget for itinerary drafts" menu is gone. Plans go to the active USD synced budget that ends first, and a line under the chat names it.
 - Limits: amounts must be in dollars and cents, categories are guessed from keywords, and dates other than today and yesterday are not understood.
+
+## Planner actions and onboarding checkpoint (2026-12-20)
+
+- The AI planner now carries out requests in the app and reports the result with Undo (ADR-026): budget, spending, My Week, goals, journal, name, city, theme and pages. "What can you do?" lists them. Commands run in the browser and are not sent to the planner service.
+- Discover's search shows "Ask AI" for signed-in people, which hands the text to the planner.
+- Onboarding now saves a weekly budget (prefilled from the spending style) and the chosen city with its coordinates, so Discover and the dashboard use it. The profile editor uses the same city search.
+- Limits: commands are read by fixed rules, not a language model, so other wordings fall through to the planner's usual answers. Profile, budget and spending still live only in the browser that entered them.

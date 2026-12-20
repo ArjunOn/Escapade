@@ -8,9 +8,12 @@ import type { UserProfile } from "@/lib/types";
 import {
   Check, ArrowRight, ArrowLeft,
   Zap, Coffee, Users, Music, Palette, Mountain,
-  DollarSign, Wallet, Crown, MapPin
+  DollarSign, Wallet, Crown
 } from "lucide-react";
 import { Brand } from "@/components/layout/Brand";
+import { LocationSearch } from "@/components/features/discovery/LocationSearch";
+import type { Place } from "@/lib/place-search";
+import { parseBrowserUsd, usdAmountInput } from "@/lib/usd-budget";
 import { toneStyle } from "@/lib/category-color";
 import { cn } from "@/lib/utils";
 
@@ -23,10 +26,11 @@ const VIBES = [
   { value: "Creative",   icon: Palette, desc: "Make & explore"         },
 ];
 
+// `weekly` fills in the weekly budget when a style is picked; the person can change it.
 const BUDGETS = [
-  { id: "frugal",   icon: DollarSign, label: "Budget-friendly", desc: "Maximize fun per dollar — mostly free & cheap events", range: "Under $30/week" },
-  { id: "moderate", icon: Wallet,     label: "Balanced",         desc: "Mix of free and paid — good quality without splurging", range: "$30–100/week"   },
-  { id: "luxury",   icon: Crown,      label: "Premium",          desc: "Best experiences money can buy — price is secondary", range: "$100+/week"    },
+  { id: "frugal",   weekly: 30,  icon: DollarSign, label: "Budget-friendly", desc: "Maximize fun per dollar — mostly free & cheap events", range: "Under $30/week" },
+  { id: "moderate", weekly: 100, icon: Wallet,     label: "Balanced",         desc: "Mix of free and paid — good quality without splurging", range: "$30–100/week"   },
+  { id: "luxury",   weekly: 200, icon: Crown,      label: "Premium",          desc: "Best experiences money can buy — price is secondary", range: "$100+/week"    },
 ];
 
 const INTERESTS = [
@@ -36,12 +40,12 @@ const INTERESTS = [
   "Museums", "Outdoor Cinema", "Trivia Nights", "Volunteering",
 ];
 
-const DETROIT_LOCATION = "Detroit, MI";
+const DETROIT: Place = { id: 4990729, label: "Detroit, Michigan", lat: 42.33143, lng: -83.04575, timeZone: "America/Detroit" };
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const { updateUserProfile, userProfile } = useAppStore();
+  const { updateUserProfile, userProfile, setWeeklySavingsGoal } = useAppStore();
 
   // If user already completed onboarding, send them home
   useEffect(() => {
@@ -62,7 +66,9 @@ export default function OnboardingPage() {
   const [vibes, setVibes] = useState<string[]>([]);
   const [budget, setBudget] = useState<UserProfile["budgetTier"]>("moderate");
   const [interests, setInterests] = useState<string[]>([]);
-  const [location, setLocation] = useState(DETROIT_LOCATION);
+  const [place, setPlace] = useState<Place | null>(DETROIT);
+  const [weekly, setWeekly] = useState("100");
+  const weeklyAmount = parseBrowserUsd(weekly);
 
   const toggleVibe = (v: string) =>
     setVibes(p => p.includes(v) ? p.filter(x => x !== v) : [...p, v]);
@@ -73,8 +79,9 @@ export default function OnboardingPage() {
   const finish = () => {
     updateUserProfile({
       vibes, budgetTier: budget, preferences: interests,
-      location: location.trim(), lat: undefined, lng: undefined, onboardingCompleted: true,
+      location: place?.label ?? "", lat: place?.lat, lng: place?.lng, onboardingCompleted: true,
     });
+    if (weeklyAmount !== null) setWeeklySavingsGoal(weeklyAmount);
     router.replace("/");
   };
 
@@ -153,7 +160,7 @@ export default function OnboardingPage() {
                 {BUDGETS.map(b => {
                   const sel = budget === b.id;
                   return (
-                    <button key={b.id} aria-pressed={sel} onClick={() => setBudget(b.id as UserProfile["budgetTier"])}
+                    <button key={b.id} aria-pressed={sel} onClick={() => { setBudget(b.id as UserProfile["budgetTier"]); setWeekly(usdAmountInput(b.weekly)); }}
                       className={cn("w-full p-4 rounded-xl text-left border flex items-start gap-4 transition-all",
                         sel ? "border-[var(--color-primary)] bg-[var(--color-primary-light)]" : "border-[var(--color-border)] hover:border-[var(--color-control-border)]"
                       )}>
@@ -173,6 +180,14 @@ export default function OnboardingPage() {
                     </button>
                   );
                 })}
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="onboarding-weekly-budget" className="field-label">Weekly budget (USD)</label>
+                <input id="onboarding-weekly-budget" inputMode="decimal" value={weekly} onChange={e => setWeekly(e.target.value)}
+                  aria-invalid={weeklyAmount === null} aria-describedby="onboarding-weekly-budget-help" className="input-field" />
+                <p id="onboarding-weekly-budget-help" className={cn("text-xs", weeklyAmount === null ? "text-[var(--color-text-error)]" : "text-[var(--color-text-secondary)]")}>
+                  {weeklyAmount === null ? "Enter an amount in dollars and cents, like 100 or 75.50." : "You can change this any time on the Budget page."}
+                </p>
               </div>
             </>
           )}
@@ -206,24 +221,11 @@ export default function OnboardingPage() {
             <>
               <div>
                 <h1 ref={stepHeading} tabIndex={-1} className="text-2xl outline-none">Where are you based?</h1>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">Your city is saved in your browser profile.</p>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">We show events near this city. It is saved in this browser.</p>
               </div>
-              <div className="space-y-3">
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
-                  <input aria-label="City"
-                    value={location} onChange={e => setLocation(e.target.value)}
-                    placeholder="City, State (e.g. Detroit, MI)"
-                    className="input-field pl-9"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {["Detroit, MI", "Ann Arbor, MI", "Grand Rapids, MI", "Chicago, IL", "Cleveland, OH"].map(city => (
-                    <button key={city} aria-pressed={location === city} onClick={() => setLocation(city)} className="pill">
-                      {city}
-                    </button>
-                  ))}
-                </div>
+              <label htmlFor="onboarding-city" className="field-label">City</label>
+              <div className="flex">
+                <LocationSearch id="onboarding-city" place={place} onChange={setPlace} />
               </div>
             </>
           )}
@@ -239,7 +241,7 @@ export default function OnboardingPage() {
 
             {step < 4 ? (
               <button onClick={() => setStep(s => s + 1)}
-                disabled={step === 1 && vibes.length === 0}
+                disabled={(step === 1 && vibes.length === 0) || (step === 2 && weeklyAmount === null)}
                 className="btn-primary">
                 Continue <ArrowRight className="w-4 h-4" />
               </button>
