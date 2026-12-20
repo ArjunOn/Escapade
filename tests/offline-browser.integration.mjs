@@ -167,6 +167,13 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('document.querySelector(\'a[href="/signup"]\')?.textContent.includes("Create a free account")'), true);
     assert.equal(await evaluate('document.querySelector(\'.app-topbar\')?.textContent.includes("Detroit")'), false);
     assert.equal(await evaluate('fetch("/api/v1/budgets").then(response => response.status)'), 401);
+    await send('Page.navigate', { url: origin + '/events/' + encodeURIComponent(fixture.savedListing.id) });
+    await until(() => evaluate(`document.querySelector('main h1')?.textContent === ${JSON.stringify(fixture.savedListing.title)}`),
+      'guest opens an event page');
+    await wait(1500); // the route guard used to send guests to /login shortly after the page appeared
+    assert.match(await evaluate('location.pathname'), /^\/events\//);
+    await send('Page.navigate', { url: origin + '/planner' });
+    await until(() => evaluate('location.pathname === "/login"'), 'guest is kept out of private pages');
     await send('Page.navigate', { url: origin + '/login' });
     await until(() => evaluate('location.pathname === "/login" && document.readyState === "complete"'));
 

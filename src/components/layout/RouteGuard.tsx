@@ -31,7 +31,7 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
     if (loading) return;
     if (redirecting.current) return;
 
-    const isPublic = PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith("/auth/"));
+    const isPublic = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith("/auth/") || pathname.startsWith("/events/");
     const isOnboardingExempt = ONBOARDING_EXEMPT.some(r => pathname.startsWith(r));
 
     if (!user && !isPublic) {
