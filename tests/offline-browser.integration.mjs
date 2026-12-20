@@ -1061,8 +1061,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       row.title === overlappingItem), 'rejected and replacement queue entries cleared');
     assert.equal((await fixture.verify(importItem, importDay)).length, 1);
     await send('Page.navigate', { url: origin + '/ai' });
-    await until(() => evaluate(`Boolean([...document.querySelectorAll("select option")]
-      .find(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}))`), 'itinerary budget loaded');
+    await until(() => evaluate('document.body.textContent.includes("Plans you approve are charged to your synced budget")'), 'itinerary budget loaded');
     const memory = '[...document.querySelectorAll("details")].find(node => node.querySelector("summary")?.textContent === "Planner memory")';
     await evaluate(`(${memory}).querySelector("summary").click()`);
     await clickButton('Turn on planner memory');
@@ -1080,12 +1079,6 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`(${memory}).textContent.includes("Turn on planner memory")`), 'planner memory revoked');
     assert.equal(await evaluate(`(${memory}).textContent.includes("Printmaking")`), false);
     await evaluate(`(${memory}).querySelector("summary").click()`);
-    await evaluate(`(() => {
-      const select = [...document.querySelectorAll("select")].find(node => [...node.options]
-        .some(option => option.value === ${JSON.stringify(fixture.itineraryBudgetId)}));
-      select.value = ${JSON.stringify(fixture.itineraryBudgetId)};
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    })()`);
     await evaluate('document.querySelector(\'input[aria-label="Planner message"]\').focus()');
     await send('Input.insertText', { text: 'Plan an art itinerary' });
     await press('Enter', 'Enter', 13);
@@ -2395,6 +2388,23 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       assert.equal(await evaluate(`(${consent}).checked`), false);
     }
     assert.deepEqual(await evaluate('window.aiLocalModelChoices'), [false, true, false]);
+    const storedFuel = 'Object.values(localStorage).some(value => value.includes(\'"description":"Fuel"\'))';
+    assert.equal(await evaluate(storedFuel), false);
+    for (const [message, button] of [['Add $13 for fuel as spending in my budget', 'Cancel'], ['Add $13 for fuel as spending in my budget', 'Add to budget']]) {
+      await evaluate('document.querySelector(\'input[aria-label="Planner message"]\').focus()');
+      await send('Input.insertText', { text: message });
+      await press('Enter', 'Enter', 13);
+      await until(() => evaluate('document.body.textContent.includes("Add $13.00 for Fuel (Traveling) to today")'), 'spending is proposed, not recorded');
+      assert.equal(await evaluate(storedFuel), false);
+      await until(() => evaluate(`(() => {
+        const choice = [...document.querySelectorAll('button')].filter(node => node.textContent === ${JSON.stringify(button)}).at(-1);
+        choice?.click();
+        return Boolean(choice);
+      })()`), button + ' on the latest proposal');
+    }
+    await until(() => evaluate(storedFuel), 'confirmed spending recorded');
+    assert.equal(await evaluate('document.body.textContent.includes("Not added.") && document.body.textContent.includes("Added to your budget.")'), true);
+    assert.deepEqual(await evaluate('window.aiLocalModelChoices'), [false, true, false], 'spending requests stay in the browser');
 
     const venueTitle = 'Synthetic private venue from Chromium';
     const privateActivities = 'document.querySelector(\'section[aria-label="Private activities"]\')';

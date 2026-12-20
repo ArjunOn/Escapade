@@ -1,6 +1,8 @@
 "use client";
 
-import { maxPlannerMessageLength } from "@/lib/ai-planner-input";
+import { maxPlannerMessageLength, readSpendingRequest, type SpendingRequest } from "@/lib/ai-planner-input";
+import { formatLedgerAmount } from "@/lib/budget-display";
+import Link from "next/link";
 import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, formatUsdAmount, summarizeUsdBudget } from "@/lib/usd-budget";
 import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
@@ -14,7 +16,7 @@ import { useAppStore } from "@/store";
 import { useToast } from "@/components/ui/Toast";
 import { Sparkles, Send, User, RefreshCw, Calendar, DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 
 type DraftApproval = {
   budgetId: string;
@@ -22,7 +24,26 @@ type DraftApproval = {
   items: { eventId: string; title: string; startsAt: string; endsAt: string; amountMinor: string }[];
 };
 
-interface Message { role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; localModel?: boolean; }
+interface Message {
+  role: "user" | "assistant"; content: string; timestamp: Date; approval?: DraftApproval; localModel?: boolean; spending?: SpendingRequest;
+}
+
+// The planner proposes the expense and nothing is recorded until the person confirms it.
+function ConfirmSpending({ spending }: { spending: SpendingRequest }) {
+  const addExpense = useAppStore(state => state.addExpense);
+  const [status, setStatus] = useState<"ready" | "added" | "cancelled">("ready");
+  if (status !== "ready") return <p role="status" className="mt-3">
+    {status === "added" ? <>Added to your budget. <Link href="/budget" className="link">Open Budget</Link></> : "Not added."}
+  </p>;
+  return <div className="mt-3 flex flex-wrap gap-2">
+    <button type="button" className="btn-primary" onClick={() => {
+      setStatus("added");
+      addExpense({ amount: Number(spending.amountMinor) / 100, category: spending.category, description: spending.description,
+        date: format(subDays(new Date(), spending.daysAgo), "yyyy-MM-dd") });
+    }}>Add to budget</button>
+    <button type="button" className="btn-secondary" onClick={() => setStatus("cancelled")}>Cancel</button>
+  </div>;
+}
 
 function ApproveItinerary({ draft, subject }: { draft: DraftApproval; subject: string }) {
   const [status, setStatus] = useState<"ready" | "saving" | "saved" | "rejected">("ready");
@@ -188,7 +209,7 @@ function AIChat({ subject }: { subject: string | null }) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([{
     role: "assistant",
-    content: `Hi ${userProfile?.name?.split(" ")[0] || "there"}! I'm your Escapade AI planner. I can use catalog listings from a selected region and, when you're signed in, your saved planning context. A typed city is not used to locate events. Ask me for general ideas or "Plan my Saturday" using available listings.`,
+    content: `Hi ${userProfile?.name?.split(" ")[0] || "there"}! I'm your Escapade AI planner. I can find events, plan your weekend and check your budget. ${signedIn ? "I can also add spending, like \"Add $13 for fuel\"" : "Sign in and I can also add spending to your budget"}. A typed city is not used to locate events.`,
     timestamp: new Date(),
   }]);
   const [input, setInput] = useState("");
@@ -196,29 +217,21 @@ function AIChat({ subject }: { subject: string | null }) {
   const [useLocalModel, setUseLocalModel] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
-  const [budgets, setBudgets] = useState<{ id: string; currency: string; startsAt: string; endsAt: string }[]>([]);
-  const [budgetId, setBudgetId] = useState("");
-  const [budgetError, setBudgetError] = useState(false);
+  // shortcut: plans are charged to the active USD synced budget that ends first; add a choice if people keep several at once
+  const [syncedBudget, setSyncedBudget] = useState<{ id: string; endsAt: string } | null>(null);
+  const budgetId = syncedBudget?.id ?? "";
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!subject) return;
     const controller = new AbortController();
-    async function load() {
-      const results: typeof budgets = [];
-      let cursor: string | null = null;
-      do {
-        const query: string = cursor ? "?after=" + encodeURIComponent(cursor) : "";
-        const response = await fetch("/api/v1/budgets" + query, { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) throw new Error("Budget list unavailable");
-        const page: { budgets: typeof budgets; nextCursor: string | null } = await response.json();
-        results.push(...page.budgets.filter(row => row.currency === "USD"));
-        cursor = page.nextCursor;
-      } while (cursor && !controller.signal.aborted);
-      if (!controller.signal.aborted) setBudgets(results);
-    }
-    load().catch(() => { if (!controller.signal.aborted) setBudgetError(true); });
+    fetch("/api/v1/budgets/active", { signal: controller.signal, cache: "no-store", headers: { "X-Escapade-Subject": subject } })
+      .then(response => response.ok ? response.json() : null)
+      .then((result: { budgets: { id: string; currency: string; endsAt: string }[] } | null) => {
+        if (!controller.signal.aborted) setSyncedBudget(result?.budgets.find(budget => budget.currency === "USD") ?? null);
+      })
+      .catch(() => {}); // Without a synced budget, plans are shown without the approve-and-save step.
     return () => controller.abort();
-  }, [signedIn]);
+  }, [subject]);
 
   const currentWeek = useCurrentPlannerWeek();
   const { remaining: budgetRemaining, totalSpentMinor, budgetLimitMinor, remainingMinor } =
@@ -230,6 +243,16 @@ function AIChat({ subject }: { subject: string | null }) {
     setMessages(m => [...m, userMsg]);
     setInput("");
     setUseLocalModel(false);
+    const spending = readSpendingRequest(text);
+    if (spending) {
+      const amount = formatLedgerAmount(spending.amountMinor, "USD", "en-US");
+      setMessages(m => [...m, signedIn ? {
+        role: "assistant", timestamp: new Date(), spending,
+        content: `Add **${amount}** for **${spending.description}** (${spending.category}) to ${spending.daysAgo ? "yesterday" : "today"}'s spending?`,
+      } : { role: "assistant", timestamp: new Date(), content: "Sign in to keep a budget and add spending to it." }]);
+      setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+      return;
+    }
     setLoading(true);
 
     try {
@@ -323,6 +346,7 @@ function AIChat({ subject }: { subject: string | null }) {
               }
               {msg.localModel && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Local model</p>}
               {subject && msg.approval && <ApproveItinerary draft={msg.approval} subject={subject} />}
+              {subject && msg.spending && <ConfirmSpending spending={msg.spending} />}
               <p className={cn("text-xs mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "opacity-80")}>
                 {format(msg.timestamp, "h:mm a")}
               </p>
@@ -363,17 +387,9 @@ function AIChat({ subject }: { subject: string | null }) {
       )}
 
       {/* Input */}
-      {signedIn && <label className="block text-sm">
-        Budget for itinerary drafts
-        <select className="input-field ml-2 w-auto"
-          value={budgetId} disabled={loading} onChange={event => setBudgetId(event.target.value)}>
-          <option value="">Browser budget</option>
-          {budgets.map(budget => <option key={budget.id} value={budget.id}>
-            USD · {budget.startsAt.slice(0, 10)} to {budget.endsAt.slice(0, 10)} UTC
-          </option>)}
-        </select>
-        {budgetError && <span role="status" className="ml-2">Synced budgets unavailable.</span>}
-      </label>}
+      {syncedBudget && <p className="text-xs text-[var(--color-text-muted)]">
+        Plans you approve are charged to your synced budget ending {format(new Date(syncedBudget.endsAt), "MMM d")}.
+      </p>}
       <div className="flex gap-2 mt-auto pt-3 border-t border-[var(--color-border)]">
         <input
           aria-label="Planner message"

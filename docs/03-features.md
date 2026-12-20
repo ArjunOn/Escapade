@@ -157,6 +157,8 @@ A feature-by-feature breakdown: what each one does, how it was built, key files,
 - Conversation responses use the mock provider by default. The optional Ollama path requires operator activation, a signed-in user's per-message opt-in, and an HTTP loopback origin
 - Cloud AI providers are disabled in this build; there is no automatic cloud fallback
 - The user reviews and approves a draft separately; model text cannot directly write planner or budget records
+- Plans are charged to the active USD synced budget that ends first. Without one, drafts are shown but not saved
+- A spending request such as "Add $13 for fuel" or "I spent $20 on lunch yesterday" is read in the browser, never sent to the server, and proposed as an expense with a guessed category. Nothing is recorded until the user chooses Add to budget, which adds it to the browser budget the Budget page shows
 
 **Key edge cases:**
 - Provider failure falls back to the local mock; deterministic itinerary validation remains independent of the conversation provider

@@ -49,3 +49,34 @@ export function requestedUsdCap(message: string): string | null {
   }
   return cap?.toString() ?? null;
 }
+
+export type SpendingCategory = "Traveling" | "Events" | "Social" | "Sports" | "Outdoor" | "Relaxation" | "Other";
+export type SpendingRequest = { amountMinor: string; description: string; category: SpendingCategory; daysAgo: 0 | 1 };
+
+const SPENDING_CATEGORIES: [SpendingCategory, RegExp][] = [
+  ["Traveling", /\b(?:fuel|gas|petrol|uber|lyft|taxi|cab|parking|tolls?|train|bus|flights?|airfare|hotel|transit|metro)\b/i],
+  ["Events", /\b(?:tickets?|concerts?|shows?|movies?|cinema|museum|festival|admission)\b/i],
+  ["Social", /\b(?:dinner|lunch|breakfast|brunch|coffee|drinks?|bar|food|restaurant|pizza|beer|wine|snacks?)\b/i],
+  ["Sports", /\b(?:gym|fitness|golf|bowling|climbing|game)\b/i],
+  ["Outdoor", /\b(?:park|hik(?:e|ing)|camping|kayak|bike)\b/i],
+  ["Relaxation", /\b(?:spa|massage|yoga)\b/i],
+];
+
+/** Reads "add $13 for fuel", "I spent 20 dollars on lunch yesterday" and similar. Null when it is not a spending request. */
+export function readSpendingRequest(message: string): SpendingRequest | null {
+  const text = message.trim().replace(/\s+/g, " ");
+  if (!/\b(?:add|log|record|track|spent|spend|paid|pay)\b/i.test(text) || /\b(?:plan|itinerary|schedule)\b/i.test(text)) return null;
+  const number = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)`;
+  const amount = new RegExp(String.raw`\$ ?${number}(?![\d.,])|\b${number} ?(?:\$|dollars?|bucks|usd\b)`, "i").exec(text);
+  const amountMinor = amount && usdInputToMinor((amount[1] ?? amount[2]).replace(/,/g, ""));
+  if (!amount || !amountMinor || amountMinor === "0") return null;
+  const after = text.slice(amount.index + amount[0].length);
+  const before = text.slice(0, amount.index).replace(/^.*?\b(?:add|log|record|track|spent|spend|paid|pay)\b/i, "");
+  const daysAgo = /\byesterday\b/i.test(text) ? 1 : 0;
+  const description = (/\b(?:for|on)\b (.+)/i.exec(after)?.[1] ?? (after.trim() || before))
+    .replace(/\b(?:as|to|in|into|from|under)\b (?:an? |my |the )?(?:spending|expenses?|budget)\b.*$/i, "")
+    .replace(/\b(?:spending|expenses?|today|yesterday)\b/gi, "")
+    .replace(/[\s.,!?]+$|^[\s,]+/g, "").replace(/\s+/g, " ").slice(0, 80);
+  const category = SPENDING_CATEGORIES.find(([, words]) => words.test(description))?.[0] ?? "Other";
+  return { amountMinor, description: description ? description[0].toUpperCase() + description.slice(1) : "Spending", category, daysAgo };
+}

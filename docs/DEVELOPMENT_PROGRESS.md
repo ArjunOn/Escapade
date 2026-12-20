@@ -2060,3 +2060,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - Discover has a Location box beside the event search, for guests too. `/api/locations` finds cities through Open-Meteo's key-less geocoder and imports Ticketmaster's next 30 days around the chosen one. Event times then show in that city's time zone.
 - New listings are written in bulk. Against a local database, a first import of Chicago (999 listings) took 5 seconds and a repeat 19 ms.
 - Limits: other cities have Ticketmaster events only, up to 1,000 of the best known per city, and places Ticketmaster does not cover show none. Past listings are never removed, so a total cap protects the free database.
+
+## Planner spending checkpoint (2026-12-20)
+
+- "Add $13 for fuel" used to be read as a budget question and answered with listings. The planner now proposes the expense in the chat and adds it to the browser budget only after Add to budget is chosen (`readSpendingRequest` in `src/lib/ai-planner-input.ts`).
+- The "Budget for itinerary drafts" menu is gone. Plans go to the active USD synced budget that ends first, and a line under the chat names it.
+- Limits: amounts must be in dollars and cents, categories are guessed from keywords, and dates other than today and yesterday are not understood.
