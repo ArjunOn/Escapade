@@ -77,11 +77,11 @@ export default function OnboardingPage() {
     setInterests(p => p.includes(t) ? p.filter(x => x !== t) : [...p, t]);
 
   const finish = () => {
+    if (weeklyAmount !== null) setWeeklySavingsGoal(weeklyAmount);
     updateUserProfile({
       vibes, budgetTier: budget, preferences: interests,
       location: place?.label ?? "", lat: place?.lat, lng: place?.lng, onboardingCompleted: true,
     });
-    if (weeklyAmount !== null) setWeeklySavingsGoal(weeklyAmount);
     router.replace("/");
   };
 
@@ -221,7 +221,7 @@ export default function OnboardingPage() {
             <>
               <div>
                 <h1 ref={stepHeading} tabIndex={-1} className="text-2xl outline-none">Where are you based?</h1>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">We show events near this city. It is saved in this browser.</p>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">We show events near this city. It is saved to your account.</p>
               </div>
               <label htmlFor="onboarding-city" className="field-label">City</label>
               <div className="flex">

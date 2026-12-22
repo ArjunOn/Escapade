@@ -29,7 +29,10 @@ export interface TicketmasterEvent {
       city?: { name: string };
       state?: { stateCode: string };
       location?: { latitude: string; longitude: string };
+      parkingDetail?: string;
+      generalInfo?: { generalRule?: string; childRule?: string };
     }>;
+    attractions?: Array<{ name?: string }>;
   };
   classifications?: Array<{
     segment?: { name: string };
@@ -44,6 +47,9 @@ export interface TicketmasterEvent {
   }>;
   info?: string;
   pleaseNote?: string;
+  ticketLimit?: { info?: string };
+  ageRestrictions?: { ageRuleDescription?: string; legalAgeEnforced?: boolean };
+  doorsTimes?: { localTime?: string };
 }
 
 export async function fetchTicketmasterEvents(params: {
@@ -95,6 +101,31 @@ export async function fetchTicketmasterEvents(params: {
   return events.filter(event => !notAnEvent.test(event.name));
 }
 
+/** Most listings have no `info`, so the description also gathers the facts Ticketmaster sends separately. */
+function describe(event: TicketmasterEvent) {
+  const venue = event._embedded?.venues?.[0];
+  const { segment, genre, subGenre } = event.classifications?.[0] ?? {};
+  const kind = new Set([segment?.name, genre?.name, subGenre?.name]
+    .filter(name => name && !/^(undefined|other|miscellaneous)$/i.test(name)));
+  const lineup = (event._embedded?.attractions ?? []).map(attraction => attraction.name).filter(Boolean);
+  const [, hour, minute] = event.doorsTimes?.localTime?.match(/^(\d\d):(\d\d)/) ?? [];
+  const age = event.ageRestrictions;
+  const facts = [
+    ["", event.info],
+    ["Line-up: ", lineup.join(", ")],
+    ["Type: ", [...kind].join(" · ")],
+    ["Doors open: ", hour && `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}`],
+    ["Ages: ", age?.ageRuleDescription || (age?.legalAgeEnforced && "Legal age is enforced.")],
+    ["Tickets: ", event.ticketLimit?.info],
+    ["Please note: ", event.pleaseNote !== event.info && event.pleaseNote],
+    ["Parking: ", venue?.parkingDetail],
+    ["Venue rules: ", venue?.generalInfo?.generalRule],
+    ["Children: ", venue?.generalInfo?.childRule],
+  ];
+  return facts.filter(([, text]) => typeof text === "string" && text.trim())
+    .map(([label, text]) => label + String(text).trim()).join("\n\n").slice(0, 2000) || null;
+}
+
 export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
   const times = parseProviderEventTimes(event.dates?.start?.dateTime, event.dates?.end?.dateTime);
   if (!times) return null;
@@ -119,7 +150,7 @@ export function mapTicketmasterToExternalEvent(event: TicketmasterEvent) {
     sourceId: event.id,
     sourceName: "ticketmaster" as const,
     title: event.name,
-    description: event.info?.slice(0, 500) || null,
+    description: describe(event),
     ...times,
     costMinor: BigInt(priced ? costMinor! : "0"),
     costMaxMinor: priced ? BigInt(costMaxMinor!) : null,

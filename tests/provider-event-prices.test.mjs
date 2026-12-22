@@ -61,3 +61,15 @@ test('provider catalog times require explicit offsets and an ordered window', ()
   assert.equal(mapped.endDateTime.toISOString(), '2031-01-01T16:00:00.000Z');
   assert.equal(mapEventbriteToExternalEvent({ ...eventbrite, start }).endDateTime, null);
 });
+
+test('a Ticketmaster listing without general info is described by the facts sent beside it', () => {
+  const listing = { id: 'tm', name: 'Fixture', dates: { start: { dateTime: '2031-01-01T10:00:00Z' }, status: { code: 'onsale' } } };
+  assert.equal(mapTicketmasterToExternalEvent(listing).description, null);
+  assert.equal(mapTicketmasterToExternalEvent({
+    ...listing, info: 'Bring a coat.', pleaseNote: 'Bring a coat.', doorsTimes: { localTime: '12:30:00' },
+    ageRestrictions: { legalAgeEnforced: true }, ticketLimit: { info: 'Four each.' },
+    classifications: [{ segment: { name: 'Sports' }, genre: { name: 'Hockey' }, subGenre: { name: 'Undefined' } }],
+    _embedded: { attractions: [{ name: 'Reds' }, { name: 'Blues' }], venues: [{ name: 'Rink', parkingDetail: 'Lot A' }] },
+  }).description, ['Bring a coat.', 'Line-up: Reds, Blues', 'Type: Sports · Hockey', 'Doors open: 12:30 PM',
+    'Ages: Legal age is enforced.', 'Tickets: Four each.', 'Parking: Lot A'].join('\n\n'));
+});

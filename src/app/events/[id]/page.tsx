@@ -80,7 +80,9 @@ export default async function EventPage({ params, searchParams }: Props) {
               <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
               <div>
                 {event.locationName && <p className="font-semibold">{event.locationName}</p>}
-                {event.address && <p className="text-sm text-[var(--color-text-secondary)]">{event.address}</p>}
+                <p className="text-sm text-[var(--color-text-secondary)]">
+                  {[event.address, event.city, event.state].filter(Boolean).join(", ")}
+                </p>
                 {directionsUrl && <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className="link text-sm">
                   Open in Google Maps
                 </a>}
@@ -89,9 +91,14 @@ export default async function EventPage({ params, searchParams }: Props) {
           )}
           <div className="flex gap-3">
             <Ticket className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
-            <span className={event.isFree ? "font-bold text-[var(--color-free)]" : "font-semibold"}>
-              {event.isFree ? "Free" : <CatalogPrice price={event} />}
-            </span>
+            <div>
+              <p className={event.isFree ? "font-bold text-[var(--color-free)]" : "font-semibold"}>
+                {event.isFree ? "Free" : <CatalogPrice price={event} />}
+              </p>
+              {!event.isFree && <p className="text-sm text-[var(--color-text-secondary)]">
+                Check {sourceLabel} for current prices.
+              </p>}
+            </div>
           </div>
           <div className="space-y-2 pt-1">
             {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-primary w-full">

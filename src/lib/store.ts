@@ -43,7 +43,7 @@ export const useAppStore = create<AppState>()(
                 return true;
             },
 
-            setAuthUser: (subject: string, email: string, username?: string | null) => {
+            setAuthUser: (subject, email, username, saved) => {
                 if (!subject || !email) return;
 
                 const accounts = get().accounts;
@@ -58,14 +58,15 @@ export const useAppStore = create<AppState>()(
                         vibes: [],
                         budgetTier: 'moderate',
                         location: '',
-                        onboardingCompleted: false
+                        onboardingCompleted: false,
+                        ...saved?.profile,
                     };
 
                     const newUserContent: UserData = {
                         activities: [],
                         expenses: [],
                         journalEntries: [],
-                        weeklySavingsGoal: 0,
+                        weeklySavingsGoal: saved?.weeklyBudget ?? 0,
                         userProfile: newProfile,
                         history: [],
                         initializedEventIds: [],
@@ -81,14 +82,17 @@ export const useAppStore = create<AppState>()(
                     return;
                 }
 
-                const userProfile = { ...existing.userProfile, email };
+                // shortcut: a browser that already has answers keeps them, add a saved time to compare if people edit on two devices
+                const restored = existing.userProfile.onboardingCompleted ? null : saved;
+                const userProfile = { ...existing.userProfile, ...restored?.profile, email };
+                const weeklySavingsGoal = restored?.weeklyBudget || existing.weeklySavingsGoal || 0;
                 set({
-                    accounts: { ...accounts, [subject]: { ...existing, userProfile } },
+                    accounts: { ...accounts, [subject]: { ...existing, userProfile, weeklySavingsGoal } },
                     currentSubject: subject,
                     activities: existing.activities || [],
                     expenses: existing.expenses || [],
                     journalEntries: existing.journalEntries || [],
-                    weeklySavingsGoal: existing.weeklySavingsGoal || 0,
+                    weeklySavingsGoal,
                     userProfile,
                     history: existing.history || [],
                     initializedEventIds: existing.initializedEventIds || [],

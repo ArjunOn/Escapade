@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
@@ -25,18 +25,15 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading } = useAuth();
   const { userProfile } = useAppStore();
-  const redirecting = useRef(false);
 
   useEffect(() => {
     if (loading) return;
-    if (redirecting.current) return;
 
     const isPublic = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith("/auth/") || pathname.startsWith("/events/");
     const isOnboardingExempt = ONBOARDING_EXEMPT.some(r => pathname.startsWith(r));
 
     if (!user && !isPublic) {
       // Unauthenticated on protected route → login
-      redirecting.current = true;
       router.replace("/login");
       return;
     }
@@ -44,12 +41,8 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
     // Authenticated but onboarding incomplete → force back to onboarding
     // (only on protected, non-onboarding-exempt routes so we don't loop)
     if (user && !isPublic && !isOnboardingExempt && userProfile?.onboardingCompleted === false) {
-      redirecting.current = true;
       router.replace("/onboarding");
-      return;
     }
-
-    redirecting.current = false;
   }, [user, loading, pathname, router, userProfile?.onboardingCompleted]);
 
   // Show spinner only during initial auth load

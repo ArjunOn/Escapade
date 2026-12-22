@@ -1,6 +1,7 @@
 import { createClient, createRecoveryClient } from '@/lib/supabase/client'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { SignUpData, SignInData, AuthUser } from '@/lib/types/auth'
+import type { SavedProfile } from '@/lib/saved-profile'
 
 // Custom error class so callers can branch on error type
 export class AuthError extends Error {
@@ -132,6 +133,17 @@ export class AuthService {
       redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/reset-password`,
     })
     if (error) throw new AuthError(error.message || 'Failed to send reset email.', 'reset_error')
+  }
+
+  // shortcut: a failed save is retried only after the next change, or on the next load if nothing was ever saved
+  async saveProfile(savedProfile: SavedProfile) {
+    if (!isSupabaseConfigured()) return
+    try {
+      const { error } = await this.supabase.auth.updateUser({ data: { escapade: savedProfile } })
+      if (error) console.warn('Profile details could not be saved to the account.')
+    } catch {
+      console.warn('Profile details could not be saved to the account.')
+    }
   }
 
   async signOut() {

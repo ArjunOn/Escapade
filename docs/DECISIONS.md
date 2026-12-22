@@ -39,3 +39,12 @@ New or materially changed decisions require a written rationale, alternatives, r
 - Alternatives: confirming every action (the previous rule), or a model that chooses its own tools. A model is not connected yet; commands are read by fixed rules in `src/lib/planner-commands.ts`.
 - Risks: a misread request changes the wrong thing. The reply always says what changed, and Undo restores it.
 - Evidence: `tests/planner-commands.test.mjs` and the planner part of `tests/offline-browser.integration.mjs`.
+
+## ADR-027: Onboarding answers are kept with the sign-in account
+
+- Decision: name, vibes, interests, spending style, city with coordinates, and the weekly budget are saved in the person's own Supabase Auth user metadata (`escapade`), and loaded at sign-in.
+- Rationale: they lived only in the browser, so every new browser or cleared one asked for onboarding again.
+- Scope: preferences only. The metadata is editable by its owner, so `readSavedProfile` checks every field and no server code may use it for permissions. Application identity stays in `User.authUserId`.
+- Alternatives: columns on `User`, which need a production schema change; move there if the server ever needs these answers.
+- Risks: a browser that already has answers keeps its own, so edits made on two devices do not merge. Spending, My Week and the journal still live only in the browser.
+- Evidence: `tests/saved-profile.test.mjs` and the sign-in sequences in `tests/offline-browser.integration.mjs`.

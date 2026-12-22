@@ -20,6 +20,12 @@ test('a feed listing becomes plain text with exact prices and the organisation a
   assert.equal(event.category, 'Music');
 });
 
+test('a feed listing keeps its full text in paragraphs instead of the shortened excerpt', () => {
+  const event = mapLocalFeedEvent({ ...listing, excerpt: 'Two sets&hellip;', description: '<p>Two sets of <b>jazz</b>.</p><p>Doors at 7.<br />All ages.</p>' }, feed);
+  assert.equal(event.description, 'Two sets of jazz.\n\nDoors at 7.\n\nAll ages.');
+  assert.equal(mapLocalFeedEvent({ ...listing, excerpt: 'Short', description: '[et_pb_row width="90%"]Long' }, feed).description, 'Short');
+});
+
 test('only a stated free price is free, and an unstated price stays unknown', () => {
   const free = mapLocalFeedEvent({ ...listing, cost: 'Free', cost_details: { currency_code: 'USD', values: ['0'] } }, feed);
   assert.deepEqual([free.costMinor, free.costMaxMinor, free.isFree], [0n, 0n, true]);

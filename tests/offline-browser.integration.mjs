@@ -216,9 +216,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       })()`), 'enabled button ' + button);
     }
 
-    async function clickButton(text) {
+    async function clickButton(text, scope = 'document') {
       await until(() => evaluate(`(() => {
-        const button = [...document.querySelectorAll('button')].find(node =>
+        const button = [...((${scope})?.querySelectorAll('button') ?? [])].find(node =>
           !node.disabled && node.textContent.trim().startsWith(${JSON.stringify(text)}));
         if (!button) return false;
         button.click();
@@ -385,6 +385,44 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
       await until(() => evaluate(`location.search === ${JSON.stringify(query)} &&
         Boolean(document.querySelector("#synced-schedule form"))`), "planner for fixture account " + index);
     }
+    await openPlannerAs(0);
+    // Sign-in sequences: onboarding is asked once per account, not once per browser.
+    const forgetBrowser = `localStorage.removeItem("escapade-v2-auth-storage")`;
+    const savedDetails = `(() => {
+      const account = JSON.parse(localStorage.getItem("escapade-v2-auth-storage"))?.state.accounts[${JSON.stringify(fixture.users[0].id)}];
+      return ["/", "/budget"].includes(location.pathname) && document.body?.textContent.includes("Weekly Budget") && account?.userProfile.onboardingCompleted === true &&
+        account.userProfile.vibes.includes("Outdoor") && account.userProfile.location === "Detroit, Michigan" && account.weeklySavingsGoal === 100;
+    })()`;
+    async function signIn() {
+      for (const [field, text] of [['#login-email', fixture.users[0].email], ['#login-password', 'fixture-password']]) {
+        await until(() => evaluate(`Boolean(document.querySelector("${field}"))`), 'login field ' + field);
+        await evaluate(`document.querySelector("${field}").focus()`);
+        await send('Input.insertText', { text });
+      }
+      await clickButton('Sign in');
+    }
+    async function signOut() {
+      await send('Page.navigate', { url: origin + '/budget' });
+      await until(() => evaluate('location.pathname === "/budget" && Boolean(document.querySelector(\'button[aria-label="Account menu"]\'))'), 'budget page open');
+      await evaluate('document.querySelector(\'button[aria-label="Account menu"]\').click()');
+      await clickButton('Settings & Profile');
+      await clickButton('Sign out');
+      await until(() => evaluate('location.pathname === "/login"'), 'signing out of a protected page returns to login');
+    }
+    await evaluate(forgetBrowser);
+    await send('Page.navigate', { url: origin + '/login' });
+    await until(() => evaluate(savedDetails), 'a signed-in person in a new browser skips onboarding');
+    await setFixtureSession(fixture.cookies[0]);
+    await evaluate(forgetBrowser);
+    await send('Page.navigate', { url: origin + '/budget' });
+    await until(() => evaluate(savedDetails), 'an older session without saved details skips onboarding');
+    await signOut();
+    await signIn();
+    await until(() => evaluate(savedDetails), 'signing in again in the same browser skips onboarding');
+    await signOut();
+    await evaluate(forgetBrowser);
+    await signIn();
+    await until(() => evaluate(savedDetails), 'signing in with a new browser skips onboarding');
     await openPlannerAs(0);
     assert.equal(weatherNetworkRequests, 0);
     await evaluate(installWeatherFixture);
@@ -656,12 +694,12 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
     await until(() => evaluate(`${schedule}.textContent.includes("Queue cancellation")`), 'offline cancellation action');
-    await clickButton('Queue cancellation');
-    await until(() => evaluate(`${schedule}.textContent.includes("Confirm cancellation")`), 'cancellation confirmation');
-    await clickButton('Confirm cancellation');
-    const cancellation = await until(async () => (await queue()).find(row => row.kind === 'cancel'), 'queued cancellation');
     const pendingCancellationRow = `[...${schedule}.querySelectorAll("li")].find(row =>
       row.querySelector("p")?.textContent === ${JSON.stringify(title)})`;
+    await clickButton('Queue cancellation', pendingCancellationRow);
+    await until(() => evaluate(`${schedule}.textContent.includes("Confirm cancellation")`), 'cancellation confirmation');
+    await clickButton('Confirm cancellation', pendingCancellationRow);
+    const cancellation = await until(async () => (await queue()).find(row => row.kind === 'cancel'), 'queued cancellation');
     await until(() => evaluate(`Boolean(${pendingCancellationRow}) &&
       ![...(${pendingCancellationRow}).querySelectorAll("button")]
         .some(button => ["Edit activity", "Queue completion", "Queue cancellation"].includes(button.textContent.trim()))`),
@@ -689,8 +727,8 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'stale cancellation discarded');
     await openPlannerAs(0);
     await until(() => evaluate(hasSavedSlot), 'revised cancellation fixture rendered');
-    await clickButton('Cancel activity');
-    await clickButton('Confirm cancellation');
+    await clickButton('Cancel activity', pendingCancellationRow);
+    await clickButton('Confirm cancellation', pendingCancellationRow);
     await until(async () => !(await queue()).some(row => row.operationId === cancellation.operationId), 'cancellation synced');
     await until(async () => (await fixture.verify(title, day)).length === 0, 'server slot cancelled');
     await fixture.withTravelSlots(day, async travelTitle => {
@@ -733,7 +771,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`Boolean(${completionRow})`), 'completion fixture rendered');
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
-    await clickButton('Queue completion');
+    await clickButton('Queue completion', completionRow);
     const completion = await until(async () => (await queue()).find(row => row.kind === 'complete'), 'queued completion');
     assert.equal(completion.slotId, completionSlot.id);
     assert.equal(completion.subject, fixture.users[0].id);
@@ -750,7 +788,7 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`Boolean(${completionRow})`), 'revised completion fixture rendered');
     await send('Network.setBlockedURLs', { urls: ['https://*', origin + '/api/v1/planner/slots*'] });
     await evaluate('window.dispatchEvent(new Event("offline"))');
-    await clickButton('Queue completion');
+    await clickButton('Queue completion', completionRow);
     await until(async () => (await queue()).some(row => row.operationId === completion.operationId &&
       row.expectedRevision === completionSlot.revision + 1), 'reconfirmed completion uses latest revision');
     await send('Network.setBlockedURLs', { urls: ['https://*'] });

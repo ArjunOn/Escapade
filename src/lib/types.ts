@@ -1,3 +1,5 @@
+import type { SavedProfile } from "./saved-profile.ts";
+
 export type Category = 'Relaxation' | 'Social' | 'Outdoor' | 'Sports' | 'Events' | 'Traveling' | 'Other' | 'Budget';
 
 export interface AvailabilityWindow {
@@ -127,7 +129,7 @@ export interface AppState {
   // Actions
   logout: () => void;
   clearLocalAccount: (subject: string, verifiedEmail?: string) => boolean;
-  setAuthUser: (subject: string, email: string, username?: string | null) => void;
+  setAuthUser: (subject: string, email: string, username?: string | null, saved?: SavedProfile | null) => void;
 
   addActivity: (activity: Activity, expenseDescription?: string) => string | null;
   linkActivityBudget: (id: string, link: ActivityBudgetLink) => void;

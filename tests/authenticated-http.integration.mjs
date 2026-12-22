@@ -73,6 +73,16 @@ const auth = createServer(async (request, response) => {
     send(200, recoveryUser);
     return;
   }
+  if (request.url === '/auth/v1/user' && request.method === 'PUT') {
+    const user = byToken.get(request.headers.authorization?.replace(/^Bearer /, ''));
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    if (user) {
+      user.user_metadata = { ...user.user_metadata, ...JSON.parse(raw).data };
+      send(200, user);
+      return;
+    }
+  }
   if (request.url === '/auth/v1/signup' && request.method === 'POST') {
     try {
       let raw = '';

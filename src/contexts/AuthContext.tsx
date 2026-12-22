@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import type { AuthUser, AuthState } from '@/lib/types/auth'
 import { authService } from '@/lib/auth-service'
 import { useAppStore } from '@/lib/store'
+import { readSavedProfile, toSavedProfile } from '@/lib/saved-profile'
 
 interface AuthContextType extends AuthState {
   signUp: (email: string, password: string, username: string) => Promise<{ hasSession: boolean }>
@@ -18,6 +19,15 @@ function getDisplayName(user: AuthUser): string | undefined {
   if (typeof username === 'string' && username.trim()) return username
   const fullName: unknown = user.user_metadata?.full_name
   return typeof fullName === 'string' ? fullName : undefined
+}
+
+/** Loads the person's saved details. `fresh` means `user` came from the server, not from a cached session. */
+function openAccount(user: AuthUser, fresh = false) {
+  const saved = readSavedProfile(user.user_metadata?.escapade)
+  useAppStore.getState().setAuthUser(user.id, user.email, getDisplayName(user), saved)
+  // Accounts onboarded before details were saved have them only in this browser.
+  const local = toSavedProfile(useAppStore.getState())
+  if (fresh && !saved && local) void authService.saveProfile(local)
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -37,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.id, user.email, getDisplayName(user))
+        openAccount(user, true)
       } else {
         clearStore()
       }
@@ -54,14 +64,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_UP' && !user) return
       setState({ user, loading: false, error: null })
       if (user?.email) {
-        setAuthUser(user.id, user.email, getDisplayName(user))
+        openAccount(user)
       } else {
         clearStore()
       }
     })
 
+    const stopSaving = useAppStore.subscribe((now, before) => {
+      if (!now.currentSubject || now.currentSubject !== before.currentSubject) return
+      const details = toSavedProfile(now)
+      if (details && JSON.stringify(details) !== JSON.stringify(toSavedProfile(before))) void authService.saveProfile(details)
+    })
+
     return () => {
       mounted = false
+      stopSaving()
       subscription.unsubscribe()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState(s => ({ ...s, error: null }))
     try {
       const user = await authService.signIn({ email, password })
-      if (user.email) setAuthUser(user.id, user.email, getDisplayName(user))
+      if (user.email) openAccount(user, true)
       setState(s => ({ ...s, user, error: null }))
     } catch (error) {
       setState(s => ({ ...s, error: error instanceof Error ? error.message : "Authentication failed" }))

@@ -16,7 +16,6 @@ interface LoginModalProps {
 export function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const router = useRouter();
   const { signIn, loading } = useAuth();
-  const { userProfile } = useAppStore();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +63,7 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
       await signIn(email, password);
       handleClose();
       setTimeout(() => {
-        router.replace(userProfile?.onboardingCompleted ? "/" : "/onboarding");
+        router.replace(useAppStore.getState().userProfile?.onboardingCompleted ? "/" : "/onboarding");
       }, 200);
     } catch (err) {
       const code = err instanceof Error && "code" in err ? err.code : "";

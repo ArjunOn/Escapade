@@ -40,7 +40,7 @@ export function plainText(html: unknown) {
       const code = parseInt(decimal ?? hex, decimal ? 10 : 16);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
     })
-    .replace(/\s+/g, " ").trim();
+    .replace(/\s+/g, " ").replace(/ (?=[.,!?](\s|$))/g, "").trim();
 }
 
 export async function fetchLocalFeedEvents(feed: LocalEventFeed, daysAhead: number): Promise<FeedEvent[]> {
@@ -87,6 +87,8 @@ export function mapLocalFeedEvent(event: FeedEvent, feed: LocalEventFeed) {
   if (!times || !url || !title) return null;
 
   const venue = eventVenue(event);
+  // Some sites leave page-builder codes such as [et_pb_row …] in the full text; their excerpt is clean.
+  const fullText = /\[[a-z]+_/i.test(event.description ?? "") ? "" : event.description;
   const categories = (event.categories ?? []).map(category => plainText(category.name)).filter(Boolean);
   const currency = event.cost_details?.currency_code || "USD";
   const amounts = (event.cost_details?.values ?? []).map(value => amountInputToMinor(value, currency))
@@ -99,7 +101,8 @@ export function mapLocalFeedEvent(event: FeedEvent, feed: LocalEventFeed) {
     sourceId: String(event.id),
     sourceName: feed.host,
     title,
-    description: plainText(event.excerpt || event.description).slice(0, 1000) || null,
+    description: (fullText || event.excerpt || "").split(/<\/p>|<br\s*\/?>/i).map(plainText).filter(Boolean)
+      .join("\n\n").slice(0, 2000) || null,
     ...times,
     costMinor: prices[0] ?? BigInt(0),
     costMaxMinor: isFree ? BigInt(0) : prices.at(-1) ?? null,
