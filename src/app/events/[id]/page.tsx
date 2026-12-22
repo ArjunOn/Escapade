@@ -61,7 +61,7 @@ export default async function EventPage({ params, searchParams }: Props) {
           {event.description && (
             <section>
               <h2 className="section-title mb-2">About this event</h2>
-              <p className="max-w-[68ch] whitespace-pre-line leading-relaxed text-[var(--color-text-secondary)]">
+              <p className="max-w-[68ch] whitespace-pre-line leading-relaxed [overflow-wrap:anywhere] text-[var(--color-text-secondary)]">
                 {event.description.slice(0, 2000)}
                 {event.description.length > 2000 && "…"}
               </p>

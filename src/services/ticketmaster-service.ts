@@ -30,7 +30,7 @@ export interface TicketmasterEvent {
       state?: { stateCode: string };
       location?: { latitude: string; longitude: string };
       parkingDetail?: string;
-      generalInfo?: { generalRule?: string; childRule?: string };
+      generalInfo?: { childRule?: string };
     }>;
     attractions?: Array<{ name?: string }>;
   };
@@ -119,7 +119,6 @@ function describe(event: TicketmasterEvent) {
     ["Tickets: ", event.ticketLimit?.info],
     ["Please note: ", event.pleaseNote !== event.info && event.pleaseNote],
     ["Parking: ", venue?.parkingDetail],
-    ["Venue rules: ", venue?.generalInfo?.generalRule],
     ["Children: ", venue?.generalInfo?.childRule],
   ];
   return facts.filter(([, text]) => typeof text === "string" && text.trim())

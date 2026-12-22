@@ -87,8 +87,10 @@ export function mapLocalFeedEvent(event: FeedEvent, feed: LocalEventFeed) {
   if (!times || !url || !title) return null;
 
   const venue = eventVenue(event);
-  // Some sites leave page-builder codes such as [et_pb_row …] in the full text; their excerpt is clean.
-  const fullText = /\[[a-z]+_/i.test(event.description ?? "") ? "" : event.description;
+  // Some sites leave page-builder codes such as [et_pb_row …] in the full text, so a clean excerpt is preferred there.
+  const codes = /\[\/?[a-z]+_[^\]]*\]/gi;
+  const fullText = event.description?.replace(codes, " ");
+  const text = fullText !== event.description && event.excerpt ? event.excerpt : fullText || event.excerpt || "";
   const categories = (event.categories ?? []).map(category => plainText(category.name)).filter(Boolean);
   const currency = event.cost_details?.currency_code || "USD";
   const amounts = (event.cost_details?.values ?? []).map(value => amountInputToMinor(value, currency))
@@ -101,7 +103,7 @@ export function mapLocalFeedEvent(event: FeedEvent, feed: LocalEventFeed) {
     sourceId: String(event.id),
     sourceName: feed.host,
     title,
-    description: (fullText || event.excerpt || "").split(/<\/p>|<br\s*\/?>/i).map(plainText).filter(Boolean)
+    description: text.split(/<\/p>|<br\s*\/?>/i).map(plainText).filter(Boolean)
       .join("\n\n").slice(0, 2000) || null,
     ...times,
     costMinor: prices[0] ?? BigInt(0),

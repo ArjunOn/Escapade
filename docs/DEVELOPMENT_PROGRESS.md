@@ -2078,5 +2078,5 @@ Reconcile the preserved local discovery, planner and provider changes before int
 
 - Onboarding is asked once per account instead of once per browser (ADR-027). Accounts onboarded earlier are saved from the browser that has the answers the next time it opens the site.
 - The route guard keeps working after its first redirect, so signing out of a protected page returns to login. The login pop-up reads the current profile.
-- Ticketmaster listings now keep the line-up, type, doors, ages, ticket limit, notes, parking and venue rules in the description. Local feeds keep their full text unless it holds page-builder codes. The event page shows the city and says where to check prices.
+- Ticketmaster listings now keep the line-up, type, doors, ages, ticket limit, notes, parking and child rules in the description. Local feeds keep their full text; where it holds page-builder codes, the excerpt or the text without the codes is used. The event page shows the city and says where to check prices.
 - Limits: Ticketmaster sends no price or end time for most listings, so those stay unavailable.

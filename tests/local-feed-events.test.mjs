@@ -24,6 +24,7 @@ test('a feed listing keeps its full text in paragraphs instead of the shortened 
   const event = mapLocalFeedEvent({ ...listing, excerpt: 'Two sets&hellip;', description: '<p>Two sets of <b>jazz</b>.</p><p>Doors at 7.<br />All ages.</p>' }, feed);
   assert.equal(event.description, 'Two sets of jazz.\n\nDoors at 7.\n\nAll ages.');
   assert.equal(mapLocalFeedEvent({ ...listing, excerpt: 'Short', description: '[et_pb_row width="90%"]Long' }, feed).description, 'Short');
+  assert.equal(mapLocalFeedEvent({ ...listing, description: '[et_pb_row width="90%"]<p>Long</p>[/et_pb_row]' }, feed).description, 'Long');
 });
 
 test('only a stated free price is free, and an unstated price stays unknown', () => {
