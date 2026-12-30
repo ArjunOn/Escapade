@@ -45,6 +45,10 @@ try {
     assert.equal(await consumeAvailabilityQuota(secondClient, otherQuotaId), true);
     assert.equal(await consumeAvailabilityQuota(db, quotaId, new Date(+quotaMinute + 60_000)), true);
     assert.equal((await db.psAiaConsumerQuota.findUniqueOrThrow({ where: { consumerId: quotaId } })).requests, 1);
+    // A day runs from midnight Pacific, which is 08:00 UTC in winter.
+    await db.$executeRaw`UPDATE "PsAiaConsumerQuota" SET "minute" = '2031-02-01T08:00:00Z', "requests" = 29 WHERE "consumerId" = ${quotaId}`;
+    const daily = hour => consumeAvailabilityQuota(db, quotaId, new Date(`2031-02-${hour}:59:00Z`), 'day');
+    assert.deepEqual([await daily('01T23'), await daily('02T07'), await daily('02T08')], [true, false, true]);
   } finally {
     await db.psAiaConsumerQuota.deleteMany({ where: { consumerId: { in: [quotaId, otherQuotaId] } } });
     await secondClient.$disconnect();

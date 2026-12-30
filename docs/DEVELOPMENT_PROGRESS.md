@@ -2080,3 +2080,9 @@ Reconcile the preserved local discovery, planner and provider changes before int
 - The route guard keeps working after its first redirect, so signing out of a protected page returns to login. The login pop-up reads the current profile.
 - Ticketmaster listings now keep the line-up, type, doors, ages, ticket limit, notes, parking and child rules in the description. Local feeds keep their full text; where it holds page-builder codes, the excerpt or the text without the codes is used. The event page shows the city and says where to check prices.
 - Limits: Ticketmaster sends no price or end time for most listings, so those stay unavailable.
+
+## Live food and places checkpoint (2026-12-30)
+
+- Discover has a Food & places view, event pages can look up places near the venue, and the planner answers requests such as "Find sushi near me". All use `POST /api/v1/places`, which calls Google's Places API (ADR-028).
+- Everything stays hidden until `GOOGLE_MAPS_API_KEY` is set at build time. Tests use synthetic replies; no request has been made to Google with a real key yet.
+- Limits: 30 searches a day for all people together, sign-in required, no photos or review text (photos are billed separately), and no button to add a place to My Week.

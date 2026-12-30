@@ -48,3 +48,14 @@ New or materially changed decisions require a written rationale, alternatives, r
 - Alternatives: columns on `User`, which need a production schema change; move there if the server ever needs these answers.
 - Risks: a browser that already has answers keeps its own, so edits made on two devices do not merge. Spending, My Week and the journal still live only in the browser.
 - Evidence: `tests/saved-profile.test.mjs` and the sign-in sequences in `tests/offline-browser.integration.mjs`.
+
+## ADR-028: Food and places come live from Google and are not stored (2026-12-30)
+
+- Decision: signed-in people can look up restaurants and other places through Google's Places API (New), on Discover, on event pages and in the AI planner. Results go straight to the browser; the server keeps none of them.
+- Rationale: the product owner asked for live Google Maps data. Google's terms forbid scraping its pages and forbid storing names, addresses, ratings or reviews, so an import like the event catalog is not allowed.
+- Cost boundary: each search is one Text Search Enterprise + Atmosphere request, free for 1,000 a month and $40 per 1,000 after that. The server stops at 30 searches a day for everyone together, counted in the existing `PsAiaConsumerQuota` table by Pacific day, so no migration was needed. A daily quota in Google Cloud is the second stop.
+- Scope: places only. Google has no events API or feed; it builds its event listings from ticket sites and from `Event` markup on venue pages. Escapade reads Ticketmaster and venue feeds itself.
+- Display rules: results carry the "Google Maps" credit, any other named source, and links to Google's terms and privacy policy. They may not be shown on another company's map, and must not be saved to My Week automatically.
+- Alternatives: Gemini with Google Maps or Search grounding (needs billing on current models, and returns text that may not be indexed or reused), Google result scrapers (against Google's terms), OpenStreetMap (free, but no ratings, prices or reliable hours).
+- Risks: 30 searches a day is shared, so one person can use them up. Google's terms also bar using Places in "a listings or directory service"; the owner should confirm Escapade's use before charging money or launching widely.
+- Evidence: `tests/google-places.test.mjs`, `tests/planner-commands.test.mjs`, and the places checks in the database, HTTP and browser integration tests.

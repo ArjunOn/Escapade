@@ -13,7 +13,8 @@ export type PlannerCommand =
   | { kind: "goal"; title: string; targetValue: number; unit: string; longTerm: boolean }
   | { kind: "journal"; text: string; mood: "Happy" | "Neutral" | "Sad" | "Excited" | "Tired" }
   | { kind: "name"; name: string }
-  | { kind: "city"; text: string };
+  | { kind: "city"; text: string }
+  | { kind: "places"; query: string };
 
 const PAGES: [RegExp, string, string][] = [
   [/^(?:dashboard|home)$/, "/", "Dashboard"], [/^discover$/, "/discover", "Discover"], [/^saved(?: events)?$/, "/saved", "Saved"],
@@ -30,6 +31,8 @@ const CATEGORY_WORDS: [SpendingCategory, RegExp][] = [
   ["Relaxation", /\b(?:spa|yoga|massage|read|nap|relax)\b/i],
   ["Traveling", /\b(?:trip|drive|flight|train|travel)\b/i],
 ];
+const PLACE_WORDS = /\b(?:restaurants?|places? to eat|eat|food|dinner|lunch|brunch|breakfast|caf[eé]s?|coffee|baker(?:y|ies)|bars?|pubs?|brewer(?:y|ies)|sushi|pizza|tacos?|ramen|burgers?|bbq|steakhouses?|desserts?|ice cream|museums?|parks?|bowling|arcades?|spas?)\b/i;
+const NOT_PLACES = /\b(?:events?|festivals?|concerts?|shows?(?! me\b)|plan|itinerary|schedule|budget|spend|spent|spending|expenses?|afford|weekend|free)\b/i;
 const clean = (text: string) => text.replace(/^[\s:,-]+|[\s.,!?]+$/g, "").replace(/\s+/g, " ");
 const capital = (text: string) => text ? text[0].toUpperCase() + text.slice(1) : text;
 
@@ -116,6 +119,13 @@ export function readPlannerCommand(message: string, today = new Date()): Planner
     if (!title || minutes < 5 || minutes > 1440) return null;
     return { kind: "activity", title: capital(title), daysAhead: day.daysAhead, startTime: time.value, durationMinutes: minutes,
       costMinor: cost ? usdInputToMinor(cost[1]) ?? "0" : "0", category: CATEGORY_WORDS.find(([, words]) => words.test(title))?.[0] ?? "Other" };
+  }
+
+  if (PLACE_WORDS.test(text) && !NOT_PLACES.test(text) &&
+      /^(?:please )?(?:find|show|get|suggest|recommend|search|look|where|what|which|any|best|good|top|is there|are there|i want|i'm looking)\b/i.test(text)) {
+    const query = clean(text.replace(/^(?:please )?(?:(?:find|show|get|suggest|recommend|search|look(?:ing)?)(?: for)?(?: me| us)?|(?:where|what)(?: (?:can|should|could) (?:i|we)(?: (?:go for|go to|go|eat|get|have|grab|find))?|'s| is| are)?|which|is there|are there|i want|i'm looking for)\b/i, "")
+      .replace(/\b(?:near me|nearby|around here|close by)\b/gi, "")).replace(/^(?:an?|some|any|the) /i, "").slice(0, 100);
+    return { kind: "places", query: query.length < 2 ? "restaurants" : query };
   }
 
   const spending = readSpendingRequest(text);

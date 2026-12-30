@@ -196,6 +196,9 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     assert.equal(await evaluate('document.querySelector(\'[aria-label="Location"]\').value'), 'Los Angeles, California');
     await evaluate('document.querySelector(\'button[aria-label="Clear location"]\').click()');
     await until(() => evaluate('window.eventSearches.at(-1) === "42.3314"'), 'clearing the city returns to the default region');
+    await evaluate('[...document.querySelectorAll("main button")].find(button => button.textContent === "Food & places").click()');
+    await until(() => evaluate('document.querySelector("main h1").textContent === "Food & Places" && document.querySelector("main").textContent.includes("Sign in to look up food")'),
+      'guest is asked to sign in for places');
     await send('Page.navigate', { url: origin + '/events/' + encodeURIComponent(fixture.savedListing.id) });
     await until(() => evaluate(`document.querySelector('main h1')?.textContent === ${JSON.stringify(fixture.savedListing.title)}`),
       'guest opens an event page');
@@ -1117,6 +1120,24 @@ export async function verifyOfflineBrowser(browserPath, origin, stopApp, startAp
     await until(() => evaluate(`(${memory}).textContent.includes("Turn on planner memory")`), 'planner memory revoked');
     assert.equal(await evaluate(`(${memory}).textContent.includes("Printmaking")`), false);
     await evaluate(`(${memory}).querySelector("summary").click()`);
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (input, options) => {
+        if (new URL(input, location.origin).pathname !== '/api/v1/places') return original(input, options);
+        window.fetch = original;
+        window.placeQuery = JSON.parse(options.body).query;
+        return Response.json({ places: [{ id: 'a', name: 'Synthetic Sushi', type: 'Sushi restaurant', address: '1 Main St', mapsUrl: 'https://maps.google.com/?cid=1',
+          website: null, phone: '(313) 555-0100', rating: 4.5, ratingCount: 1200, price: '$20–$30', openNow: true, hours: ['Monday: Closed'], summary: '',
+          features: ['Takes reservations'], miles: 0.4, sources: [] }] });
+      };
+      document.querySelector('input[aria-label="Planner message"]').focus();
+    })()`);
+    await send('Input.insertText', { text: 'Find sushi near me' });
+    await press('Enter', 'Enter', 13);
+    await until(() => evaluate('document.querySelector(\'main a[href="https://maps.google.com/?cid=1"]\')?.textContent === "Synthetic Sushi"'), 'planner lists places');
+    assert.equal(await evaluate('window.placeQuery'), 'sushi');
+    assert.equal(await evaluate('[...document.querySelectorAll("main [translate=no]")].some(node => node.textContent === "Google Maps")'), true, 'Google Maps is credited');
+    await until(() => evaluate('!document.querySelector(\'input[aria-label="Planner message"]\').disabled'), 'planner ready again');
     await evaluate('document.querySelector(\'input[aria-label="Planner message"]\').focus()');
     await send('Input.insertText', { text: 'Plan an art itinerary' });
     await press('Enter', 'Enter', 13);

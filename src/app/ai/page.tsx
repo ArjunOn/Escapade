@@ -2,6 +2,8 @@
 
 import { maxPlannerMessageLength, PLANNER_PROMPT_KEY } from "@/lib/ai-planner-input";
 import { readPlannerCommand, type PlannerCommand } from "@/lib/planner-commands";
+import { PlaceResults } from "@/components/features/discovery/NearbyPlaces";
+import { findPlacesNearby, placesEnabled, type NearbyPlace } from "@/lib/nearby-places";
 import { saveTheme } from "@/components/ui/DarkModeToggle";
 import type { Place } from "@/lib/place-search";
 import { useRouter } from "next/navigation";
@@ -13,7 +15,7 @@ import { LedgerAmount } from "@/components/features/budget/LedgerAmount";
 import { PlannerMemorySettings } from "@/components/features/planner/PlannerMemorySettings";
 import { localSlotInstants } from "@/lib/planner-timezone";
 import { DEFAULT_ACTIVITY_MINUTES } from "@/lib/planner-schedule";
-import { readProfileCoordinates } from "@/lib/catalog-location";
+import { DEFAULT_CATALOG_CENTER, readProfileCoordinates } from "@/lib/catalog-location";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppStore } from "@/store";
@@ -33,7 +35,7 @@ interface Message {
 }
 
 // What a command changed, with a way to take it back.
-type Done = { text: string; undo?: () => unknown; link?: { href: string; label: string } };
+type Done = { text: string; undo?: () => unknown; link?: { href: string; label: string }; places?: NearbyPlace[] };
 
 function ActionResult({ done }: { done: Done }) {
   const [undone, setUndone] = useState(false);
@@ -121,7 +123,7 @@ const HELP = `I can answer questions and make changes for you. Try:
 - **Add to my journal: great day at the market**
 - **Change my city to Chicago** or **Change my name to Sam**
 - **Switch to dark mode** or **Open my budget**
-- **Plan my Saturday with $50** or **What free events are on this weekend?**`;
+${placesEnabled ? "- **Find sushi near me** or **Where can I get brunch in Ann Arbor?**\n" : ""}- **Plan my Saturday with $50** or **What free events are on this weekend?**`;
 
 // ── Inline markdown: **bold**, *italic*, `code` ──────────────────────────────
 function renderInline(text: string): React.ReactNode {
@@ -334,6 +336,14 @@ function AIChat({ subject }: { subject: string | null }) {
           link: { href: "/discover", label: "Open Discover" },
           undo: () => useAppStore.getState().updateUserProfile({ location: location ?? "", lat, lng }) };
       }
+      case "places": {
+        const coordinates = readProfileCoordinates(store.userProfile);
+        const places = await findPlacesNearby({ query: command.query, ...(coordinates ?? DEFAULT_CATALOG_CENTER), atVenue: false });
+        if (typeof places === "string") return { text: places };
+        const where = coordinates ? store.userProfile?.location || "you" : "Detroit. Tell me your city, like \"Change my city to Chicago\", for closer results";
+        return places.length ? { text: `Here's what I found for **${command.query}**, searching around ${where}.`, places: places.slice(0, 6) }
+          : { text: `I found nothing for **${command.query}** around ${where}.` };
+      }
     }
   }
 
@@ -346,22 +356,29 @@ function AIChat({ subject }: { subject: string | null }) {
     void send(text.slice(0, maxPlannerMessageLength));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Scrolls only the conversation, to the start of the newest message, so a long answer is read from its top.
+  const showLatest = () => setTimeout(() => {
+    const latest = endRef.current?.previousElementSibling;
+    if (latest instanceof HTMLElement) latest.parentElement?.scrollTo({ top: latest.offsetTop - latest.parentElement.offsetTop, behavior: "smooth" });
+  }, 100);
+
   const send = async (text: string) => {
     if (!text.trim() || text.length > maxPlannerMessageLength || loading) return;
     const userMsg: Message = { role: "user", content: text, timestamp: new Date() };
     setMessages(m => [...m, userMsg]);
     setInput("");
     setUseLocalModel(false);
-    const command = readPlannerCommand(text);
+    const read = readPlannerCommand(text);
+    const command = read?.kind === "places" && !placesEnabled ? null : read;
     setLoading(true);
     if (command) {
       // Commands run in the browser against this account's own data and never reach the planner service.
       const done = signedIn || ["help", "open", "theme"].includes(command.kind)
         ? await perform(command).catch((): Done => ({ text: "That didn't work. Nothing was changed. Try again in a moment." }))
-        : { text: "Sign in first, and I can make that change for you." };
+        : { text: command.kind === "places" ? "Sign in first, and I can look up places for you." : "Sign in first, and I can make that change for you." };
       setMessages(m => [...m, { role: "assistant", content: done.text, timestamp: new Date(), done }]);
       setLoading(false);
-      setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+      showLatest();
       return;
     }
 
@@ -410,7 +427,7 @@ function AIChat({ subject }: { subject: string | null }) {
       toast("Could not reach AI — check your connection", "error");
     } finally {
       setLoading(false);
-      setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+      showLatest();
     }
   };
 
@@ -456,6 +473,7 @@ function AIChat({ subject }: { subject: string | null }) {
               }
               {msg.localModel && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Local model</p>}
               {subject && msg.approval && <ApproveItinerary draft={msg.approval} subject={subject} />}
+              {msg.done?.places && <div className="mt-3"><PlaceResults places={msg.done.places} /></div>}
               {msg.done && <ActionResult done={msg.done} />}
               <p className={cn("text-xs mt-2", msg.role === "assistant" ? "text-[var(--color-text-muted)]" : "opacity-80")}>
                 {format(msg.timestamp, "h:mm a")}

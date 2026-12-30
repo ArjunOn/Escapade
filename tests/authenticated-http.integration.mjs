@@ -162,6 +162,7 @@ const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ESCAPADE_LOCAL_AI_EN
   ESCAPADE_EVENT_INGESTION_SOURCES: '',
   EVENTBRITE_API_KEY: 'synthetic-disabled-eventbrite',
   TICKETMASTER_API_KEY: 'synthetic-disabled-ticketmaster',
+  GOOGLE_MAPS_API_KEY: 'synthetic-disabled-google',
   NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: key,
   NEXT_PUBLIC_ESCAPADE_WEATHER_ENABLED: 'true', ESCAPADE_REQUIRE_SYNC_DEVICE: 'true' };
 const port = process.env.ESCAPADE_HTTP_FIXTURE_PORT ?? '37613';
@@ -173,6 +174,7 @@ const privateCachePaths = new Set([
   '/api/user/profile',
   '/api/v1/activities',
   '/api/v1/budgets',
+  '/api/v1/places',
   '/api/v1/planner/itineraries',
   '/api/v1/planner/progress',
 ]);
@@ -718,6 +720,16 @@ try {
   await request('', 'POST', '/api/locations', 413, oversizedJsonBody(1024), sameOrigin);
   await request('', 'POST', '/api/locations', 503, { id: 4887398 }, sameOrigin);
   await request('', 'POST', '/api/locations', 403, { id: 4887398 }, { Origin: 'https://elsewhere.example' });
+  const placeSearch = { query: 'sushi', lat: 42.3, lng: -83 };
+  await request('', 'POST', '/api/v1/places', 401, placeSearch, sameOrigin);
+  for (const body of [{}, { ...placeSearch, query: 'a' }, { ...placeSearch, query: 'a'.repeat(101) }, { ...placeSearch, lat: 91 }, { ...placeSearch, lng: '-83' }]) {
+    await request(owner, 'POST', '/api/v1/places', 400, body, sameOrigin);
+  }
+  await request(owner, 'POST', '/api/v1/places', 413, oversizedJsonBody(1024), sameOrigin);
+  // With the day's allowance used, a valid search stops before it could reach Google.
+  await fixtureDb.$executeRaw`INSERT INTO "PsAiaConsumerQuota" ("consumerId", "minute", "requests")
+    VALUES ('google-places', date_trunc('day', statement_timestamp(), 'America/Los_Angeles') + interval '1 day', 30)`;
+  await request(owner, 'POST', '/api/v1/places', 429, placeSearch, sameOrigin);
   const priceSearch = '/api/events?lat=34&lng=-118&days=90&category=Budget+filter+fixture&priceCurrency=USD';
   await request('', 'GET', priceSearch, 400);
   assert.deepEqual((await request('', 'GET', priceSearch + '&maxCost=15', 200)).events.map(event => event.id),

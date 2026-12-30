@@ -148,6 +148,9 @@ ESCAPADE_EVENT_INGESTION_SOURCES=ticketmaster,local
 TICKETMASTER_API_KEY=your-key
 CRON_SECRET=a-long-random-string
 
+# Food and place search. Hidden until this is set: a Google Maps Platform key limited to "Places API (New)".
+GOOGLE_MAPS_API_KEY=your-key
+
 # App
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```

@@ -6,6 +6,8 @@ import { useCurrentPlannerWeek } from "@/lib/planner-week-preference";
 import { expensesInRange, summarizeUsdBudget } from "@/lib/usd-budget";
 import { formatLedgerAmount, minorToAmountInput, usdInputToMinor } from "@/lib/budget-display";
 import { LocationSearch } from "@/components/features/discovery/LocationSearch";
+import { NearbyPlaces } from "@/components/features/discovery/NearbyPlaces";
+import { placesEnabled } from "@/lib/nearby-places";
 import { readStoredPlace, type Place } from "@/lib/place-search";
 import { PrivateActivities } from "@/components/features/discovery/PrivateActivities";
 import { useAuth } from "@/contexts/AuthContext";
@@ -116,6 +118,7 @@ export default function DiscoverPage() {
   const { toast } = useToast();
   const router = useRouter();
 
+  const [showPlaces, setShowPlaces] = useState(false);
   const [events, setEvents] = useState<CatalogEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -146,6 +149,7 @@ export default function DiscoverPage() {
   const coordinates = readProfileCoordinates(profile);
   const lat = place?.lat ?? coordinates?.lat ?? DEFAULT_CATALOG_CENTER.lat;
   const lng = place?.lng ?? coordinates?.lng ?? DEFAULT_CATALOG_CENTER.lng;
+  const placeLabel = place?.label ?? (coordinates && profile?.location ? profile.location : "Detroit");
   const cityLabel = coordinates ? profile?.location || "Selected area" : "Curated catalog · default region";
 
   useEffect(() => {
@@ -238,17 +242,27 @@ export default function DiscoverPage() {
       {/* Header */}
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="page-header">Discover Events</h1>
+          <h1 className="page-header">{showPlaces ? "Food & Places" : "Discover Events"}</h1>
           <p className="page-subtitle">
             {(place || coordinates) && <MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />}
-            {place?.label ?? cityLabel} · {WHEN_OPTIONS.find(option => option.value === when)?.label}
+            {showPlaces ? placeLabel : `${place?.label ?? cityLabel} · ${WHEN_OPTIONS.find(option => option.value === when)?.label}`}
           </p>
         </div>
-        <button onClick={() => void fetchEvents()} disabled={loading} className="btn-secondary">
+        {!showPlaces && <button onClick={() => void fetchEvents()} disabled={loading} className="btn-secondary">
           <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" />
           <span className="max-sm:sr-only">{loading ? "Refreshing…" : "Refresh events"}</span>
-        </button>
+        </button>}
       </div>
+
+      {placesEnabled && <div role="group" aria-label="What to look for" className="flex gap-2">
+        <button type="button" className="pill" aria-pressed={!showPlaces} onClick={() => setShowPlaces(false)}>Events</button>
+        <button type="button" className="pill" aria-pressed={showPlaces} onClick={() => setShowPlaces(true)}>Food &amp; places</button>
+      </div>}
+
+      {showPlaces ? <>
+        <LocationSearch place={place} onChange={next => void choosePlace(next)} />
+        <NearbyPlaces key={lat + "," + lng} lat={lat} lng={lng} near={placeLabel} />
+      </> : <>
 
       {/* Search + Filters */}
       <div className="space-y-4">
@@ -369,6 +383,7 @@ export default function DiscoverPage() {
       )}
 
       {user && <PrivateActivities key={user.id} />}
+      </>}
 
       {/* Add to Planner modal */}
       {plannerEvent && (

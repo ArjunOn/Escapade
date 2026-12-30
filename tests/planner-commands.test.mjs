@@ -34,6 +34,16 @@ test('My Week, goals, journal, profile, theme and pages', () => {
   assert.equal(read('what can you do?')?.kind, 'help');
 });
 
+test('looking for food and places asks for places, not events', () => {
+  for (const [message, query] of [['Find sushi near me', 'sushi'], ['Where can I get brunch in Ann Arbor?', 'brunch in Ann Arbor'], ['What should I eat', 'restaurants'],
+    ['show me restaurants open now', 'restaurants open now'], ['any good coffee nearby', 'good coffee'], ['best museums in Chicago', 'best museums in Chicago']])
+    assert.deepEqual(read(message), { kind: 'places', query }, message);
+  for (const message of ['find food festivals', 'what free museums are there', 'what did I spend on lunch', 'show me food events', 'plan dinner and a show'])
+    assert.equal(read(message), null, message);
+  assert.equal(read('Add $13 for lunch')?.kind, 'spend');
+  assert.equal(read('Add lunch tomorrow at noon')?.kind, 'activity');
+});
+
 test('questions and plans stay with the planner', () => {
   for (const message of ['what is my budget?', 'Plan my perfect Saturday with $50', 'What free events are happening this weekend?',
     'Find me outdoor activities under $30', 'how much have I spent?', 'plan a budget weekend', 'Add hiking to my week', 'show me jazz'])

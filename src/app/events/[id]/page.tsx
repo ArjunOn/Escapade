@@ -7,6 +7,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Calendar, MapPin, Ticket, ExternalLink, ArrowLeft } from "lucide-react";
 import { EventArt } from "@/components/features/events/EventArt";
+import { NearbyPlaces } from "@/components/features/discovery/NearbyPlaces";
+import { placesEnabled } from "@/lib/nearby-places";
 import { toneStyle } from "@/lib/category-color";
 
 interface Props {
@@ -65,6 +67,12 @@ export default async function EventPage({ params, searchParams }: Props) {
                 {event.description.slice(0, 2000)}
                 {event.description.length > 2000 && "…"}
               </p>
+            </section>
+          )}
+          {placesEnabled && !event.isVirtual && event.lat !== null && event.lng !== null && (
+            <section>
+              <h2 className="section-title mb-2">Eat, drink and explore nearby</h2>
+              <NearbyPlaces lat={event.lat} lng={event.lng} near={event.locationName ?? "the venue"} atVenue />
             </section>
           )}
         </div>
