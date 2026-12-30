@@ -20,7 +20,6 @@ export const localEventFeeds: LocalEventFeed[] = [
   { host: "easternmarket.org", name: "Eastern Market", address: "2934 Russell St", city: "Detroit", lat: 42.3483, lng: -83.0417, category: "Food & Drink" },
   { host: "www.downtownroyaloak.org", name: "Downtown Royal Oak", address: "316 E 11 Mile Rd", city: "Royal Oak", lat: 42.4898, lng: -83.1417, category: "Community" },
   { host: "blakefarms.com", name: "Blake’s Orchard & Cider Mill", address: "17985 Armada Center Rd", city: "Armada", lat: 42.8494, lng: -82.9512, category: "Family" },
-  { host: "downtowndetroit.org", name: "Downtown Detroit", address: "800 Woodward Ave", city: "Detroit", lat: 42.3316, lng: -83.0466, category: "Community" },
   { host: "www.dso.org", name: "Detroit Symphony Orchestra", address: "3711 Woodward Ave", city: "Detroit", lat: 42.3485, lng: -83.0597, category: "Music", page: "/events-and-tickets/list", eventPath: "/events-and-tickets/events/" },
   { host: "events.wayne.edu", name: "Wayne State University", address: "42 W Warren Ave", city: "Detroit", lat: 42.3569, lng: -83.0647, category: "Community", page: "/", eventPath: "/20" },
   { host: "www.flagstarstrand.com", name: "Flagstar Strand Theatre", address: "12 N Saginaw St", city: "Pontiac", lat: 42.6371, lng: -83.2920, category: "Arts", page: "/", eventPath: "/event-details/", crawlDelaySeconds: 10 },
