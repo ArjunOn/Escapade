@@ -143,7 +143,7 @@ DATABASE_URL=postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.
 DIRECT_URL=postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:5432/postgres
 
 # Event ingestion (off until a source is listed here and its key is set).
-# "local" reads the open feeds in src/lib/local-event-feeds.ts and needs no key.
+# "local" reads the open feeds and venue pages in src/lib/local-event-feeds.ts and needs no key.
 ESCAPADE_EVENT_INGESTION_SOURCES=ticketmaster,local
 TICKETMASTER_API_KEY=your-key
 CRON_SECRET=a-long-random-string
@@ -211,7 +211,7 @@ Vercel does not run migrations. Run the `migrate deploy` command above when a re
 }
 ```
 
-To add a local organisation, check that `https://<site>/wp-json/tribe/events/v1/events` returns JSON and that the site's `robots.txt` allows it, then add a row to `src/lib/local-event-feeds.ts`. Sites that block automated requests are left out on purpose.
+To add a local organisation, check that `https://<site>/wp-json/tribe/events/v1/events` returns JSON and that the site's `robots.txt` allows it, then add a row to `src/lib/local-event-feeds.ts`. For a venue without that feed whose event pages carry schema.org `Event` details, also set `page` (the page that lists its events), `eventPath` (how its event addresses start) and any `crawlDelaySeconds` its `robots.txt` asks for. Sites that block automated requests are left out on purpose.
 
 ---
 

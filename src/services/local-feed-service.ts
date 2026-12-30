@@ -1,5 +1,5 @@
 /**
- * Public event feeds that local organisations publish through The Events Calendar (WordPress).
+ * Events that local organisations publish, either through The Events Calendar (WordPress) or on their own event pages.
  * Docs: https://docs.theeventscalendar.com/rest-api/
  */
 
@@ -8,10 +8,11 @@ import { amountInputToMinor } from "../lib/budget-display.ts";
 import { catalogCategory } from "../lib/catalog-category.ts";
 import { safeEventUrl } from "../lib/event-source.ts";
 import type { LocalEventFeed } from "../lib/local-event-feeds.ts";
+import { fetchEventPages } from "./event-page-service.ts";
 
 type FeedVenue = { venue?: string; address?: string; city?: string };
 export type FeedEvent = {
-  id: number;
+  id: number | string;
   title?: string;
   excerpt?: string;
   description?: string;
@@ -43,7 +44,7 @@ export function plainText(html: unknown) {
     .replace(/\s+/g, " ").replace(/ (?=[.,!?](\s|$))/g, "").trim();
 }
 
-export async function fetchLocalFeedEvents(feed: LocalEventFeed, daysAhead: number): Promise<FeedEvent[]> {
+async function fetchCalendar(feed: LocalEventFeed, daysAhead: number): Promise<FeedEvent[]> {
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   const events: FeedEvent[] = [];
   let pages = 1;
@@ -59,6 +60,11 @@ export async function fetchLocalFeedEvents(feed: LocalEventFeed, daysAhead: numb
     events.push(...data.events);
     pages = Number(data.total_pages) || 1;
   }
+  return events;
+}
+
+export async function fetchLocalFeedEvents(feed: LocalEventFeed, daysAhead: number): Promise<FeedEvent[]> {
+  const events = await (feed.page ? fetchEventPages(feed, feed.page, daysAhead) : fetchCalendar(feed, daysAhead));
   // A daily tour would otherwise bury everything else; the daily import brings in the next dates.
   const seen = new Map<string, number>();
   return events.filter(event => {
@@ -67,6 +73,13 @@ export async function fetchLocalFeedEvents(feed: LocalEventFeed, daysAhead: numb
     seen.set(title, count);
     return title && !notAnOuting.test(title) && count <= OCCURRENCES_PER_TITLE && atFeedCity(event, feed);
   });
+}
+
+/** Leaves out shows that are already listed under the same name at the same moment. */
+export function withoutListedShows(events: FeedEvent[], listed: { title: string; startDateTime: Date }[]) {
+  const key = (title: string, start: number) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + start;
+  const known = new Set(listed.map(show => key(show.title, show.startDateTime.getTime())));
+  return events.filter(event => !known.has(key(plainText(event.title), Date.parse(event.utc_start_date?.replace(" ", "T") + "Z"))));
 }
 
 const eventVenue = (event: FeedEvent): FeedVenue => Array.isArray(event.venue) ? {} : event.venue ?? {};

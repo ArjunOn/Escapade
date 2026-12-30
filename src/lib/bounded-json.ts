@@ -1,9 +1,9 @@
-export async function readBoundedJson(body: ReadableStream<Uint8Array> | null, maxBytes: number) {
+export async function readBoundedText(body: ReadableStream<Uint8Array> | null, maxBytes: number) {
   if (!body) return { outcome: "invalid" } as const;
   const reader = body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
-  let json = "";
+  let text = "";
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -13,13 +13,23 @@ export async function readBoundedJson(body: ReadableStream<Uint8Array> | null, m
         void reader.cancel().catch(() => undefined);
         return { outcome: "too_large" } as const;
       }
-      json += decoder.decode(value, { stream: true });
+      text += decoder.decode(value, { stream: true });
     }
-    return { outcome: "ready", body: JSON.parse(json + decoder.decode()) } as const;
+    return { outcome: "ready", text: text + decoder.decode() } as const;
   } catch {
     void reader.cancel().catch(() => undefined);
     return { outcome: "invalid" } as const;
   } finally {
     reader.releaseLock();
+  }
+}
+
+export async function readBoundedJson(body: ReadableStream<Uint8Array> | null, maxBytes: number) {
+  const result = await readBoundedText(body, maxBytes);
+  if (result.outcome !== "ready") return result;
+  try {
+    return { outcome: "ready", body: JSON.parse(result.text) } as const;
+  } catch {
+    return { outcome: "invalid" } as const;
   }
 }

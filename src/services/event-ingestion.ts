@@ -7,7 +7,7 @@ import type { Prisma } from "@prisma/client";
 
 import { fetchEventbriteEvents, mapEventbriteToExternalEvent } from "./eventbrite-service";
 import { fetchTicketmasterEvents, mapTicketmasterToExternalEvent } from "./ticketmaster-service";
-import { fetchLocalFeedEvents, mapLocalFeedEvent } from "./local-feed-service";
+import { fetchLocalFeedEvents, mapLocalFeedEvent, withoutListedShows } from "./local-feed-service";
 import { localEventFeeds } from "../lib/local-event-feeds";
 import { invalidateProviderEventCheck } from "../lib/provider-event-verification";
 
@@ -103,7 +103,11 @@ export async function ingestConfiguredSources(
   if (ticketmaster) results.push(await ingest("ticketmaster",
     () => fetchTicketmasterEvents({ apiKey: ticketmaster, ...params }), mapTicketmasterToExternalEvent));
   // Sources take turns at the database, but the feeds are small and slow to answer, so they load together.
+  // shortcut: a show Ticketmaster lists only after its venue did stays twice; remove the older copy if that becomes common
+  const ticketed = local ? await (await getPrisma()).externalEvent.findMany({
+    where: { sourceName: "ticketmaster", startDateTime: { gte: new Date() } }, select: { title: true, startDateTime: true },
+  }) : [];
   if (local) results.push(...await Promise.all(localEventFeeds.map(feed => ingest(feed.host,
-    () => fetchLocalFeedEvents(feed, daysAhead), event => mapLocalFeedEvent(event, feed)))));
+    async () => withoutListedShows(await fetchLocalFeedEvents(feed, daysAhead), ticketed), event => mapLocalFeedEvent(event, feed)))));
   return results;
 }
